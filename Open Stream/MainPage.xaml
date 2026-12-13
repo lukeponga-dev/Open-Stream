@@ -572,7 +572,7 @@
                             <Border Style="{StaticResource SurfaceBorderStyle}" Padding="18">
                                 <StackPanel Spacing="14">
                                     <TextBlock Text="Playback server" FontSize="24" FontWeight="SemiBold" />
-                                    <TextBlock Text="Your server handles torrent-backed playback. Render-hosted servers should use the public HTTPS URL without port 12470."
+                                    <TextBlock Text="Torrents play on this device by default. Connect a server here to use it for torrent playback."
                                            FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
                                     <TextBox x:Name="StreamingServiceUrlBox" Header="Streaming service URL"
                                          PlaceholderText="https://your-service.example/" />

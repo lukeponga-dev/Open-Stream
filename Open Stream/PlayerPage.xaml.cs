@@ -21,6 +21,7 @@ public sealed partial class PlayerPage : Page
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
     private readonly Stopwatch _nativeOpenTimer = new();
     private readonly Stopwatch _openTimer = new();
+    private LocalTorrentSession? _torrent;
     private PlaybackRequest? _request;
     private CancellationTokenSource? _opening;
     private DispatcherTimer? _overlayTimer;
@@ -113,7 +114,25 @@ public sealed partial class PlayerPage : Page
             // Yield to the UI before preparing the source so the player can appear immediately.
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => { });
             deadline.Token.ThrowIfCancellationRequested();
-            if (pending is not null)
+            MediaSource? localSource = null;
+            if (pending is { ServiceUri: null })
+            {
+                SetLoadingStage("Connecting to torrent peers on this device");
+                var session = new LocalTorrentSession();
+                try
+                {
+                    localSource = await session.OpenAsync(pending.Stream, deadline.Token);
+                    deadline.Token.ThrowIfCancellationRequested();
+                    _request = new PlaybackRequest(session.MagnetUri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId);
+                    _torrent = session;
+                }
+                catch
+                {
+                    await session.CloseAsync();
+                    throw;
+                }
+            }
+            else if (pending?.ServiceUri is not null)
             {
                 SetLoadingStage($"Preparing torrent through {pending.Stream.Provider}");
                 var uri = await new StremioStreamingServiceClient().ResolveTorrentAsync(
@@ -122,7 +141,7 @@ public sealed partial class PlayerPage : Page
                 _request = new PlaybackRequest(uri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId);
             }
             SetLoadingStage($"Opening video \u00B7 {_request!.Source}");
-            if (pending is not null)
+            if (pending?.ServiceUri is not null)
             using (var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token))
             {
                 probeTimeout.CancelAfter(TimeSpan.FromSeconds(15));
@@ -138,7 +157,7 @@ public sealed partial class PlayerPage : Page
             }
             deadline.Token.ThrowIfCancellationRequested();
             DiagnosticsService.Current.Info("player", $"Open media from {_request.Uri.Host}");
-            var mediaSource = MediaSource.CreateFromUri(_request.Uri);
+            var mediaSource = localSource ?? MediaSource.CreateFromUri(_request.Uri);
             _playbackItem = new MediaPlaybackItem(mediaSource);
             _playbackItem.AudioTracksChanged += AudioTracksChanged;
             _playbackItem.TimedMetadataTracksChanged += TimedMetadataTracksChanged;
@@ -191,7 +210,15 @@ public sealed partial class PlayerPage : Page
         }
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
         Player.Source = null;
+        ReleaseTorrent();
         base.OnNavigatedFrom(e);
+    }
+
+    private async void ReleaseTorrent()
+    {
+        var session = _torrent;
+        _torrent = null;
+        if (session is not null) await session.CloseAsync();
     }
 
     /// <summary>
@@ -274,6 +301,7 @@ public sealed partial class PlayerPage : Page
         _mediaReady = false;
         _nativeOpenTimer.Reset();
         Player.Source = null;
+        ReleaseTorrent();
         BackSourcesButton.Visibility = Visibility.Visible;
         BackSourcesButton.Focus(FocusState.Keyboard);
         ArtworkSpinner.IsActive = false;

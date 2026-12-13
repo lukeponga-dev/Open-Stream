@@ -719,4 +719,4 @@ public sealed record WatchProgress(MetaItem Item, string VideoId, double Positio
 }
 
 public sealed record PlaybackRequest(Uri Uri, string Title, string Source, MetaItem? Item = null, string? VideoId = null);
-public sealed record StreamPlaybackRequest(StreamItem Stream, Uri ServiceUri, string Title, MetaItem? Item = null, string? VideoId = null);
+public sealed record StreamPlaybackRequest(StreamItem Stream, Uri? ServiceUri, string Title, MetaItem? Item = null, string? VideoId = null);

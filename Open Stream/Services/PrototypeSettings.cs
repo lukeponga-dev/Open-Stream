@@ -16,7 +16,9 @@ namespace Open_Stream.Services;
 
 public static class PrototypeSettings
 {
-    public const string DefaultStreamingServiceUrl = "http://100.108.169.88:11346/";
+    public const string DefaultStreamingServiceUrl = "https://stremio-server.tail2b8f8b.ts.net/";
+    private const string PreviousLaptopUrl = "http://laptop.tail2b8f8b.ts.net:32771/";
+    private const string PreviousTailscaleUrl = "http://100.108.169.88:11346/";
     private const string PreviousHostedStreamingServiceUrl = "https://watchstream-stremio-server.onrender.com/";
     private const string LegacyStreamingServiceUrl = "http://192.168.1.103:32768/";
     private const string StreamAddonsKey = "StreamAddons";
@@ -248,6 +250,8 @@ public static class PrototypeSettings
         // Migrate previous defaults while preserving custom servers and an explicit disconnect.
         var normalized = saved.Trim().TrimEnd('/') + "/";
         if (string.Equals(normalized, LegacyStreamingServiceUrl, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, PreviousLaptopUrl, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, PreviousTailscaleUrl, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(normalized, PreviousHostedStreamingServiceUrl, StringComparison.OrdinalIgnoreCase))
         {
             ApplicationData.Current.LocalSettings.Values[StreamingServiceUrlKey] = DefaultStreamingServiceUrl;

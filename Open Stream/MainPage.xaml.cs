@@ -190,10 +190,17 @@ namespace Open_Stream
             if (_startupCompleted) return;
             _startupCompleted = true;
             Shell?.FocusContent();
-            // Catalog and server checks are independent, so start both without making
-            // the first screen wait for a sleeping hosted server.
             _ = LoadHomeAsync();
-            _ = CheckSavedServerAsync();
+            // Xbox can browse without a server. Only contact it on demand.
+            if (App.IsXbox)
+            {
+                ServerConnectionState.Text = "Not checked";
+                StreamingServiceStatus.Text = "Choose Connect to test the playback server. You can browse without connecting.";
+            }
+            else
+            {
+                _ = CheckSavedServerAsync();
+            }
             var cachedProfile = PrototypeSettings.GetProfileCache();
             _isSyncing = true;
             try
@@ -1153,15 +1160,15 @@ namespace Open_Stream
                 StreamingServiceStatus.Text = $"Connected to {uri.Host}:{uri.Port} | Stremio {version}. Ready to stream.";
                 DiagnosticsService.Current.Info("streaming-service", $"Connected to {uri.Host}");
             }
-            catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+            catch (Exception) when (request.IsCancellationRequested) { }
             catch (Exception exception)
             {
                 ServerConnectionState.Text = "Offline";
                 HomeConnectionText.Text = "Playback server offline";
                 HomeReconnectButton.Content = "Reconnect";
                 HomeConnectionNotice.Visibility = Visibility.Visible;
-                StreamingServiceStatus.Text = $"Cannot reach {uri.Host}:{uri.Port}. The hosted server may still be waking up; wait a minute and try again. " + exception.Message;
-                DiagnosticsService.Current.Error("streaming-service", exception.Message);
+                StreamingServiceStatus.Text = $"Cannot reach {uri.Host}:{uri.Port}. You can keep browsing and reconnect later.";
+                DiagnosticsService.Current.Warn("streaming-service", exception.Message);
             }
             finally
             {

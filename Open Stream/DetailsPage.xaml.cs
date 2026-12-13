@@ -767,13 +767,13 @@ public sealed partial class DetailsPage : Page
         var service = streams.Count(stream => stream.Resolution.Kind == StreamResolutionKind.RequiresStreamingService);
         var parts = new List<string>();
         if (direct > 0) parts.Add($"{direct} direct");
-        if (service > 0) parts.Add($"{service} server-backed");
+        if (service > 0) parts.Add($"{service} torrent");
         if (parts.Count == 0)
             return checkingProviders ? "Checking add-ons…" : "No playable streams found.";
 
         var status = string.Join(" + ", parts) + " stream(s) found";
         if (service > 0 && PrototypeSettings.GetStreamingServiceUrl() is null)
-            status += ". Connect a compatible streaming service to play server-backed sources.";
+            status += ". Torrents will play on this device.";
         if (checkingProviders) status += "  •  Checking more add-ons…";
         return status;
     }
@@ -843,7 +843,7 @@ public sealed partial class DetailsPage : Page
         LoadStreamsButton.IsEnabled = false;
         StreamStatusText.Text = stream.Resolution.Kind == StreamResolutionKind.NativeDirect
             ? "Opening stream…"
-            : "Preparing stream through Stremio Service…";
+            : "Preparing torrent…";
 
         // Native streams can launch without a playback server.
         if (stream.Resolution.Kind == StreamResolutionKind.NativeDirect &&
@@ -858,18 +858,6 @@ public sealed partial class DetailsPage : Page
         if (stream.Resolution.Kind == StreamResolutionKind.RequiresStreamingService)
         {
             var serviceUrl = PrototypeSettings.GetStreamingServiceUrl();
-            if (serviceUrl is null)
-            {
-                await new ContentDialog
-                {
-                    Title = "Connect your playback server",
-                    Content = "Open Server under Developer / Advanced, connect your server, then try this stream again.",
-                    CloseButtonText = "OK"
-                }.ShowAsync();
-                ResetStreamOpening();
-                return;
-            }
-
             OpenPlayer(new StreamPlaybackRequest(stream, serviceUrl, _item.Name,
                 _item, selectedVideoId));
             return;

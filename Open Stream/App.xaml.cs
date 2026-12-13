@@ -89,6 +89,7 @@ namespace Open_Stream
                 }
 
                 Window.Current.Activate();
+                _ = CheckStreamingServerAsync();
 
                 if (IsXbox)
                 {
@@ -108,6 +109,21 @@ namespace Open_Stream
             {
                 WriteStartupCrash("App.OnLaunched", ex);
                 throw;
+            }
+        }
+
+        private static async Task CheckStreamingServerAsync()
+        {
+            try
+            {
+                var server = Services.PrototypeSettings.GetStreamingServiceUrl();
+                if (server is null) return;
+                var version = await new Services.StremioStreamingServiceClient().TestAsync(server);
+                Services.DiagnosticsService.Current.Info("streaming-service", $"Startup server connected: {version}");
+            }
+            catch (Exception ex)
+            {
+                Services.DiagnosticsService.Current.Warn("streaming-service", $"Startup server unavailable: {ex.Message}");
             }
         }
 

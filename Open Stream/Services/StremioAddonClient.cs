@@ -33,6 +33,8 @@ public sealed class StremioAddonClient
     /// </summary>
     public async Task<AddonManifest> GetManifestAsync(Uri manifestUri, CancellationToken cancellationToken = default)
     {
+        // A cache hit must still respect cancellation.
+        cancellationToken.ThrowIfCancellationRequested();
         if (ManifestCache.TryGetValue(manifestUri.AbsoluteUri, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
         {
             return cached.Manifest;
@@ -74,12 +76,18 @@ public sealed class StremioAddonClient
     /// </summary>
     public async Task<MetaItem?> GetMetaAsync(string type, string id, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var primary = await TryGetMetaAsync(CinemetaManifest, type, id, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var series = string.Equals(type, "series", StringComparison.OrdinalIgnoreCase);
         if (primary is not null && (!series || primary.Videos?.Count > 0)) return primary;
+        // Do not contact a removed provider while its removal is pending account sync.
+        var removed = PrototypeSettings.GetRemovedAddonUrls();
         var providers = PrototypeSettings.GetMetadataAddons().Concat(PrototypeSettings.GetStreamAddons())
-            .Select(addon => addon.ManifestUri).Where(uri => uri != CinemetaManifest).Distinct();
+            .Select(addon => addon.ManifestUri).Where(uri => uri != CinemetaManifest &&
+                !removed.Contains(uri.AbsoluteUri.TrimEnd('/'))).Distinct();
         var responses = await Task.WhenAll(providers.Select(uri => TryGetMetaAsync(uri, type, id, cancellationToken)));
+        cancellationToken.ThrowIfCancellationRequested();
         return responses.FirstOrDefault(item => item is not null && (!series || item.Videos?.Count > 0))
             ?? primary ?? responses.FirstOrDefault(item => item is not null);
     }

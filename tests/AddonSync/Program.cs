@@ -28,4 +28,23 @@ try
     throw new Exception("Cancellation was swallowed");
 }
 catch (OperationCanceledException) { }
+// Simulate the last provider finishing successfully after cancellation was requested.
+using var finalCancellation = new CancellationTokenSource();
+var originalStreams = PrototypeSettings.Stream;
+var originalMeta = PrototypeSettings.Meta;
+client.Collection = [new() { TransportUrl = good.AbsoluteUri }];
+addonClient.Fetch = (_, _) =>
+{
+    finalCancellation.Cancel();
+    return Task.FromResult(new Open_Stream.Models.TestManifest { Name = "good", Resources = [Resource("\"stream\"")] });
+};
+PrototypeSettings.Stream = [];
+try
+{
+    await AccountAddonSync.SyncAsync(client, addonClient, "account", "key", finalCancellation.Token);
+    throw new Exception("Last provider cancellation was swallowed");
+}
+catch (OperationCanceledException) { }
+Check(PrototypeSettings.Stream.Count == 0 && ReferenceEquals(PrototypeSettings.Meta, originalMeta), "Cancelled sync modified local collections");
+PrototypeSettings.Stream = originalStreams;
 Console.WriteLine("Account add-on sync regression tests passed");

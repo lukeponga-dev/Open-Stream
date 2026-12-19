@@ -15,6 +15,7 @@ internal static class AccountAddonSync
     public static async Task<int> SyncAsync(StremioAccountClient accountClient,
         StremioAddonClient addonClient, string accountId, string authKey, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var descriptors = (await accountClient.GetAddonCollectionAsync(authKey, cancellationToken)).ToList();
         var removedUrls = PrototypeSettings.GetRemovedAddonUrls(accountId);
         var changed = descriptors.RemoveAll(item => removedUrls.Contains(item.TransportUrl.TrimEnd('/'))) > 0;
@@ -25,6 +26,7 @@ internal static class AccountAddonSync
         var metadataAddons = new List<AddonEndpoint>();
         foreach (var addon in priorStream)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var url = addon.ManifestUri.AbsoluteUri;
             if (removedUrls.Contains(url.TrimEnd('/')) || !urls.Add(url.TrimEnd('/'))) continue;
             try
@@ -64,10 +66,14 @@ internal static class AccountAddonSync
                 metadataAddons.Add(priorMeta.FirstOrDefault(item => item.ManifestUri == uri) ?? new AddonEndpoint(uri.Host, uri));
             }
         }
+        // The final provider may complete just as cancellation is requested.
+        // Avoid writing a collection after cancellation has already been requested.
+        cancellationToken.ThrowIfCancellationRequested();
         PrototypeSettings.SetStreamAddons(streamAddons, accountId);
         PrototypeSettings.SetMetadataAddons(metadataAddons, accountId);
         if (changed)
             await accountClient.SetAddonCollectionAsync(authKey, descriptors, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         PrototypeSettings.ClearRemovedAddons(accountId);
 
         return streamAddons.Count;

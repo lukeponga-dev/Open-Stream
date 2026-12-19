@@ -15,12 +15,8 @@ namespace Open_Stream.Services;
 
 public static class PrototypeSettings
 {
-    public const string DefaultStreamingServiceUrl = "";
+    public const string DefaultStreamingServiceUrl = "https://stremio.tail2b8f8b.ts.net/";
     private const string UseDeviceKey = "UseDeviceTorrentEngine";
-    private const string PreviousLaptopUrl = "http://laptop.tail2b8f8b.ts.net:32771/";
-    private const string PreviousTailscaleUrl = "http://100.108.169.88:11346/";
-    private const string PreviousHostedStreamingServiceUrl = "https://watchstream-stremio-server.onrender.com/";
-    private const string LegacyStreamingServiceUrl = "http://192.168.1.103:32768/";
     private const string StreamAddonsKey = "StreamAddons";
     private const string LibraryKey = "Library";
     public static string? ActiveAccountId { get; set; }
@@ -250,11 +246,8 @@ public static class PrototypeSettings
 
         // Migrate previous defaults while preserving custom servers and an explicit disconnect.
         var normalized = saved.Trim().TrimEnd('/') + "/";
-        if (string.Equals(normalized, "https://stremio-server.tail2b8f8b.ts.net/", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(normalized, LegacyStreamingServiceUrl, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(normalized, PreviousLaptopUrl, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(normalized, PreviousTailscaleUrl, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(normalized, PreviousHostedStreamingServiceUrl, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(normalized, "https://stremio-server.tail2b8f8b.ts.net/", StringComparison.OrdinalIgnoreCase))
+          
         {
             return DefaultStreamingServiceUrl;
         }
@@ -267,7 +260,7 @@ public static class PrototypeSettings
     /// </summary>
     public static Uri? GetStreamingServiceUrl()
     {
-        var local = ApplicationData.Current.LocalSettings.Values[UseDeviceKey] as bool? ?? App.IsXbox;
+        var local = ApplicationData.Current.LocalSettings.Values[UseDeviceKey] as bool? ?? false;
         if (local) return null;
         var value = GetStreamingServiceUrlText().Trim();
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||

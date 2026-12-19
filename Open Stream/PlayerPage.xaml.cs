@@ -16,7 +16,7 @@ namespace Open_Stream;
 /// <remarks>All asynchronous preparation is tied to the current navigation so a stale request cannot replace a newer source.</remarks>
 public sealed partial class PlayerPage : Page
 {
-    private static readonly HttpClient MediaProbe = new() { Timeout = Timeout.InfiniteTimeSpan };
+    private readonly RemotePlaybackEngine _remotePlayback = new();
     private static readonly TimeSpan NativeOpenTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
     private readonly Stopwatch _nativeOpenTimer = new();
@@ -145,26 +145,11 @@ public sealed partial class PlayerPage : Page
             else if (pending?.ServiceUri is not null)
             {
                 SetLoadingStage($"Preparing torrent through {pending.Stream.Provider}");
-                var uri = await new StremioStreamingServiceClient().ResolveTorrentAsync(
-                    pending.ServiceUri, pending.Stream, deadline.Token);
-                deadline.Token.ThrowIfCancellationRequested();
-                _request = new PlaybackRequest(uri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId);
+                _request = await _remotePlayback.ResolveAsync(pending, deadline.Token);
             }
             SetLoadingStage($"Opening video \u00B7 {_request!.Source}");
             if (pending?.ServiceUri is not null)
-            using (var probeTimeout = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token))
-            {
-                probeTimeout.CancelAfter(TimeSpan.FromSeconds(15));
-                using var probeRequest = new HttpRequestMessage(HttpMethod.Get, _request.Uri);
-                probeRequest.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 0);
-                using var probeResponse = await MediaProbe.SendAsync(probeRequest,
-                    HttpCompletionOption.ResponseHeadersRead, probeTimeout.Token);
-                if (!probeResponse.IsSuccessStatusCode && probeResponse.StatusCode != System.Net.HttpStatusCode.RequestedRangeNotSatisfiable)
-                    throw new HttpRequestException($"Media server returned HTTP {(int)probeResponse.StatusCode} ({probeResponse.ReasonPhrase})");
-                var mediaType = probeResponse.Content.Headers.ContentType?.MediaType;
-                if (mediaType is "text/html" or "application/json" or "application/xml")
-                    throw new InvalidDataException($"The URL returned {mediaType} instead of playable media");
-            }
+                await _remotePlayback.ProbeAsync(_request.Uri, deadline.Token);
             deadline.Token.ThrowIfCancellationRequested();
             DiagnosticsService.Current.Info("player", $"Open media from {_request.Uri.Host}");
             

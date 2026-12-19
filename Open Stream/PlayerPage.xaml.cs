@@ -30,6 +30,8 @@ public sealed partial class PlayerPage : Page
     private DispatcherTimer? _overlayTimer;
     // Observable state is owned by the view model; native media events remain in the view.
     private readonly PlayerViewModel _viewModel = new();
+    // Compiled XAML binding accesses this property directly, including in native AOT builds.
+    private PlayerViewModel ViewModel => _viewModel;
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _updatingProgress;
     private bool _adjustingSeek;
@@ -42,7 +44,6 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     public PlayerPage()
     {
-        InitializeComponent();
         // Native navigation stays in the view; XAML invokes it through a command.
         _viewModel.BackCommand = new Open_Stream.Commands.RelayCommand(() => BackToSources(BackSourcesButton, new RoutedEventArgs()));
         // Commands delegate platform-specific operations to the native media player.
@@ -50,7 +51,9 @@ public sealed partial class PlayerPage : Page
         _viewModel.RewindCommand = new Open_Stream.Commands.RelayCommand(() => SeekBy(TimeSpan.FromSeconds(-10)));
         _viewModel.ForwardCommand = new Open_Stream.Commands.RelayCommand(() => SeekBy(TimeSpan.FromSeconds(10)));
         _viewModel.MuteCommand = new Open_Stream.Commands.RelayCommand(() => MuteClicked(MuteButton, new RoutedEventArgs()));
-        DataContext = _viewModel;
+        // Initialize compiled scalar bindings after the view model and managed commands are ready.
+        InitializeComponent();
+        // Compiled bindings access ViewModel directly; no managed object is assigned to native DataContext.
         _progressTimer.Tick += (_, _) =>
         {
             SaveProgress();
@@ -72,7 +75,11 @@ public sealed partial class PlayerPage : Page
         ControllerHintText.FontSize = e.NewSize.Width < 760 ? 12 : e.NewSize.Width < 1200 ? 14 : 16;
         BackSourcesButton.Margin = new Thickness(layout.HorizontalInset, layout.VerticalInset, 0, 0);
         BackSourcesButton.FontSize = e.NewSize.Width < 760 ? 14 : 17;
-        LoadingTitle.FontSize = Math.Clamp(e.NewSize.Width * 0.055, 25, 48);
+        LoadingTitle.FontSize = Math.Clamp(e.NewSize.Width * 0.035, 23, 40);
+        LoadingStageText.FontSize = e.NewSize.Width < 760 ? 20 : 25;
+        LoadingPanel.Margin = new Thickness(insets.Left + 16, insets.Top + 58, insets.Right + 16, insets.Bottom + 16);
+        LoadingPanel.Padding = new Thickness(e.NewSize.Width < 760 ? 18 : 32);
+        LoadingPanel.MaxHeight = Math.Max(1, e.NewSize.Height - insets.Top - insets.Bottom - 74);
         StatusOverlay.Margin = new Thickness(insets.Left, insets.Top + (e.NewSize.Height < 600 ? 48 : 64), insets.Right, insets.Bottom);
         StatusOverlay.Padding = new Thickness(e.NewSize.Width < 760 ? 14 : 24);
         StatusOverlay.MaxWidth = Math.Max(1, Math.Min(760, e.NewSize.Width - layout.HorizontalInset * 2));
@@ -101,13 +108,10 @@ public sealed partial class PlayerPage : Page
         var artwork = pending?.Item?.Background ?? _request?.Item?.Background;
         LoadingBackdrop.Source = Uri.TryCreate(artwork, UriKind.Absolute, out var artworkUri)
             ? new BitmapImage(artworkUri) : null;
-        LoadingArtwork.Visibility = Visibility.Visible;
-        ArtworkSpinner.IsActive = true;
-        StatusOverlay.Visibility = Visibility.Visible;
-        LoadingIndicator.Visibility = Visibility.Visible;
-        SetLoadingStage(pending is not null
-            ? $"Connecting to {pending.Stream.Provider}"
-            : $"Loading \u00B7 {_request!.Source}");
+        // Start with an indeterminate indicator; the provider may not expose measurable progress.
+        _openTimer.Restart();
+        ShowLoadingScreen(rebuffering: false);
+        SetLoadingStage("Connecting to source", $"Provider: {pending?.Stream.Provider ?? _request?.Source ?? "Unknown source"}");
         Player.MediaPlayer.MediaOpened += MediaOpened;
         Player.MediaPlayer.MediaFailed += MediaFailed;
         Player.MediaPlayer.MediaEnded += MediaEnded;
@@ -116,7 +120,6 @@ public sealed partial class PlayerPage : Page
         Player.MediaPlayer.PlaybackSession.PlaybackStateChanged += PlaybackStateChanged;
         Player.MediaPlayer.IsMuted = false;
         Player.MediaPlayer.Volume = 1;
-        _openTimer.Restart();
         Player.Focus(FocusState.Programmatic);
         try
         {
@@ -126,15 +129,15 @@ public sealed partial class PlayerPage : Page
             MediaPlaybackItem? localSource = null;
             if (pending is { ServiceUri: null })
             {
-                SetLoadingStage("Connecting to torrent peers on this device");
+                SetLoadingStage("Preparing local torrent", "Connecting to peers and retrieving metadata");
                 (_request, localSource) = await _playback.Local.OpenAsync(pending, deadline.Token);
             }
             else if (pending?.ServiceUri is not null)
             {
-                SetLoadingStage($"Preparing torrent through {pending.Stream.Provider}");
+                SetLoadingStage("Preparing remote stream", $"Waiting for {pending.Stream.Provider} and the playback server");
                 _request = await _playback.ResolveRemoteAsync(pending, deadline.Token);
             }
-            SetLoadingStage($"Opening video \u00B7 {_request!.Source}");
+            SetLoadingStage("Checking video source", $"Provider: {_request!.Source}");
             if (pending?.ServiceUri is not null)
                 await _playback.ProbeRemoteAsync(_request.Uri, deadline.Token);
             deadline.Token.ThrowIfCancellationRequested();
@@ -143,7 +146,7 @@ public sealed partial class PlayerPage : Page
             _playbackItem = _playback.CreateItem(_request, localSource);
             _playbackItem.AudioTracksChanged += AudioTracksChanged;
             _playbackItem.TimedMetadataTracksChanged += TimedMetadataTracksChanged;
-            SetLoadingStage("Starting the Xbox media player");
+            SetLoadingStage("Opening video", "Waiting for the native media player");
             _nativeOpenTimer.Restart();
             Player.AutoPlay = true;
             Player.Source = _playbackItem;
@@ -177,7 +180,7 @@ public sealed partial class PlayerPage : Page
         _viewModel.Active = false;
         _opening?.Cancel();
         _overlayTimer?.Stop();
-        _loadingTimer.Stop();
+        HideLoadingScreen();
         Player.MediaPlayer.MediaOpened -= MediaOpened;
         Player.MediaPlayer.MediaFailed -= MediaFailed;
         Player.MediaPlayer.MediaEnded -= MediaEnded;
@@ -224,9 +227,7 @@ public sealed partial class PlayerPage : Page
                 UpdatePlayPauseButton();
                 UpdateMuteButton();
                 BuildPlaybackOptionButtons();
-                LoadingArtwork.Visibility = Visibility.Collapsed;
-                ArtworkSpinner.IsActive = false;
-                _loadingTimer.Stop();
+                HideLoadingScreen();
                 _viewModel.Buffering = false;
                 // Resume only after the new source exposes its seek range. Match
                 // the episode as well as the title, and reject out-of-range offsets.
@@ -237,14 +238,15 @@ public sealed partial class PlayerPage : Page
                         sender.PlaybackSession.Position = TimeSpan.FromSeconds(progress.PositionSeconds);
                 }
                 _progressTimer.Start();
-                LoadingIndicator.Visibility = Visibility.Collapsed;
                 Player.MediaPlayer.IsMuted = false;
                 Player.MediaPlayer.Volume = 1;
                 // The native media pipeline already buffers decoded samples.
                 // Do not pause it waiting for a second compressed-byte buffer.
                 Player.MediaPlayer.Play();
                 _viewModel.Status = $"Playing \u00B7 opened in {elapsed} ms \u00B7 {_request?.Source}";
-                HideOverlaySoon();
+                // Some sources enter buffering immediately after MediaOpened.
+                if (sender.PlaybackSession.PlaybackState == MediaPlaybackState.Buffering) BeginBuffering();
+                else HideOverlaySoon();
             });
         }
         catch (OperationCanceledException) { }
@@ -291,8 +293,8 @@ public sealed partial class PlayerPage : Page
         ReleaseTorrent();
         BackSourcesButton.Visibility = Visibility.Visible;
         BackSourcesButton.Focus(FocusState.Keyboard);
-        ArtworkSpinner.IsActive = false;
-        LoadingIndicator.Visibility = Visibility.Collapsed;
+        _viewModel.Buffering = false;
+        HideLoadingScreen();
         StatusOverlay.Visibility = Visibility.Visible;
         _viewModel.Status = $"Could not play this stream: {message}. Press B to choose another source.";
     }
@@ -311,7 +313,8 @@ public sealed partial class PlayerPage : Page
                 _viewModel.Completed = true;
                 SaveProgress();
                 _progressTimer.Stop();
-                LoadingIndicator.Visibility = Visibility.Collapsed;
+                _viewModel.Buffering = false;
+                HideLoadingScreen();
                 ShowPlayerMessage("Playback complete. Press A to replay or B to choose another source.", hideAutomatically: false);
             });
         }
@@ -339,13 +342,7 @@ public sealed partial class PlayerPage : Page
         DiagnosticsService.Current.Info("player", "Buffering started");
         await RunPlaybackUiAsync(() =>
         {
-            if (!_viewModel.Active || !_viewModel.MediaReady || _viewModel.Completed) return;
-            _viewModel.Buffering = true;
-
-            _viewModel.LoadingIndeterminate = true;
-            LoadingIndicator.Visibility = Visibility.Visible;
-            ShowPlayerMessage(_torrent?.ProgressText ?? "Buffering...", hideAutomatically: false);
-            _loadingTimer.Start();
+            BeginBuffering();
         });
     }
 
@@ -357,12 +354,7 @@ public sealed partial class PlayerPage : Page
         DiagnosticsService.Current.Info("player", "Buffering ended");
         await RunPlaybackUiAsync(() =>
         {
-            if (!_viewModel.Active || !_viewModel.MediaReady || !_viewModel.Buffering) return;
-            _viewModel.Buffering = false;
-            _loadingTimer.Stop();
-            LoadingIndicator.Visibility = Visibility.Collapsed;
-            _viewModel.Status = "Playing";
-            HideOverlaySoon();
+            EndBuffering();
         });
     }
 
@@ -373,13 +365,22 @@ public sealed partial class PlayerPage : Page
     {
         await RunPlaybackUiAsync(() =>
         {
-        if (!_viewModel.Active || _viewModel.Completed) return;
-        UpdatePlayPauseButton();
-        if (_viewModel.Buffering) return;
-        if (sender.PlaybackState == MediaPlaybackState.Playing)
-            _viewModel.Status = "Playing";
-        else if (sender.PlaybackState == MediaPlaybackState.Paused)
-            ShowPlayerMessage("Paused", hideAutomatically: false);
+            if (!_viewModel.Active || _viewModel.Completed) return;
+            UpdatePlayPauseButton();
+            // Handle state transitions as well as events; this also dismisses buffering on pause.
+            if (sender.PlaybackState == MediaPlaybackState.Buffering)
+            {
+                BeginBuffering();
+                return;
+            }
+            if (_viewModel.Buffering &&
+                (sender.PlaybackState == MediaPlaybackState.Playing || sender.PlaybackState == MediaPlaybackState.Paused))
+                EndBuffering();
+            if (!_viewModel.MediaReady) return;
+            if (sender.PlaybackState == MediaPlaybackState.Playing)
+                _viewModel.Status = "Playing";
+            else if (sender.PlaybackState == MediaPlaybackState.Paused)
+                ShowPlayerMessage("Paused", hideAutomatically: false);
         });
     }
 
@@ -398,20 +399,24 @@ public sealed partial class PlayerPage : Page
         catch (OperationCanceledException) { }
     }
 
+    // Routed clicks keep ICommand execution managed and avoid WinRT CCW creation under Native AOT.
+    private void BackCommandClicked(object sender, RoutedEventArgs e) => _viewModel.BackCommand?.Execute(null);
+    private void MuteCommandClicked(object sender, RoutedEventArgs e) => _viewModel.MuteCommand?.Execute(null);
+
     /// <summary>
     /// Play pause clicked.
     /// </summary>
-    private void PlayPauseClicked(object sender, RoutedEventArgs e) => TogglePlayback();
+    private void PlayPauseClicked(object sender, RoutedEventArgs e) => _viewModel.PlayPauseCommand?.Execute(null);
 
     /// <summary>
     /// Adjust playback position by a relative time offset.
     /// </summary>
-    private void RewindClicked(object sender, RoutedEventArgs e) => SeekBy(TimeSpan.FromSeconds(-10));
+    private void RewindClicked(object sender, RoutedEventArgs e) => _viewModel.RewindCommand?.Execute(null);
 
     /// <summary>
     /// Forward clicked.
     /// </summary>
-    private void ForwardClicked(object sender, RoutedEventArgs e) => SeekBy(TimeSpan.FromSeconds(10));
+    private void ForwardClicked(object sender, RoutedEventArgs e) => _viewModel.ForwardCommand?.Execute(null);
 
     /// <summary>
     /// Mute clicked.
@@ -782,6 +787,8 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void ShowPlaybackChrome(bool hideAutomatically)
     {
+        // Loading already supplies status and a Back action; avoid overlapping overlays.
+        if (LoadingArtwork.Visibility == Visibility.Visible) return;
         StatusOverlay.Visibility = Visibility.Visible;
         BackSourcesButton.Visibility = Visibility.Visible;
         PlaybackControls.Visibility = Visibility.Collapsed;
@@ -795,6 +802,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void ShowPlayerMessage(string message, bool hideAutomatically)
     {
+        if (LoadingArtwork.Visibility == Visibility.Visible) return;
         StatusOverlay.Visibility = Visibility.Visible;
         BackSourcesButton.Visibility = Visibility.Visible;
         PlaybackControls.Visibility = Visibility.Collapsed;
@@ -820,6 +828,7 @@ public sealed partial class PlayerPage : Page
     private void HideOverlaySoon()
     {
         _overlayTimer?.Stop();
+        if (LoadingArtwork.Visibility == Visibility.Visible) return;
         _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
         _overlayTimer.Tick += (_, _) =>
         {
@@ -837,16 +846,65 @@ public sealed partial class PlayerPage : Page
         };
         _overlayTimer.Start();
     }
-    /// <summary>
-    /// Set loading stage.
-    /// </summary>
-    private void SetLoadingStage(string stage)
+    /// <summary>Shows a single non-interactive loading surface while keeping Back accessible.</summary>
+    private void ShowLoadingScreen(bool rebuffering)
     {
-        _viewModel.LoadingIndeterminate = true;
+        _overlayTimer?.Stop();
+        LoadingBackdrop.Visibility = rebuffering ? Visibility.Collapsed : Visibility.Visible;
+        LoadingArtwork.Visibility = Visibility.Visible;
+        LoadingIndicator.Visibility = Visibility.Visible;
+        StatusOverlay.Visibility = Visibility.Collapsed;
+        BackSourcesButton.Visibility = Visibility.Visible;
+        PlaybackControls.Visibility = Visibility.Collapsed;
+        ControllerHintSurface.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Stops periodic loading updates and restores the video surface.</summary>
+    private void HideLoadingScreen()
+    {
+        _loadingTimer.Stop();
+        LoadingArtwork.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Begins one buffering interval without resetting its clock on duplicate events.</summary>
+    private void BeginBuffering()
+    {
+        if (!_viewModel.Active || !_viewModel.MediaReady || _viewModel.Completed || _viewModel.Buffering) return;
+        _viewModel.Buffering = true;
+        ShowLoadingScreen(rebuffering: true);
+        SetLoadingStage("Buffering video", "Waiting for enough video data to resume");
+        UpdateLoadingStatus();
+    }
+
+    /// <summary>Dismisses the loading surface without forcing a playback state change.</summary>
+    private void EndBuffering()
+    {
+        if (!_viewModel.Buffering) return;
+        _viewModel.Buffering = false;
+        HideLoadingScreen();
+        _viewModel.Status = Player.MediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Paused ? "Paused" : "Playing";
+        HideOverlaySoon();
+    }
+
+    /// <summary>Updates the current loading operation and resets its progress estimate.</summary>
+    private void SetLoadingStage(string stage, string detail)
+    {
         _viewModel.LoadingStage = stage;
+        _viewModel.LoadingDetail = detail;
         _viewModel.LoadingStartedAt = DateTimeOffset.UtcNow;
-        _viewModel.Status = stage + " \u00B7 0s";
+        _viewModel.LoadingElapsed = "Elapsed " + FormatPlaybackTime(_viewModel.Buffering ? TimeSpan.Zero : _openTimer.Elapsed);
+        _viewModel.SetLoadingProgress(null, "Buffer", "Waiting for data");
         _loadingTimer.Start();
+    }
+
+    /// <summary>Reads the native player's measured buffer fraction only while it is buffering.</summary>
+    private double? GetNativeBufferPercent()
+    {
+        var session = Player.MediaPlayer.PlaybackSession;
+        if (session.PlaybackState != MediaPlaybackState.Buffering) return null;
+        var fraction = session.BufferingProgress;
+        // Zero can indicate that the native source supplies no progress information.
+        return double.IsFinite(fraction) && fraction > 0 && fraction <= 1 ? fraction * 100 : null;
     }
 
     /// <summary>
@@ -863,17 +921,32 @@ public sealed partial class PlayerPage : Page
 
         if (_viewModel.MediaReady)
         {
-            if (_viewModel.Buffering && _torrent is not null)
+            if (!_viewModel.Buffering) return;
+            // A delayed native event must not leave an old buffering overlay on a playing or paused stream.
+            var state = Player.MediaPlayer.PlaybackSession.PlaybackState;
+            if (state == MediaPlaybackState.Playing || state == MediaPlaybackState.Paused)
             {
-                if (_torrent.PlaybackError is string readError) { ShowFailure(readError); return; }
-                _viewModel.Status = _torrent.ProgressText;
+                EndBuffering();
+                return;
             }
+            if (_torrent?.PlaybackError is string readError) { ShowFailure(readError); return; }
+            _viewModel.LoadingElapsed = "Elapsed " + FormatPlaybackTime(DateTimeOffset.UtcNow - _viewModel.LoadingStartedAt);
+            _viewModel.LoadingDetail = _torrent?.ProgressText ?? "Waiting for enough video data to resume";
+            // For remote playback the native player owns the buffer; avoid inventing server peer statistics.
+            _viewModel.SetLoadingProgress(GetNativeBufferPercent(), "Player buffer", "Waiting for video data");
             return;
         }
-        if (_preparingTorrent?.StartupPercent is double percent)
+
+        _viewModel.LoadingElapsed = "Elapsed " + FormatPlaybackTime(_openTimer.Elapsed);
+        if (_preparingTorrent is { } preparing)
         {
-            _viewModel.LoadingIndeterminate = false;
-            _viewModel.LoadingProgress = percent;
+            _viewModel.LoadingDetail = preparing.ProgressText;
+            _viewModel.SetLoadingProgress(preparing.StartupPercent, "Initial buffer", "Waiting for peers and metadata");
+        }
+        else if (_nativeOpenTimer.IsRunning)
+        {
+            _viewModel.SetLoadingProgress(GetNativeBufferPercent(), "Player buffer", "Opening media");
+            if (_torrent is { } local) _viewModel.LoadingDetail = local.ProgressText;
         }
 
         if (!_nativeOpenTimer.IsRunning && _openTimer.Elapsed >= _viewModel.PreparationLimit)
@@ -886,8 +959,5 @@ public sealed partial class PlayerPage : Page
             ShowFailure("The Xbox media player timed out opening this video");
             return;
         }
-        var seconds = Math.Max(0, (int)(DateTimeOffset.UtcNow - _viewModel.LoadingStartedAt).TotalSeconds);
-        var stage = _preparingTorrent?.ProgressText ?? (_torrent is null ? _viewModel.LoadingStage : $"Opening {_torrent.Container} | {_torrent.ProgressText}");
-        _viewModel.Status = $"{stage} \u00B7 {seconds}s";
     }
 }

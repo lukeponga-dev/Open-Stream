@@ -1,0 +1,67 @@
+using System.Globalization;
+using System.Xml.Linq;
+using Open_Stream.ViewModels;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+static void Check(bool condition, string message)
+{
+    if (!condition) throw new InvalidOperationException(message);
+}
+
+var state = new PlayerViewModel();
+var notifications = new List<string?>();
+state.PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
+
+// A remote service may provide no progress value during preparation.
+state.SetLoadingProgress(null, "Player buffer", "Waiting for data");
+Check(state.LoadingIndeterminate && state.LoadingProgress == 0 &&
+    state.LoadingProgressLabel == "Waiting for data", "Unknown progress must be indeterminate");
+
+// A local startup buffer or native player can provide actual progress.
+state.SetLoadingProgress(35.4, "Initial buffer", "Waiting");
+Check(!state.LoadingIndeterminate && state.LoadingProgress == 35.4 &&
+    state.LoadingProgressLabel == "Initial buffer 35%", "Measured progress was not displayed");
+Check(notifications.Contains(nameof(state.LoadingIndeterminate)) &&
+    notifications.Contains(nameof(state.LoadingProgress)) &&
+    notifications.Contains(nameof(state.LoadingProgressLabel)), "Progress changes must notify XAML bindings");
+
+state.SetLoadingProgress(125, "Player buffer", "Waiting");
+Check(state.LoadingProgress == 100, "Progress must be bounded to 100%");
+state.SetLoadingProgress(-5, "Player buffer", "Waiting");
+Check(state.LoadingProgress == 0, "Progress must not be negative");
+
+// A new operation must not retain a previous operation's percentage.
+state.SetLoadingProgress(null, "Player buffer", "Opening media");
+Check(state.LoadingIndeterminate && state.LoadingProgress == 0 &&
+    state.LoadingProgressLabel == "Opening media", "Loading stage retained stale progress");
+
+state.SetLoadingProgress(double.NaN, "Player buffer", "Unknown");
+Check(state.LoadingIndeterminate, "NaN cannot be displayed as progress");
+state.SetLoadingProgress(double.PositiveInfinity, "Player buffer", "Unknown");
+Check(state.LoadingIndeterminate, "Infinity cannot be displayed as progress");
+
+// Regression: native XAML must not marshal managed RelayCommand instances through Button.Command.
+// Scalar loading values still use compiled bindings, while routed clicks execute commands in managed code.
+using var markupStream = typeof(PlayerViewModel).Assembly.GetManifestResourceStream("PlayerPage.xaml")
+    ?? throw new InvalidOperationException("Player XAML regression fixture is missing");
+var markup = XDocument.Load(markupStream);
+XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+var callbacks = new Dictionary<string, string>
+{
+    ["BackSourcesButton"] = "BackCommandClicked",
+    ["PlayPauseButton"] = "PlayPauseClicked",
+    ["RewindButton"] = "RewindClicked",
+    ["ForwardButton"] = "ForwardClicked",
+    ["MuteButton"] = "MuteCommandClicked"
+};
+foreach (var (name, callback) in callbacks)
+{
+    var button = markup.Descendants(ui + "Button").Single(e => (string?)e.Attribute(xaml + "Name") == name);
+    Check(button.Attribute("Command") is null && (string?)button.Attribute("Click") == callback,
+        $"{name} must execute its command without WinRT marshalling");
+}
+var title = markup.Descendants(ui + "TextBlock").Single(e => (string?)e.Attribute(xaml + "Name") == "LoadingTitle");
+Check((string?)title.Attribute("Text") == "{x:Bind ViewModel.Title, Mode=OneWay}", "Loading title must retain its compiled binding");
+Console.WriteLine("Player loading status and command interop regression tests passed");

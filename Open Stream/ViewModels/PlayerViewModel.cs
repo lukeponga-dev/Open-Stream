@@ -16,8 +16,32 @@ internal sealed class PlayerViewModel : ViewModelBase
     public string Status { get => _status; set => SetProperty(ref _status, value); }
     public string PlayPauseLabel { get => _playPauseLabel; set => SetProperty(ref _playPauseLabel, value); }
     public string MuteLabel { get => _muteLabel; set => SetProperty(ref _muteLabel, value); }
+    // The loading screen distinguishes real buffer measurements from indeterminate preparation.
+    private string _loadingDetail = "";
+    private string _loadingElapsed = "Elapsed 0:00";
+    private string _loadingProgressLabel = "Waiting for data";
+    public string LoadingDetail { get => _loadingDetail; set => SetProperty(ref _loadingDetail, value); }
+    public string LoadingElapsed { get => _loadingElapsed; set => SetProperty(ref _loadingElapsed, value); }
+    public string LoadingProgressLabel { get => _loadingProgressLabel; set => SetProperty(ref _loadingProgressLabel, value); }
     public double LoadingProgress { get => _loadingProgress; set => SetProperty(ref _loadingProgress, value); }
     public bool LoadingIndeterminate { get => _loadingIndeterminate; set => SetProperty(ref _loadingIndeterminate, value); }
+    /// <summary>Displays a measured percentage, or an indeterminate state when no valid measurement is available.</summary>
+    public void SetLoadingProgress(double? percent, string label, string waitingLabel)
+    {
+        if (percent is double value && double.IsFinite(value))
+        {
+            LoadingProgress = Math.Clamp(value, 0, 100);
+            LoadingProgressLabel = $"{label} {LoadingProgress:0}%";
+            LoadingIndeterminate = false;
+        }
+        else
+        {
+            LoadingProgress = 0;
+            LoadingProgressLabel = waitingLabel;
+            LoadingIndeterminate = true;
+        }
+    }
+
     // The native player supplies timing; the slider reports user seeks through its existing event.
     private double _position, _duration = 100;
     private bool _canSeek;
@@ -27,7 +51,7 @@ internal sealed class PlayerViewModel : ViewModelBase
     public bool CanSeek { get => _canSeek; set => SetProperty(ref _canSeek, value); }
     public string CurrentTime { get => _currentTime; set => SetProperty(ref _currentTime, value); }
     public string DurationTime { get => _durationTime; set => SetProperty(ref _durationTime, value); }
-    // The view assigns commands before setting DataContext, retaining native media operations at the platform boundary.
+    // Commands run in managed code via routed UI events; native media operations remain at the platform boundary.
     public ICommand? PlayPauseCommand { get; set; }
     public ICommand? RewindCommand { get; set; }
     public ICommand? ForwardCommand { get; set; }

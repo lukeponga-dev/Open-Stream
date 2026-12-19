@@ -42,6 +42,7 @@ internal sealed class BoundedCache<TKey, TValue> where TKey : notnull
             _recency.Remove(entry.Node);
             if (entry.Expires > _now())
             {
+                // A valid lookup promotes the entry to the most recently used position.
                 _recency.AddLast(entry.Node);
                 value = entry.Value;
                 return true;
@@ -59,6 +60,7 @@ internal sealed class BoundedCache<TKey, TValue> where TKey : notnull
     {
         if (_entries.Remove(key, out var old)) _recency.Remove(old.Node);
         _entries[key] = (value, _now().Add(_lifetime), _recency.AddLast(key));
+        // Evict least recently used entries until the capacity limit is restored.
         while (_entries.Count > _capacity && _recency.First is { } oldest)
         {
             _entries.Remove(oldest.Value);

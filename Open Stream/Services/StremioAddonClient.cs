@@ -77,6 +77,7 @@ public sealed class StremioAddonClient
     public async Task<MetaItem?> GetMetaAsync(string type, string id, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        // Try the built-in provider first; a series without videos needs episode metadata from a fallback.
         var primary = await TryGetMetaAsync(CinemetaManifest, type, id, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var series = string.Equals(type, "series", StringComparison.OrdinalIgnoreCase);
@@ -86,16 +87,20 @@ public sealed class StremioAddonClient
         var providers = PrototypeSettings.GetMetadataAddons().Concat(PrototypeSettings.GetStreamAddons())
             .Select(addon => addon.ManifestUri).Where(uri => uri != CinemetaManifest &&
                 !removed.Contains(uri.AbsoluteUri.TrimEnd('/'))).Distinct();
+        // Query fallbacks concurrently and prefer a complete response in configured provider order.
         var responses = await Task.WhenAll(providers.Select(uri => TryGetMetaAsync(uri, type, id, cancellationToken)));
         cancellationToken.ThrowIfCancellationRequested();
         return responses.FirstOrDefault(item => item is not null && (!series || item.Videos?.Count > 0))
             ?? primary ?? responses.FirstOrDefault(item => item is not null);
     }
+    /// <summary>Returns matching metadata or null when a provider is unsupported or unavailable.</summary>
+    /// <remarks>Caller cancellation is propagated; individual provider failures are isolated.</remarks>
     private async Task<MetaItem?> TryGetMetaAsync(Uri provider, string type, string id, CancellationToken cancellationToken)
     {
         try
         {
             var manifest = await GetManifestAsync(provider, cancellationToken);
+            // Respect resource types and ID prefixes before requesting metadata.
             if (!SupportsResource(manifest, "meta", type, id)) return null;
             var uri = BuildResourceUri(provider, $"meta/{type}/{Uri.EscapeDataString(id)}.json");
             var item = (await GetAsync(uri, StremioJsonContext.Default.MetaResponse, "meta", cancellationToken)).Meta;
@@ -196,6 +201,7 @@ public sealed class StremioAddonClient
     /// </summary>
     private static Uri BuildResourceUri(Uri manifestUri, string path)
     {
+        // Replace only the manifest path, retaining query parameters used by configured add-ons.
         var builder = new UriBuilder(manifestUri);
         var manifestPath = builder.Path;
         var root = manifestPath.EndsWith("manifest.json", StringComparison.OrdinalIgnoreCase)

@@ -12,6 +12,7 @@ internal sealed class BoundedTorrentPieceWriter : IPieceWriter
     internal const int PageBytes = 1024 * 1024;
     private readonly string directory;
     private readonly long limit;
+    // Serialize page allocation, reads, writes and clearing so the page map stays consistent.
     private readonly SemaphoreSlim gate = new(1);
     private readonly Dictionary<string, Dictionary<long, Page>> files = new(StringComparer.Ordinal);
     private long reserved;
@@ -80,6 +81,7 @@ internal sealed class BoundedTorrentPieceWriter : IPieceWriter
                 if (!pages.TryGetValue(offset / PageBytes, out var page)) break;
                 int within = (int)(offset % PageBytes);
                 int count = (int)Math.Min(Math.Min(buffer.Length - total, PageBytes - within), file.Length - offset);
+                // Return contiguous written data, never unwritten page regions.
                 count = page.Available(within, count);
                 if (count == 0) break;
                 using var input = new FileStream(page.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096, FileOptions.Asynchronous);
@@ -107,6 +109,7 @@ internal sealed class BoundedTorrentPieceWriter : IPieceWriter
             long first = offset / PageBytes, last = (offset + buffer.Length - 1) / PageBytes;
             long missing = 0;
             for (long i = first; i <= last; i++) if (!pages.ContainsKey(i)) missing++;
+            // Check the full allocation budget before creating any new pages.
             if (missing > (limit - reserved) / PageBytes)
                 throw new IOException("Torrent piece cache reached its reserved page budget; no verified pieces were discarded.", unchecked((int)0x80070070));
             int written = 0;
@@ -125,6 +128,7 @@ internal sealed class BoundedTorrentPieceWriter : IPieceWriter
                 output.Position = within;
                 await output.WriteAsync(buffer.Slice(written, count)).ConfigureAwait(false);
                 await output.FlushAsync().ConfigureAwait(false);
+                // Mark bytes readable only once the page write and flush have finished.
                 page.Record(within, within + count);
                 written += count;
                 offset += count;

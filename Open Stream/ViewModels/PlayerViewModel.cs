@@ -27,11 +27,13 @@ internal sealed class PlayerViewModel : ViewModelBase
     public bool CanSeek { get => _canSeek; set => SetProperty(ref _canSeek, value); }
     public string CurrentTime { get => _currentTime; set => SetProperty(ref _currentTime, value); }
     public string DurationTime { get => _durationTime; set => SetProperty(ref _durationTime, value); }
+    // The view assigns commands before setting DataContext, retaining native media operations at the platform boundary.
     public ICommand? PlayPauseCommand { get; set; }
     public ICommand? RewindCommand { get; set; }
     public ICommand? ForwardCommand { get; set; }
     public ICommand? MuteCommand { get; set; }
     public ICommand? BackCommand { get; set; }
+    // Navigation activity, decoder readiness, buffering and completion represent separate lifecycle states.
     private bool _active, _mediaReady, _buffering, _completed;
     private string _loadingStage = "Opening media";
     private TimeSpan _preparationLimit;
@@ -42,6 +44,7 @@ internal sealed class PlayerViewModel : ViewModelBase
     public bool Buffering { get => _buffering; set => SetProperty(ref _buffering, value); }
     public bool Completed { get => _completed; set => SetProperty(ref _completed, value); }
     public string LoadingStage { get => _loadingStage; set => SetProperty(ref _loadingStage, value); }
+    /// <summary>Startup deadline selected for the current playback mode.</summary>
     public TimeSpan PreparationLimit { get => _preparationLimit; set => SetProperty(ref _preparationLimit, value); }
     public DateTimeOffset LoadingStartedAt { get => _loadingStartedAt; set => SetProperty(ref _loadingStartedAt, value); }
 }

@@ -46,6 +46,7 @@ internal sealed class TorrentReadAheadStream : Stream
     private readonly Task pump;
     private TaskCompletionSource changed = Signal();
     private CancellationTokenSource? pending;
+    // Absolute offsets: retained ring start, next producer offset and consumer cursor.
     private long start, end, position;
     private bool closed;
     private Exception? failure;
@@ -82,6 +83,7 @@ internal sealed class TorrentReadAheadStream : Stream
     public override bool CanSeek => !closed;
     public override bool CanWrite => false;
 
+    // Called under gate: replace the signal before waking waiters so future waits see the next change.
     private void Notify()
     {
         var old = changed;
@@ -148,6 +150,7 @@ internal sealed class TorrentReadAheadStream : Stream
                 {
                     if (closed) return;
                     offset = end;
+                    // Bound the next fetch by EOF, chunk size and free space ahead of the consumer.
                     size = (int)Math.Min(Math.Min(Length - end, chunk.Length), ring.Length - (end - position));
                     if (size == 0 || failure != null) wait = changed.Task;
                     else pending = read = new CancellationTokenSource();
@@ -161,8 +164,10 @@ internal sealed class TorrentReadAheadStream : Stream
                         lock (gate)
                         {
                             if (closed) return;
+                            // Discard bytes from an in-flight read invalidated by a seek.
                             if (offset != end || read.IsCancellationRequested) continue;
                             if (count == 0) throw new EndOfStreamException();
+                            // Split the write if it crosses the end of the circular buffer.
                             int index = (int)(end % ring.Length);
                             int first = Math.Min(count, ring.Length - index);
                             Array.Copy(chunk, 0, ring, index, first);
@@ -236,6 +241,7 @@ internal sealed class TorrentReadAheadStream : Stream
             tailPosition = null;
             // A backwards seek can leave too little room for an in-flight read.
             bool reset = next < start || next > end;
+            // Seeking outside the retained range invalidates the ring.
             if (reset) start = end = next;
             if (reset || next == end)
             {
@@ -266,6 +272,7 @@ internal sealed class TorrentReadAheadStream : Stream
                     tailPosition = cursor + bytes;
                     return bytes;
                 }
+                // Empty or EOF reads return immediately rather than waiting for a producer signal.
                 if (position == Length || buffer.IsEmpty) return 0;
                 int count = (int)Math.Min(buffer.Length, end - position);
                 if (count > 0)

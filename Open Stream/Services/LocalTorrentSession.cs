@@ -7,7 +7,7 @@ using Windows.Storage;
 using Windows.Storage.Streams;
 
 namespace Open_Stream.Services;
-
+// Manages a local torrent playback session and its temporary media resources.
 internal sealed class LocalTorrentSession
 {
     private readonly string _directory = Path.Combine(ApplicationData.Current.TemporaryFolder.Path,
@@ -51,11 +51,13 @@ internal sealed class LocalTorrentSession
     private IRandomAccessStream? _reader;
     public Uri MagnetUri { get; private set; } = null!;
 
+    /// <summary>Prepares the selected torrent file and a seekable native playback item.</summary>
     public async Task<MediaPlaybackItem> OpenAsync(StreamItem item, CancellationToken token)
     {
         var url = string.IsNullOrWhiteSpace(item.Url) ? item.ExternalUrl : item.Url;
         var magnet = url?.StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase) == true
             ? url : "magnet:?xt=urn:btih:" + Uri.EscapeDataString(item.InfoHash?.Trim() ?? "");
+        // Append valid tracker URLs from both source lists to the magnet.
         foreach (var source in item.Announce.Concat(item.Sources).Distinct())
         {
             var tracker = source.StartsWith("tracker:", StringComparison.OrdinalIgnoreCase) ? source[8..] : source;
@@ -94,12 +96,14 @@ internal sealed class LocalTorrentSession
 
         await WaitForMetadataOrErrorAsync(manager, token);
         var files = manager.Files;
+        // Use a nonnegative file index, or select the largest recognized file matching the optional filter.
         var file = item.FileIndex is int index && index >= 0
             ? files.ElementAtOrDefault(index)
             : files.Where(f => ContentType(f.Path) != null &&
                 (string.IsNullOrEmpty(item.FileMustInclude) || f.Path.Contains(item.FileMustInclude, StringComparison.OrdinalIgnoreCase)))
                 .OrderByDescending(f => f.Length).FirstOrDefault();
         if (file is null) throw new InvalidDataException("The requested video is missing from this torrent");
+        // Disable unrelated files before opening the bounded streaming window.
         foreach (var other in files.Where(f => f != file))
         {
             token.ThrowIfCancellationRequested();
@@ -107,6 +111,7 @@ internal sealed class LocalTorrentSession
         }
         Container = Path.GetExtension(file.Path).ToLowerInvariant();
         var windowBytes = StorageLimit > 128L * MiB ? 1792 * MiB : WindowedTorrentStream.DefaultWindowBytes;
+        // Keep container index pieces accessible while limiting the active media window.
         var raw = new WindowedTorrentStream(manager, file, _writer, windowBytes, pinIndexes: true);
         var (initial, capacity) = profile switch
         {
@@ -114,6 +119,7 @@ internal sealed class LocalTorrentSession
             "Data saver" => (1, 16),
             _ => (2, 32)
         };
+        // Never wait for a startup buffer larger than the selected file.
         _startupBytes = (int)Math.Min(file.Length, initial * MiB);
         try
         {
@@ -128,6 +134,7 @@ internal sealed class LocalTorrentSession
         }
         token.ThrowIfCancellationRequested();
         _reader = _stream.AsRandomAccessStream();
+        // Use FFmpegInteropX for these containers; other video types use the native pipeline.
         if (Container is ".mkv" or ".avi" or ".webm" or ".ts" or ".m2ts")
         {
             _ffmpeg = await FFmpegInteropX.FFmpegMediaSource.CreateFromStreamAsync(_reader).AsTask(token);
@@ -174,6 +181,7 @@ internal sealed class LocalTorrentSession
         catch (Exception ex) { DiagnosticsService.Current.Error("torrent-cleanup", ex.Message); }
     }
 
+    /// <summary>Waits for metadata while polling engine faults and observing caller cancellation.</summary>
     private static async Task WaitForMetadataOrErrorAsync(TorrentManager manager, CancellationToken token)
     {
         var metadata = manager.WaitForMetadataAsync(token);
@@ -194,6 +202,7 @@ internal sealed class LocalTorrentSession
         _ => null
     };
 
+    /// <summary>Stops monitoring, releases decoder and stream resources, then clears the session cache.</summary>
     public async Task CloseAsync()
     {
         try
@@ -203,6 +212,7 @@ internal sealed class LocalTorrentSession
             _manager = null;
             _ffmpeg?.Dispose();
             
+            // Release the decoder's reader before awaiting the read-ahead pump's termination.
             _reader?.Dispose();
             if (_stream is not null) await _stream.DisposeAsync();
             if (_engine is not null) await _engine.StopAllAsync(TimeSpan.FromSeconds(2));

@@ -384,6 +384,7 @@ namespace Open_Stream
             DiscoverGrid.Items.Clear();
             try
             {
+                // Load both media categories concurrently; the captured request identifies this search.
                 var movies = _client.GetCatalogAsync("movie", search: query, cancellationToken: request.Token);
                 var series = _client.GetCatalogAsync("series", search: query, cancellationToken: request.Token);
                 await Task.WhenAll(movies, series);

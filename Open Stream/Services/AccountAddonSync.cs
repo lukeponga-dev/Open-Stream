@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 
 namespace Open_Stream.Services;
 
+/// <summary>Merges account add-ons with locally configured providers and pending removals.</summary>
 internal static class AccountAddonSync
 {
     /// <summary>
@@ -17,6 +18,7 @@ internal static class AccountAddonSync
     {
         cancellationToken.ThrowIfCancellationRequested();
         var descriptors = (await accountClient.GetAddonCollectionAsync(authKey, cancellationToken)).ToList();
+        // Pending removals take precedence over the downloaded account collection.
         var removedUrls = PrototypeSettings.GetRemovedAddonUrls(accountId);
         var changed = descriptors.RemoveAll(item => removedUrls.Contains(item.TransportUrl.TrimEnd('/'))) > 0;
         var urls = descriptors.Select(item => item.TransportUrl.TrimEnd('/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -24,6 +26,7 @@ internal static class AccountAddonSync
         var priorMeta = PrototypeSettings.GetMetadataAddons(accountId);
         var streamAddons = new List<AddonEndpoint>();
         var metadataAddons = new List<AddonEndpoint>();
+        // Upload locally configured providers that are absent from the remote collection.
         foreach (var addon in priorStream)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -39,10 +42,12 @@ internal static class AccountAddonSync
             catch (Exception exception)
             {
                 DiagnosticsService.Current.Warn("addon-sync", $"Manifest {addon.ManifestUri.Host} failed: {exception.GetType().Name}");
+                // Preserve an existing local source if its manifest is temporarily unavailable.
                 streamAddons.Add(addon);
                 metadataAddons.Add(priorMeta.FirstOrDefault(item => item.ManifestUri == addon.ManifestUri) ?? addon);
             }
         }
+        // Classify descriptors independently so one unreachable provider cannot abort the merge.
         foreach (var descriptor in descriptors)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -50,6 +55,7 @@ internal static class AccountAddonSync
             try
             {
                 var manifest = descriptor.Manifest ?? await addonClient.GetManifestAsync(uri, cancellationToken);
+                // Manifests accept either a resource name or a resource descriptor object.
                 bool HasResource(string name) => manifest.Resources.Any(resource =>
                     resource.ValueKind == System.Text.Json.JsonValueKind.String && resource.GetString() == name ||
                     resource.ValueKind == System.Text.Json.JsonValueKind.Object &&
@@ -62,6 +68,7 @@ internal static class AccountAddonSync
             {
                 DiagnosticsService.Current.Warn("addon-sync", $"Manifest {uri.Host} failed: {exception.GetType().Name}");
                 var prior = priorStream.FirstOrDefault(item => item.ManifestUri == uri);
+                // Retain known stream support; keep the provider eligible for a later metadata probe.
                 if (prior is not null) streamAddons.Add(prior);
                 metadataAddons.Add(priorMeta.FirstOrDefault(item => item.ManifestUri == uri) ?? new AddonEndpoint(uri.Host, uri));
             }
@@ -71,9 +78,11 @@ internal static class AccountAddonSync
         cancellationToken.ThrowIfCancellationRequested();
         PrototypeSettings.SetStreamAddons(streamAddons, accountId);
         PrototypeSettings.SetMetadataAddons(metadataAddons, accountId);
+        // Send a remote collection update only when local additions or removals changed it.
         if (changed)
             await accountClient.SetAddonCollectionAsync(authKey, descriptors, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        // Acknowledge removals only after the required remote update succeeds.
         PrototypeSettings.ClearRemovedAddons(accountId);
 
         return streamAddons.Count;

@@ -438,6 +438,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void PlaybackProgressValueChanged(object sender, Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
+        // Ignore timer-driven binding updates; only a focused, seekable slider may change the media position.
         if (_updatingProgress || !_adjustingSeek || !_viewModel.MediaReady || !Player.MediaPlayer.PlaybackSession.CanSeek)
             return;
 
@@ -456,6 +457,7 @@ public sealed partial class PlayerPage : Page
         var session = Player.MediaPlayer.PlaybackSession;
         var position = session.Position;
         var duration = session.NaturalDuration;
+        // Prevent programmatic position updates from triggering a seek through the two-way binding.
         _updatingProgress = true;
         try
         {

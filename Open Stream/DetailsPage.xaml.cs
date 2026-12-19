@@ -222,6 +222,7 @@ public sealed partial class DetailsPage : Page
                 // Enrich partial catalog metadata asynchronously.
                 var complete = await _client.GetMetaAsync(_item.Type, _item.Id, metadataRequest.Token);
                 metadataRequest.Token.ThrowIfCancellationRequested();
+                // Do not replace title metadata or episodes after stream selection has started.
                 if (complete is not null && complete.Id == _item.Id && complete.Type == _item.Type &&
                     _request is null && _resultsVideoId is null)
                 {

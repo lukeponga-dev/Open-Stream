@@ -8,6 +8,7 @@ internal sealed class AsyncRelayCommand : ICommand
     private readonly Func<Task> _execute;
     private readonly Action<Exception> _onError;
     private bool _running;
+    /// <summary>Accepts an async operation and an explicit exception-reporting callback.</summary>
     public AsyncRelayCommand(Func<Task> execute, Action<Exception> onError)
     {
         _execute = execute;
@@ -15,8 +16,10 @@ internal sealed class AsyncRelayCommand : ICommand
     }
     public event EventHandler? CanExecuteChanged;
     public bool CanExecute(object? parameter) => !_running;
+    /// <summary>Runs from the XAML command boundary; exceptions are passed to the supplied handler.</summary>
     public async void Execute(object? parameter)
     {
+        // Recheck the execution guard because callers can invoke ICommand directly.
         if (_running) return;
         _running = true;
         try
@@ -27,6 +30,7 @@ internal sealed class AsyncRelayCommand : ICommand
         catch (Exception error) { _onError(error); }
         finally
         {
+            // Restore availability regardless of success or failure.
             _running = false;
             CanExecuteChanged?.Invoke(this, EventArgs.Empty);
         }

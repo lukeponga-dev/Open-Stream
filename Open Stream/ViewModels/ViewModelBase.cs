@@ -6,6 +6,7 @@ namespace Open_Stream.ViewModels;
 /// <summary>Provides change notifications for XAML-bound view models.</summary>
 internal abstract class ViewModelBase : INotifyPropertyChanged
 {
+    // Binding notifications run on the calling thread; marshal background updates before setting properties.
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>Updates a value and notifies observers only when it changes.</summary>
@@ -13,6 +14,7 @@ internal abstract class ViewModelBase : INotifyPropertyChanged
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return false;
         field = value;
+        // CallerMemberName supplies the binding path without duplicate property-name strings.
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
         return true;
     }

@@ -36,6 +36,7 @@ internal sealed class WindowedTorrentStream : Stream
         if (pinIndexes && windowBytes == DefaultWindowBytes && pieceLength > 4 * 1024 * 1024)
             windowBytes = Math.Min(windowBytes, 16 * 1024 * 1024);
         piecesPerWindow = Math.Max(1, windowBytes / pieceLength);
+        // Pin the first and last pieces for common container header and index probes.
         headLast = Math.Min(file.EndPieceIndex, file.StartPieceIndex + 1);
         tailFirst = Math.Max(file.StartPieceIndex, file.EndPieceIndex - 1);
         headEnd = Math.Min(file.Length, ((long)headLast + 1) * pieceLength - file.OffsetInTorrent);
@@ -67,12 +68,14 @@ internal sealed class WindowedTorrentStream : Stream
             await manager.StopAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
 
         var torrent = manager.Torrent!;
+        // Convert the file-relative cursor to an absolute torrent piece index.
         int piece = torrent.ByteOffsetToPieceIndex(file.OffsetInTorrent + position);
         int first = file.StartPieceIndex + (piece - file.StartPieceIndex) / piecesPerWindow * piecesPerWindow;
         int last = Math.Min(file.EndPieceIndex, first + piecesPerWindow - 1);
         // LocalStream includes the subsequent piece when a read ends exactly
         // at a piece boundary. Permit one guard piece, but no background picking.
         int guard = Math.Min(file.EndPieceIndex, last + 1);
+        // The stopped manager can now reclaim pages and reset its old verification state together.
         await writer.ClearAsync().ConfigureAwait(false);
         var empty = new BitField(torrent.PieceCount);
         await manager.LoadFastResumeAsync(new FastResume(manager.InfoHashes, empty, empty)).ConfigureAwait(false);
@@ -133,6 +136,7 @@ internal sealed class WindowPieceRequester(int first, int last, int headFirst = 
     public bool InEndgameMode => inner.InEndgameMode;
     public void Initialise(IPieceRequesterData data, IMessageEnqueuer enqueuer, ReadOnlySpan<ReadOnlyBitField> ignored)
     {
+        // An ignored bit is true; only the active window and pinned index ranges are eligible.
         var outside = new BitField(data.PieceCount).SetAll(true);
         for (int i = Math.Max(0, first); i <= Math.Min(last, data.PieceCount - 1); i++) outside[i] = false;
         for (int i = Math.Max(0, headFirst); i <= Math.Min(headLast, data.PieceCount - 1); i++) outside[i] = false;

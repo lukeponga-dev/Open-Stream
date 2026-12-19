@@ -3,6 +3,7 @@
 /// <summary>Observable featured catalog presentation.</summary>
 internal sealed class HomeViewModel : ViewModelBase
 {
+    // Initial hero text remains available until asynchronous catalog loading finishes.
     private string _title = "Discover something great to watch today";
     private string _metadata = "Discover movies and series from your configured add-ons.";
     private string _description = "Your next favourite is waiting.";

@@ -10,6 +10,7 @@ namespace Open_Stream.Services;
 
 internal static class AccountLibrarySync
 {
+    // Serialize library sync operations so concurrent requests cannot overwrite one another's acknowledged revisions.
     private static readonly SemaphoreSlim SyncGate = new(1);
 
     /// <summary>
@@ -22,6 +23,7 @@ internal static class AccountLibrarySync
         try
         {
             var remote = await client.GetLibraryAsync(authKey, cancellationToken);
+            // Keep the most recently modified remote record for each non-empty ID.
             var items = remote.Where(item => !string.IsNullOrWhiteSpace(item.Id))
                 .GroupBy(item => item.Id, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.MaxBy(item => item.ModifiedAt)!,
@@ -34,9 +36,10 @@ internal static class AccountLibrarySync
             {
                 var item = edit.Item;
                 items.TryGetValue(item.Id, out var previous);
+                // Skip edits already reflected remotely; temporary entries still need promotion.
                 if (edit.Removed ? previous is null || previous.Removed : previous is { Removed: false, Temp: false })
                     continue;
-
+                // Preserve the remote creation time and state when applying a local edit.
                 var updated = new StremioLibraryItem
                 {
                     Id = item.Id, Name = item.Name, Type = item.Type, Poster = item.Poster,
@@ -49,6 +52,7 @@ internal static class AccountLibrarySync
                 items[item.Id] = updated;
             }
 
+            // Keep pending edits until the server acknowledges the upload.
             await client.PutLibraryChangesAsync(authKey, changes, cancellationToken);
 
             // The library can be edited while the network request is in flight.

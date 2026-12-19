@@ -1,0 +1,47 @@
+using System.Windows.Input;
+namespace Open_Stream.ViewModels;
+
+/// <summary>Tracks playback lifecycle independently of native XAML controls.</summary>
+internal sealed class PlayerViewModel : ViewModelBase
+{
+    // A single title drives both the loading and playback overlays.
+    private string _title = "";
+    public string Title { get => _title; set => SetProperty(ref _title, value); }
+    // Overlay labels and progress are observable so the view does not assign control content.
+    private string _status = "Opening media";
+    private string _playPauseLabel = "Pause";
+    private string _muteLabel = "Mute";
+    private double _loadingProgress;
+    private bool _loadingIndeterminate = true;
+    public string Status { get => _status; set => SetProperty(ref _status, value); }
+    public string PlayPauseLabel { get => _playPauseLabel; set => SetProperty(ref _playPauseLabel, value); }
+    public string MuteLabel { get => _muteLabel; set => SetProperty(ref _muteLabel, value); }
+    public double LoadingProgress { get => _loadingProgress; set => SetProperty(ref _loadingProgress, value); }
+    public bool LoadingIndeterminate { get => _loadingIndeterminate; set => SetProperty(ref _loadingIndeterminate, value); }
+    // The native player supplies timing; the slider reports user seeks through its existing event.
+    private double _position, _duration = 100;
+    private bool _canSeek;
+    private string _currentTime = "0:00", _durationTime = "0:00";
+    public double Position { get => _position; set => SetProperty(ref _position, value); }
+    public double Duration { get => _duration; set => SetProperty(ref _duration, value); }
+    public bool CanSeek { get => _canSeek; set => SetProperty(ref _canSeek, value); }
+    public string CurrentTime { get => _currentTime; set => SetProperty(ref _currentTime, value); }
+    public string DurationTime { get => _durationTime; set => SetProperty(ref _durationTime, value); }
+    public ICommand? PlayPauseCommand { get; set; }
+    public ICommand? RewindCommand { get; set; }
+    public ICommand? ForwardCommand { get; set; }
+    public ICommand? MuteCommand { get; set; }
+    public ICommand? BackCommand { get; set; }
+    private bool _active, _mediaReady, _buffering, _completed;
+    private string _loadingStage = "Opening media";
+    private TimeSpan _preparationLimit;
+    private DateTimeOffset _loadingStartedAt;
+
+    public bool Active { get => _active; set => SetProperty(ref _active, value); }
+    public bool MediaReady { get => _mediaReady; set => SetProperty(ref _mediaReady, value); }
+    public bool Buffering { get => _buffering; set => SetProperty(ref _buffering, value); }
+    public bool Completed { get => _completed; set => SetProperty(ref _completed, value); }
+    public string LoadingStage { get => _loadingStage; set => SetProperty(ref _loadingStage, value); }
+    public TimeSpan PreparationLimit { get => _preparationLimit; set => SetProperty(ref _preparationLimit, value); }
+    public DateTimeOffset LoadingStartedAt { get => _loadingStartedAt; set => SetProperty(ref _loadingStartedAt, value); }
+}

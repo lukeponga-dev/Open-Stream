@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using Open_Stream.Models;
+using Open_Stream.ViewModels;
 using Open_Stream.Services;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -16,29 +17,25 @@ namespace Open_Stream;
 /// <remarks>All asynchronous preparation is tied to the current navigation so a stale request cannot replace a newer source.</remarks>
 public sealed partial class PlayerPage : Page
 {
-    private readonly RemotePlaybackEngine _remotePlayback = new();
+    // Each page receives its own torrent lifecycle through the composition root.
+    private readonly PlaybackCoordinator _playback = App.PlaybackDependencies.CreateCoordinator();
     private static readonly TimeSpan NativeOpenTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
     private readonly Stopwatch _nativeOpenTimer = new();
     private readonly Stopwatch _openTimer = new();
-    private LocalTorrentSession? _torrent;
-    private LocalTorrentSession? _preparingTorrent;
+    private LocalTorrentSession? _torrent => _playback.Local.Active;
+    private LocalTorrentSession? _preparingTorrent => _playback.Local.Preparing;
     private PlaybackRequest? _request;
     private CancellationTokenSource? _opening;
     private DispatcherTimer? _overlayTimer;
-    private bool _active;
-    private bool _mediaReady;
-    private bool _buffering;
-    private TimeSpan _preparationLimit;
-    private bool _completed;
+    // Observable state is owned by the view model; native media events remain in the view.
+    private readonly PlayerViewModel _viewModel = new();
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _updatingProgress;
     private bool _adjustingSeek;
     private MediaPlaybackItem? _playbackItem;
     private int _selectedSubtitleTrack = -1;
     private readonly DispatcherTimer _loadingTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private DateTimeOffset _loadingStartedAt;
-    private string _loadingStage = "Opening media";
 
     /// <summary>
     /// Initialize the playback interface and its event handlers.
@@ -46,6 +43,14 @@ public sealed partial class PlayerPage : Page
     public PlayerPage()
     {
         InitializeComponent();
+        // Native navigation stays in the view; XAML invokes it through a command.
+        _viewModel.BackCommand = new Open_Stream.Commands.RelayCommand(() => BackToSources(BackSourcesButton, new RoutedEventArgs()));
+        // Commands delegate platform-specific operations to the native media player.
+        _viewModel.PlayPauseCommand = new Open_Stream.Commands.RelayCommand(TogglePlayback);
+        _viewModel.RewindCommand = new Open_Stream.Commands.RelayCommand(() => SeekBy(TimeSpan.FromSeconds(-10)));
+        _viewModel.ForwardCommand = new Open_Stream.Commands.RelayCommand(() => SeekBy(TimeSpan.FromSeconds(10)));
+        _viewModel.MuteCommand = new Open_Stream.Commands.RelayCommand(() => MuteClicked(MuteButton, new RoutedEventArgs()));
+        DataContext = _viewModel;
         _progressTimer.Tick += (_, _) =>
         {
             SaveProgress();
@@ -83,17 +88,16 @@ public sealed partial class PlayerPage : Page
         _request = e.Parameter as PlaybackRequest;
         var pending = e.Parameter as StreamPlaybackRequest;
         if (_request is null && pending is null) return;
-        _active = true;
-        _mediaReady = _completed = false;
+        _viewModel.Active = true;
+        _viewModel.MediaReady = _viewModel.Completed = false;
         var opening = new CancellationTokenSource();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(opening.Token);
-        _buffering = false;
-        _preparationLimit = pending is { ServiceUri: null } ? TimeSpan.FromMinutes(5) : StartupTimeout;
-        deadline.CancelAfter(_preparationLimit);
+        _viewModel.Buffering = false;
+        _viewModel.PreparationLimit = pending is { ServiceUri: null } ? TimeSpan.FromMinutes(5) : StartupTimeout;
+        deadline.CancelAfter(_viewModel.PreparationLimit);
         _opening = opening;
 
-        TitleText.Text = pending?.Title ?? _request!.Title;
-        LoadingTitle.Text = TitleText.Text;
+        _viewModel.Title = pending?.Title ?? _request!.Title;
         var artwork = pending?.Item?.Background ?? _request?.Item?.Background;
         LoadingBackdrop.Source = Uri.TryCreate(artwork, UriKind.Absolute, out var artworkUri)
             ? new BitmapImage(artworkUri) : null;
@@ -123,37 +127,20 @@ public sealed partial class PlayerPage : Page
             if (pending is { ServiceUri: null })
             {
                 SetLoadingStage("Connecting to torrent peers on this device");
-                var session = new LocalTorrentSession();
-                try
-                {
-                    _preparingTorrent = session;
-                    localSource = await session.OpenAsync(pending.Stream, deadline.Token);
-                    deadline.Token.ThrowIfCancellationRequested();
-                    _request = new PlaybackRequest(session.MagnetUri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId);
-                    _torrent = session;
-                }
-                catch
-                {
-                    await session.CloseAsync();
-                    throw;
-                }
-                finally
-                {
-                    if (ReferenceEquals(_preparingTorrent, session)) _preparingTorrent = null;
-                }
+                (_request, localSource) = await _playback.Local.OpenAsync(pending, deadline.Token);
             }
             else if (pending?.ServiceUri is not null)
             {
                 SetLoadingStage($"Preparing torrent through {pending.Stream.Provider}");
-                _request = await _remotePlayback.ResolveAsync(pending, deadline.Token);
+                _request = await _playback.ResolveRemoteAsync(pending, deadline.Token);
             }
             SetLoadingStage($"Opening video \u00B7 {_request!.Source}");
             if (pending?.ServiceUri is not null)
-                await _remotePlayback.ProbeAsync(_request.Uri, deadline.Token);
+                await _playback.ProbeRemoteAsync(_request.Uri, deadline.Token);
             deadline.Token.ThrowIfCancellationRequested();
             DiagnosticsService.Current.Info("player", $"Open media from {_request.Uri.Host}");
             
-            _playbackItem = localSource ?? new MediaPlaybackItem(MediaSource.CreateFromUri(_request.Uri));
+            _playbackItem = _playback.CreateItem(_request, localSource);
             _playbackItem.AudioTracksChanged += AudioTracksChanged;
             _playbackItem.TimedMetadataTracksChanged += TimedMetadataTracksChanged;
             SetLoadingStage("Starting the Xbox media player");
@@ -164,11 +151,11 @@ public sealed partial class PlayerPage : Page
         catch (OperationCanceledException) when (opening.IsCancellationRequested) { }
         catch (OperationCanceledException)
         {
-            if (_active && ReferenceEquals(_opening, opening)) ShowFailure(pending is { ServiceUri: null } ? "Torrent timed out. Try a source with more seeders" : "Playback preparation timed out. Try another source or check the streaming server");
+            if (_viewModel.Active && ReferenceEquals(_opening, opening)) ShowFailure(pending is { ServiceUri: null } ? "Torrent timed out. Try a source with more seeders" : "Playback preparation timed out. Try another source or check the streaming server");
         }
         catch (Exception exception)
         {
-            if (_active && ReferenceEquals(_opening, opening)) ShowFailure($"{exception.Message} (0x{exception.HResult:X8})");
+            if (_viewModel.Active && ReferenceEquals(_opening, opening)) ShowFailure($"{exception.Message} (0x{exception.HResult:X8})");
             DiagnosticsService.Current.Error("player", exception.Message);
         }
         finally
@@ -187,7 +174,7 @@ public sealed partial class PlayerPage : Page
         SaveProgress();
         _nativeOpenTimer.Reset();
         _progressTimer.Stop();
-        _active = false;
+        _viewModel.Active = false;
         _opening?.Cancel();
         _overlayTimer?.Stop();
         _loadingTimer.Stop();
@@ -212,9 +199,7 @@ public sealed partial class PlayerPage : Page
 
     private async void ReleaseTorrent()
     {
-        var session = _torrent;
-        _torrent = null;
-        if (session is not null) await session.CloseAsync();
+        await _playback.Local.CloseAsync();
     }
 
     /// <summary>
@@ -228,13 +213,13 @@ public sealed partial class PlayerPage : Page
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                if (!_active) return;
+                if (!_viewModel.Active) return;
                 _nativeOpenTimer.Reset();
-                _mediaReady = true;
+                _viewModel.MediaReady = true;
                 var duration = sender.PlaybackSession.NaturalDuration;
-                PlaybackProgressSlider.Maximum = Math.Max(1, duration.TotalSeconds);
-                PlaybackProgressSlider.IsEnabled = sender.PlaybackSession.CanSeek && duration > TimeSpan.Zero;
-                DurationTimeText.Text = FormatPlaybackTime(duration);
+                _viewModel.Duration = Math.Max(1, duration.TotalSeconds);
+                _viewModel.CanSeek = sender.PlaybackSession.CanSeek && duration > TimeSpan.Zero;
+                _viewModel.DurationTime = FormatPlaybackTime(duration);
                 UpdatePlaybackProgress();
                 UpdatePlayPauseButton();
                 UpdateMuteButton();
@@ -242,7 +227,7 @@ public sealed partial class PlayerPage : Page
                 LoadingArtwork.Visibility = Visibility.Collapsed;
                 ArtworkSpinner.IsActive = false;
                 _loadingTimer.Stop();
-                _buffering = false;
+                _viewModel.Buffering = false;
                 // Resume only after the new source exposes its seek range. Match
                 // the episode as well as the title, and reject out-of-range offsets.
                 if (_request?.Item is MetaItem item && sender.PlaybackSession.CanSeek)
@@ -258,7 +243,7 @@ public sealed partial class PlayerPage : Page
                 // The native media pipeline already buffers decoded samples.
                 // Do not pause it waiting for a second compressed-byte buffer.
                 Player.MediaPlayer.Play();
-                StatusText.Text = $"Playing \u00B7 opened in {elapsed} ms \u00B7 {_request?.Source}";
+                _viewModel.Status = $"Playing \u00B7 opened in {elapsed} ms \u00B7 {_request?.Source}";
                 HideOverlaySoon();
             });
         }
@@ -274,7 +259,7 @@ public sealed partial class PlayerPage : Page
             ? args.Error.ToString()
             : $"{args.Error} ({args.ErrorMessage})";
         if (args.ExtendedErrorCode is Exception error) detail += $" 0x{error.HResult:X8}";
-        if (_torrent is not null) detail += $" [{_torrent.Container}, {(_mediaReady ? "playing" : "opening")}]";
+        if (_torrent is not null) detail += $" [{_torrent.Container}, {(_viewModel.MediaReady ? "playing" : "opening")}]";
         if (_torrent?.PlaybackError is string io) detail += $" {io}";
         var source = _request?.Uri.Host ?? "unknown source";
         DiagnosticsService.Current.Error("player", $"Media failed: {detail}; source={source}");
@@ -282,7 +267,7 @@ public sealed partial class PlayerPage : Page
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                if (_active) ShowFailure(detail);
+                if (_viewModel.Active) ShowFailure(detail);
             });
         }
         catch (OperationCanceledException) { }
@@ -298,9 +283,9 @@ public sealed partial class PlayerPage : Page
         _progressTimer.Stop();
         _overlayTimer?.Stop();
         SaveProgress();
-        _active = false;
+        _viewModel.Active = false;
         _opening?.Cancel();
-        _mediaReady = false;
+        _viewModel.MediaReady = false;
         _nativeOpenTimer.Reset();
         Player.Source = null;
         ReleaseTorrent();
@@ -309,7 +294,7 @@ public sealed partial class PlayerPage : Page
         ArtworkSpinner.IsActive = false;
         LoadingIndicator.Visibility = Visibility.Collapsed;
         StatusOverlay.Visibility = Visibility.Visible;
-        StatusText.Text = $"Could not play this stream: {message}. Press B to choose another source.";
+        _viewModel.Status = $"Could not play this stream: {message}. Press B to choose another source.";
     }
 
     /// <summary>
@@ -322,8 +307,8 @@ public sealed partial class PlayerPage : Page
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                if (!_active) return;
-                _completed = true;
+                if (!_viewModel.Active) return;
+                _viewModel.Completed = true;
                 SaveProgress();
                 _progressTimer.Stop();
                 LoadingIndicator.Visibility = Visibility.Collapsed;
@@ -340,10 +325,10 @@ public sealed partial class PlayerPage : Page
     {
         // Manual playback-lab URLs have no catalog item and stay out of history.
         // Failed opens must not overwrite a previously saved resume position.
-        if (!_mediaReady || _request?.Item is not MetaItem item) return;
+        if (!_viewModel.MediaReady || _request?.Item is not MetaItem item) return;
         var session = Player.MediaPlayer.PlaybackSession;
         PrototypeSettings.SaveWatchProgress(item, _request.VideoId ?? item.Id,
-            session.Position.TotalSeconds, session.NaturalDuration.TotalSeconds, _completed);
+            session.Position.TotalSeconds, session.NaturalDuration.TotalSeconds, _viewModel.Completed);
     }
 
     /// <summary>
@@ -354,10 +339,10 @@ public sealed partial class PlayerPage : Page
         DiagnosticsService.Current.Info("player", "Buffering started");
         await RunPlaybackUiAsync(() =>
         {
-            if (!_active || !_mediaReady || _completed) return;
-            _buffering = true;
+            if (!_viewModel.Active || !_viewModel.MediaReady || _viewModel.Completed) return;
+            _viewModel.Buffering = true;
 
-            LoadingIndicator.IsIndeterminate = true;
+            _viewModel.LoadingIndeterminate = true;
             LoadingIndicator.Visibility = Visibility.Visible;
             ShowPlayerMessage(_torrent?.ProgressText ?? "Buffering...", hideAutomatically: false);
             _loadingTimer.Start();
@@ -372,11 +357,11 @@ public sealed partial class PlayerPage : Page
         DiagnosticsService.Current.Info("player", "Buffering ended");
         await RunPlaybackUiAsync(() =>
         {
-            if (!_active || !_mediaReady || !_buffering) return;
-            _buffering = false;
+            if (!_viewModel.Active || !_viewModel.MediaReady || !_viewModel.Buffering) return;
+            _viewModel.Buffering = false;
             _loadingTimer.Stop();
             LoadingIndicator.Visibility = Visibility.Collapsed;
-            StatusText.Text = "Playing";
+            _viewModel.Status = "Playing";
             HideOverlaySoon();
         });
     }
@@ -388,11 +373,11 @@ public sealed partial class PlayerPage : Page
     {
         await RunPlaybackUiAsync(() =>
         {
-        if (!_active || _completed) return;
+        if (!_viewModel.Active || _viewModel.Completed) return;
         UpdatePlayPauseButton();
-        if (_buffering) return;
+        if (_viewModel.Buffering) return;
         if (sender.PlaybackState == MediaPlaybackState.Playing)
-            StatusText.Text = "Playing";
+            _viewModel.Status = "Playing";
         else if (sender.PlaybackState == MediaPlaybackState.Paused)
             ShowPlayerMessage("Paused", hideAutomatically: false);
         });
@@ -407,7 +392,7 @@ public sealed partial class PlayerPage : Page
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                if (_active) update();
+                if (_viewModel.Active) update();
             });
         }
         catch (OperationCanceledException) { }
@@ -453,12 +438,12 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void PlaybackProgressValueChanged(object sender, Windows.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
-        if (_updatingProgress || !_adjustingSeek || !_mediaReady || !Player.MediaPlayer.PlaybackSession.CanSeek)
+        if (_updatingProgress || !_adjustingSeek || !_viewModel.MediaReady || !Player.MediaPlayer.PlaybackSession.CanSeek)
             return;
 
         var target = TimeSpan.FromSeconds(Math.Max(0, e.NewValue));
         Player.MediaPlayer.PlaybackSession.Position = target;
-        CurrentTimeText.Text = FormatPlaybackTime(target);
+        _viewModel.CurrentTime = FormatPlaybackTime(target);
         ShowPlaybackChrome(hideAutomatically: true);
     }
 
@@ -467,7 +452,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void UpdatePlaybackProgress()
     {
-        if (!_mediaReady) return;
+        if (!_viewModel.MediaReady) return;
         var session = Player.MediaPlayer.PlaybackSession;
         var position = session.Position;
         var duration = session.NaturalDuration;
@@ -475,9 +460,9 @@ public sealed partial class PlayerPage : Page
         try
         {
             if (!_adjustingSeek)
-                PlaybackProgressSlider.Value = Math.Clamp(position.TotalSeconds, PlaybackProgressSlider.Minimum, PlaybackProgressSlider.Maximum);
-            CurrentTimeText.Text = FormatPlaybackTime(position);
-            DurationTimeText.Text = FormatPlaybackTime(duration);
+                _viewModel.Position = Math.Clamp(position.TotalSeconds, PlaybackProgressSlider.Minimum, PlaybackProgressSlider.Maximum);
+            _viewModel.CurrentTime = FormatPlaybackTime(position);
+            _viewModel.DurationTime = FormatPlaybackTime(duration);
         }
         finally
         {
@@ -502,9 +487,9 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void UpdatePlayPauseButton()
     {
-        if (!_mediaReady) return;
+        if (!_viewModel.MediaReady) return;
         var isPlaying = Player.MediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
-        PlayPauseButton.Content = isPlaying ? "Pause" : "Play";
+        _viewModel.PlayPauseLabel = isPlaying ? "Pause" : "Play";
         Windows.UI.Xaml.Automation.AutomationProperties.SetName(PlayPauseButton, isPlaying ? "Pause playback" : "Resume playback");
     }
 
@@ -513,7 +498,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void UpdateMuteButton()
     {
-        MuteButton.Content = Player.MediaPlayer.IsMuted ? "Unmute" : "Mute";
+        _viewModel.MuteLabel = Player.MediaPlayer.IsMuted ? "Unmute" : "Mute";
         Windows.UI.Xaml.Automation.AutomationProperties.SetName(MuteButton, Player.MediaPlayer.IsMuted ? "Unmute audio" : "Mute audio");
     }
 
@@ -615,12 +600,12 @@ public sealed partial class PlayerPage : Page
                 {
                     Player.MediaPlayer.PlaybackSession.PlaybackRate = rate;
                     BuildPlaybackOptionButtons();
-                    StatusText.Text = $"Playback speed \u00B7 {rate:0.##}x";
+                    _viewModel.Status = $"Playback speed \u00B7 {rate:0.##}x";
                 }
                 catch (Exception exception)
                 {
                     DiagnosticsService.Current.Info("player", $"Playback rate {rate:0.##}x is not supported: {exception.Message}");
-                    StatusText.Text = $"This stream does not support {rate:0.##}x playback";
+                    _viewModel.Status = $"This stream does not support {rate:0.##}x playback";
                 }
             };
             PlaybackSpeedOptions.Children.Add(button);
@@ -634,7 +619,7 @@ public sealed partial class PlayerPage : Page
     {
         var button = new Button
         {
-            Content = selected ? $"âœ“  {label}" : label,
+            Content = selected ? $"ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“  {label}" : label,
             HorizontalAlignment = Windows.UI.Xaml.HorizontalAlignment.Stretch,
             MinHeight = 52,
             FontSize = 17,
@@ -665,7 +650,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void TogglePlaybackOptions()
     {
-        if (!_mediaReady) return;
+        if (!_viewModel.MediaReady) return;
         var show = PlaybackOptionsPanel.Visibility != Visibility.Visible;
         PlaybackOptionsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
@@ -733,12 +718,12 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void TogglePlayback()
     {
-        if (!_mediaReady) return;
+        if (!_viewModel.MediaReady) return;
         var session = Player.MediaPlayer.PlaybackSession;
-        if (_completed)
+        if (_viewModel.Completed)
         {
             if (session.CanSeek) session.Position = TimeSpan.Zero;
-            _completed = false;
+            _viewModel.Completed = false;
             _progressTimer.Start();
             Player.MediaPlayer.Play();
             UpdatePlayPauseButton();
@@ -779,7 +764,7 @@ public sealed partial class PlayerPage : Page
     private void SeekBy(TimeSpan offset)
     {
         var session = Player.MediaPlayer.PlaybackSession;
-        if (!_mediaReady || !session.CanSeek) return;
+        if (!_viewModel.MediaReady || !session.CanSeek) return;
         var target = session.Position + offset;
         if (target < TimeSpan.Zero) target = TimeSpan.Zero;
         if (session.NaturalDuration > TimeSpan.Zero && target > session.NaturalDuration)
@@ -812,7 +797,7 @@ public sealed partial class PlayerPage : Page
         BackSourcesButton.Visibility = Visibility.Visible;
         PlaybackControls.Visibility = Visibility.Collapsed;
         ControllerHintSurface.Visibility = Visibility.Collapsed;
-        StatusText.Text = message;
+        _viewModel.Status = message;
         if (hideAutomatically) HideOverlaySoon();
         else _overlayTimer?.Stop();
     }
@@ -855,10 +840,10 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void SetLoadingStage(string stage)
     {
-        LoadingIndicator.IsIndeterminate = true;
-        _loadingStage = stage;
-        _loadingStartedAt = DateTimeOffset.UtcNow;
-        StatusText.Text = stage + " \u00B7 0s";
+        _viewModel.LoadingIndeterminate = true;
+        _viewModel.LoadingStage = stage;
+        _viewModel.LoadingStartedAt = DateTimeOffset.UtcNow;
+        _viewModel.Status = stage + " \u00B7 0s";
         _loadingTimer.Start();
     }
 
@@ -867,29 +852,29 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void UpdateLoadingStatus()
     {
-        if (!_active) return;
+        if (!_viewModel.Active) return;
         if ((_preparingTorrent ?? _torrent)?.FatalError is string torrentError)
         {
             ShowFailure(torrentError);
             return;
         }
 
-        if (_mediaReady)
+        if (_viewModel.MediaReady)
         {
-            if (_buffering && _torrent is not null)
+            if (_viewModel.Buffering && _torrent is not null)
             {
                 if (_torrent.PlaybackError is string readError) { ShowFailure(readError); return; }
-                StatusText.Text = _torrent.ProgressText;
+                _viewModel.Status = _torrent.ProgressText;
             }
             return;
         }
         if (_preparingTorrent?.StartupPercent is double percent)
         {
-            LoadingIndicator.IsIndeterminate = false;
-            LoadingIndicator.Value = percent;
+            _viewModel.LoadingIndeterminate = false;
+            _viewModel.LoadingProgress = percent;
         }
 
-        if (!_nativeOpenTimer.IsRunning && _openTimer.Elapsed >= _preparationLimit)
+        if (!_nativeOpenTimer.IsRunning && _openTimer.Elapsed >= _viewModel.PreparationLimit)
         {
             ShowFailure(_preparingTorrent is null ? "Playback startup exceeded 60 seconds" : "Torrent timed out waiting for peers or video data. Try a source with more seeders");
             return;
@@ -899,8 +884,8 @@ public sealed partial class PlayerPage : Page
             ShowFailure("The Xbox media player timed out opening this video");
             return;
         }
-        var seconds = Math.Max(0, (int)(DateTimeOffset.UtcNow - _loadingStartedAt).TotalSeconds);
-        var stage = _preparingTorrent?.ProgressText ?? (_torrent is null ? _loadingStage : $"Opening {_torrent.Container} | {_torrent.ProgressText}");
-        StatusText.Text = $"{stage} \u00B7 {seconds}s";
+        var seconds = Math.Max(0, (int)(DateTimeOffset.UtcNow - _viewModel.LoadingStartedAt).TotalSeconds);
+        var stage = _preparingTorrent?.ProgressText ?? (_torrent is null ? _viewModel.LoadingStage : $"Opening {_torrent.Container} | {_torrent.ProgressText}");
+        _viewModel.Status = $"{stage} \u00B7 {seconds}s";
     }
 }

@@ -1,4 +1,4 @@
-using FluentAssertions.Common;
+﻿using FluentAssertions.Common;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -18,6 +18,8 @@ namespace Open_Stream
     /// </summary>
     sealed partial class App : Application
     {
+        // Application-owned composition root; individual player scopes remain isolated.
+        internal static Services.PlaybackServices PlaybackDependencies { get; } = new();
         /// <summary>
         /// Initialize application XAML and register application-level error handling.
         /// </summary>
@@ -144,3 +146,4 @@ namespace Open_Stream
         }
     }
 }
+

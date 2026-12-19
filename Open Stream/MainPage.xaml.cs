@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Open_Stream.Models;
+using Open_Stream.ViewModels;
 using Open_Stream.Controls;
 using Open_Stream.Services;
 using System.Threading;
@@ -24,6 +25,8 @@ namespace Open_Stream
     /// </summary>
     public sealed partial class MainPage : Page
     {
+        // Keep section state alive for the lifetime of the cached page.
+        private readonly MainViewModel _viewModel = new();
         private readonly StremioAddonClient _client = new();
         private readonly StremioAccountClient _accountClient = new();
         private readonly StremioStreamingServiceClient _streamingServiceClient = new();
@@ -65,9 +68,9 @@ namespace Open_Stream
             _featuredIndex = index;
             var featured = _featuredItems[index];
             _featuredItem = featured;
-            FeaturedTitleText.Text = featured.Name;
-            FeaturedMetadataText.Text = string.Join("  |  ", new[] { featured.ReleaseInfo, featured.Type == "series" ? "Series" : "Movie", string.IsNullOrWhiteSpace(featured.ImdbRating) ? null : "Rating " + featured.ImdbRating }.Where(value => !string.IsNullOrWhiteSpace(value)));
-            FeaturedDescriptionText.Text = string.IsNullOrWhiteSpace(featured.Description) ? "Explore more from your configured add-ons." : featured.Description;
+            _viewModel.Home.Title = featured.Name;
+            _viewModel.Home.Metadata = string.Join("  |  ", new[] { featured.ReleaseInfo, featured.Type == "series" ? "Series" : "Movie", string.IsNullOrWhiteSpace(featured.ImdbRating) ? null : "Rating " + featured.ImdbRating }.Where(value => !string.IsNullOrWhiteSpace(value)));
+            _viewModel.Home.Description = string.IsNullOrWhiteSpace(featured.Description) ? "Explore more from your configured add-ons." : featured.Description;
             FeaturedArtwork.Source = null;
             if (Uri.TryCreate(featured.Background ?? featured.Poster, UriKind.Absolute, out var artworkUri) &&
                 (artworkUri.Scheme == Uri.UriSchemeHttp || artworkUri.Scheme == Uri.UriSchemeHttps))
@@ -108,6 +111,7 @@ namespace Open_Stream
             try
             {
                 InitializeComponent();
+                DataContext = _viewModel;
 
                 AddonUrlsBox.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(AddonUrlsBoxKeyDown), true);
                 AddonSyncAccountButton.XYFocusRight = AddProviderButton;
@@ -123,7 +127,7 @@ namespace Open_Stream
 
                 UpdateAddonSummary();
                 StreamingServiceUrlBox.Text = PrototypeSettings.GetStreamingServiceUrlText();
-                StreamingServerUrlText.Text = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
+                _viewModel.Settings.ServerHost = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
                 SelectComboItem(StreamingCacheCombo, PrototypeSettings.GetStreamingCache());
                 LocalFilesAddonToggle.IsOn = PrototypeSettings.GetLocalFilesAddonEnabled();
                 SelectComboItem(RemoteHttpsCombo, PrototypeSettings.GetRemoteHttpsMode());
@@ -1158,7 +1162,7 @@ namespace Open_Stream
                 // the Stremio Service settings endpoint.
                 if (save) PrototypeSettings.SetStreamingServiceUrl(uri);
                 StreamingServiceUrlBox.Text = PrototypeSettings.GetStreamingServiceUrlText();
-                StreamingServerUrlText.Text = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
+                _viewModel.Settings.ServerHost = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
                 ServerConnectionState.Text = "Online";
                 HomeConnectionNotice.Visibility = Visibility.Collapsed;
                 StreamingServiceStatus.Text = $"Connected to {uri.Host}:{uri.Port} | Stremio {version}. Ready to stream.";
@@ -1213,7 +1217,7 @@ namespace Open_Stream
         private void ShowDevicePlayback()
         {
             var saved = PrototypeSettings.GetStreamingServiceUrlText();
-            StreamingServerUrlText.Text = Uri.TryCreate(saved, UriKind.Absolute, out var endpoint) ? endpoint.Host : "None";
+            _viewModel.Settings.ServerHost = Uri.TryCreate(saved, UriKind.Absolute, out var endpoint) ? endpoint.Host : "None";
             ServerConnectionState.Text = App.IsXbox ? "This Xbox" : "This device";
             HomeConnectionNotice.Visibility = Visibility.Collapsed;
             StreamingServiceStatus.Text = "Built-in torrent engine selected. Choose a torrent to start playback.";
@@ -1404,7 +1408,7 @@ namespace Open_Stream
             if (LibraryPanel.Visibility != Visibility.Visible) return;
             var items = PrototypeSettings.GetLibrary();
             ReplaceItems(LibraryGrid, items);
-            EmptyLibraryText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _viewModel.Library.EmptyVisibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -1554,7 +1558,7 @@ namespace Open_Stream
         {
             var items = PrototypeSettings.GetLibrary();
             ReplaceItems(LibraryGrid, items);
-            EmptyLibraryText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            _viewModel.Library.EmptyVisibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             Shell?.SelectSection("Library");
             ShowPanel(LibraryPanel, "My library", "Titles saved locally on this device");
         }

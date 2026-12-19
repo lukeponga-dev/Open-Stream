@@ -21,7 +21,11 @@ namespace Open_Stream.Services;
 public sealed class StremioAddonClient
 {
     public static readonly Uri CinemetaManifest = new("https://v3-cinemeta.strem.io/manifest.json");
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static readonly HttpClient DefaultHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private readonly HttpClient _http;
+
+    public StremioAddonClient() : this(DefaultHttp) { }
+    internal StremioAddonClient(HttpClient http) => _http = http;
     private static readonly ConcurrentDictionary<string, (AddonManifest Manifest, DateTimeOffset Expires)> ManifestCache = new();
 
     /// <summary>
@@ -70,12 +74,31 @@ public sealed class StremioAddonClient
     /// </summary>
     public async Task<MetaItem?> GetMetaAsync(string type, string id, CancellationToken cancellationToken = default)
     {
-        var manifest = await GetManifestAsync(CinemetaManifest, cancellationToken);
-        if (!SupportsResource(manifest, "meta", type, id))
-            throw new NotSupportedException($"{manifest.Name} does not declare metadata support for {type}/{id}.");
-
-        var uri = BuildResourceUri(CinemetaManifest, $"meta/{type}/{Uri.EscapeDataString(id)}.json");
-        return (await GetAsync(uri, StremioJsonContext.Default.MetaResponse, "meta", cancellationToken)).Meta;
+        var primary = await TryGetMetaAsync(CinemetaManifest, type, id, cancellationToken);
+        var series = string.Equals(type, "series", StringComparison.OrdinalIgnoreCase);
+        if (primary is not null && (!series || primary.Videos?.Count > 0)) return primary;
+        var providers = PrototypeSettings.GetMetadataAddons().Concat(PrototypeSettings.GetStreamAddons())
+            .Select(addon => addon.ManifestUri).Where(uri => uri != CinemetaManifest).Distinct();
+        var responses = await Task.WhenAll(providers.Select(uri => TryGetMetaAsync(uri, type, id, cancellationToken)));
+        return responses.FirstOrDefault(item => item is not null && (!series || item.Videos?.Count > 0))
+            ?? primary ?? responses.FirstOrDefault(item => item is not null);
+    }
+    private async Task<MetaItem?> TryGetMetaAsync(Uri provider, string type, string id, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var manifest = await GetManifestAsync(provider, cancellationToken);
+            if (!SupportsResource(manifest, "meta", type, id)) return null;
+            var uri = BuildResourceUri(provider, $"meta/{type}/{Uri.EscapeDataString(id)}.json");
+            var item = (await GetAsync(uri, StremioJsonContext.Default.MetaResponse, "meta", cancellationToken)).Meta;
+            return item is not null && item.Id == id && item.Type == type ? item : null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception exception)
+        {
+            DiagnosticsService.Current.Warn("meta", $"Provider {provider.Host} failed: {exception.GetType().Name}");
+            return null;
+        }
     }
 
     /// <summary>
@@ -165,14 +188,17 @@ public sealed class StremioAddonClient
     /// </summary>
     private static Uri BuildResourceUri(Uri manifestUri, string path)
     {
-        var manifest = manifestUri.AbsoluteUri;
-        var root = manifest.EndsWith("manifest.json", StringComparison.OrdinalIgnoreCase)
-            ? manifest[..^"manifest.json".Length]
-            : manifest.TrimEnd('/') + "/";
-        return new Uri(root + path);
+        var builder = new UriBuilder(manifestUri);
+        var manifestPath = builder.Path;
+        var root = manifestPath.EndsWith("manifest.json", StringComparison.OrdinalIgnoreCase)
+            ? manifestPath[..^"manifest.json".Length]
+            : manifestPath.TrimEnd('/') + "/";
+        builder.Path = root + path;
+        return builder.Uri;
+
     }
 
-    private static async Task<T> GetAsync<T>(
+    private async Task<T> GetAsync<T>(
         Uri uri,
         JsonTypeInfo<T> typeInfo,
         string area,
@@ -183,7 +209,7 @@ public sealed class StremioAddonClient
         DiagnosticsService.Current.Info(area, $"GET {uri.Host}");
         try
         {
-            using var response = await Http.GetAsync(uri, cancellationToken);
+            using var response = await _http.GetAsync(uri, cancellationToken);
             response.EnsureSuccessStatusCode();
             await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
             var value = await JsonSerializer.DeserializeAsync(stream, typeInfo, cancellationToken);

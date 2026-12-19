@@ -192,6 +192,14 @@ public static class PrototypeSettings
     public static void SetStreamAddons(IEnumerable<AddonEndpoint> addons, string? accountId = null) =>
         SetStreamAddonText(string.Join(Environment.NewLine, addons.Select(addon => addon.ManifestUri.AbsoluteUri)), accountId);
 
+    /// <summary>Get synchronized add-on endpoints for metadata fallback.</summary>
+    public static IReadOnlyList<AddonEndpoint> GetMetadataAddons(string? accountId = null) =>
+        ParseStreamAddons(ApplicationData.Current.LocalSettings.Values[AccountKey("metadataAddons", accountId)] as string);
+
+    /// <summary>Save synchronized add-on endpoints for metadata fallback.</summary>
+    public static void SetMetadataAddons(IEnumerable<AddonEndpoint> addons, string? accountId = null) =>
+        ApplicationData.Current.LocalSettings.Values[AccountKey("metadataAddons", accountId)] =
+            string.Join(Environment.NewLine, addons.Select(addon => addon.ManifestUri.AbsoluteUri));
     /// <summary>
     /// Get removed addon urls.
     /// </summary>

@@ -19,33 +19,55 @@ internal static class AccountAddonSync
         var removedUrls = PrototypeSettings.GetRemovedAddonUrls(accountId);
         var changed = descriptors.RemoveAll(item => removedUrls.Contains(item.TransportUrl.TrimEnd('/'))) > 0;
         var urls = descriptors.Select(item => item.TransportUrl.TrimEnd('/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var addon in PrototypeSettings.GetStreamAddons(accountId))
+        var priorStream = PrototypeSettings.GetStreamAddons(accountId);
+        var priorMeta = PrototypeSettings.GetMetadataAddons(accountId);
+        var streamAddons = new List<AddonEndpoint>();
+        var metadataAddons = new List<AddonEndpoint>();
+        foreach (var addon in priorStream)
         {
             var url = addon.ManifestUri.AbsoluteUri;
             if (removedUrls.Contains(url.TrimEnd('/')) || !urls.Add(url.TrimEnd('/'))) continue;
-            var manifest = await addonClient.GetManifestAsync(addon.ManifestUri, cancellationToken);
-            descriptors.Add(new StremioAddonDescriptor { Manifest = manifest, TransportUrl = url });
-            changed = true;
+            try
+            {
+                var manifest = await addonClient.GetManifestAsync(addon.ManifestUri, cancellationToken);
+                descriptors.Add(new StremioAddonDescriptor { Manifest = manifest, TransportUrl = url });
+                changed = true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception exception)
+            {
+                DiagnosticsService.Current.Warn("addon-sync", $"Manifest {addon.ManifestUri.Host} failed: {exception.GetType().Name}");
+                streamAddons.Add(addon);
+                metadataAddons.Add(priorMeta.FirstOrDefault(item => item.ManifestUri == addon.ManifestUri) ?? addon);
+            }
         }
-
-        var streamAddons = new List<AddonEndpoint>();
         foreach (var descriptor in descriptors)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!Uri.TryCreate(descriptor.TransportUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-                continue;
-            var manifest = descriptor.Manifest ?? await addonClient.GetManifestAsync(uri, cancellationToken);
-            var hasStreamResource = manifest.Resources.Any(resource =>
-                resource.ValueKind == System.Text.Json.JsonValueKind.String && resource.GetString() == "stream" ||
-                resource.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                resource.TryGetProperty("name", out var name) && name.GetString() == "stream");
-            if (hasStreamResource) streamAddons.Add(new AddonEndpoint(manifest.Name, uri));
+            if (!Uri.TryCreate(descriptor.TransportUrl, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) continue;
+            try
+            {
+                var manifest = descriptor.Manifest ?? await addonClient.GetManifestAsync(uri, cancellationToken);
+                bool HasResource(string name) => manifest.Resources.Any(resource =>
+                    resource.ValueKind == System.Text.Json.JsonValueKind.String && resource.GetString() == name ||
+                    resource.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                    resource.TryGetProperty("name", out var value) && value.GetString() == name);
+                if (HasResource("stream")) streamAddons.Add(new AddonEndpoint(manifest.Name, uri));
+                if (HasResource("meta")) metadataAddons.Add(new AddonEndpoint(manifest.Name, uri));
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception exception)
+            {
+                DiagnosticsService.Current.Warn("addon-sync", $"Manifest {uri.Host} failed: {exception.GetType().Name}");
+                var prior = priorStream.FirstOrDefault(item => item.ManifestUri == uri);
+                if (prior is not null) streamAddons.Add(prior);
+                metadataAddons.Add(priorMeta.FirstOrDefault(item => item.ManifestUri == uri) ?? new AddonEndpoint(uri.Host, uri));
+            }
         }
-
+        PrototypeSettings.SetStreamAddons(streamAddons, accountId);
+        PrototypeSettings.SetMetadataAddons(metadataAddons, accountId);
         if (changed)
             await accountClient.SetAddonCollectionAsync(authKey, descriptors, cancellationToken);
-
-        PrototypeSettings.SetStreamAddons(streamAddons, accountId);
         PrototypeSettings.ClearRemovedAddons(accountId);
 
         return streamAddons.Count;

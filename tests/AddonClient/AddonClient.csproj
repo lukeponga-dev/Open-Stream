@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Open Stream/Services/StremioAddonClient.cs" Link="StremioAddonClient.cs" />
+    <Compile Include="../../Open Stream/Models/StremioModels.cs" Link="StremioModels.cs" />
+    <Compile Include="../../Open Stream/Models/StremioJsonContext.cs" Link="StremioJsonContext.cs" />
+    <Compile Include="../../Open Stream/Services/StreamFileSize.cs" Link="StreamFileSize.cs" />
+    <Compile Include="../../Open Stream/Services/StreamSeederCount.cs" Link="StreamSeederCount.cs" />
+  </ItemGroup>
+</Project>

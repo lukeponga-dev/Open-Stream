@@ -1,94 +1,118 @@
 # Open Stream
 
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+
 **Entertainment, built for the big screen.**
 
-Open Stream is a native media discovery and playback application for Windows and Xbox, developed by Kiwi Cloud. It brings compatible streaming providers together in a controller-first interface designed for the living room.
+Open Stream is an independent native media discovery and playback client for Windows and Xbox, developed by Kiwi Cloud. It brings compatible providers together in a controller-first interface designed for the living room.
 
 ## Features
 
-- Browse movie and television catalogs and discover content.
-- Search titles, explore details and select seasons and episodes.
-- Discover available streams from configured compatible add-ons.
-- Progressive provider results with duplicate filtering and stream quality information.
-- Native media playback, watch progress and Continue Watching.
-- Sign in with your existing Stremio account and synchronise your configured add-ons.
-- Xbox-friendly focus navigation and horizontal content rails.
-- [On-device Xbox torrent playback](docs/local-torrent-server.md), optional remote playback and in-app diagnostics.
+- Browse movie and television catalogues, search titles, explore details, and select seasons and episodes.
+- Discover streams from configured compatible add-ons, with progressive results, duplicate filtering and quality information where supplied.
+- Sign in with an existing Stremio account, restore saved sessions, and synchronise add-ons and your library.
+- Save titles, resume unfinished media with Continue Watching, and retain viewing progress locally.
+- Play directly accessible media, use a Stremio-compatible remote playback server, or select the embedded on-device torrent engine.
+- See the current playback preparation stage, genuine buffer measurements where available, elapsed time and actionable failures.
+- Use Xbox-friendly focus navigation, native transport controls and audio, subtitle and playback-speed options.
 
-## Stremio account integration
+Open Stream does not host or supply content. Only access media you are authorised to view.
 
-Open Stream connects to your existing Stremio account. You can sign in using your Stremio account credentials directly within the app, without creating a separate Open Stream account.
+## Getting started
 
-1. Open Open Stream on Windows or Xbox.
-2. Navigate to Profile and sign in with your Stremio account. If you are new, select **Sign up for Stremio** to create an account on the official registration website, then return to Open Stream to sign in.
-3. Synchronise your Stremio add-ons to discover content and available streams from your configured providers.
+1. Install Visual Studio with UWP development tools, the .NET 10 SDK and Windows SDK 10.0.26100.0.
+2. Open `Open Stream.slnx`, select **Debug | x64**, restore packages and build.
+3. Press F5 to deploy and debug on Windows.
+4. In **Profile**, sign in to Stremio or use the official sign-up link. Alternatively, configure compatible providers manually.
+5. In **Settings > Playback server**, choose the playback mode appropriate for your network.
 
-Open Stream attempts to restore your saved account session when the app starts. You can also manually synchronise add-ons from the app.
+For a compile-only check, use Visual Studio Developer PowerShell from the repository root:
 
-Open Stream is an independent media client and is not an official Stremio application.
+```powershell
+msbuild "Open Stream\Open Stream.csproj" /restore /p:Configuration=Debug /p:Platform=x64 /p:AppxPackageSigningEnabled=false /p:GenerateAppxPackageOnBuild=false
+```
+
+This does not produce or validate a signed Store package. See [Setup and build](docs/wiki/setup-build.md) for deployment and release requirements.
+
+## Playback modes
+
+| Mode | Behaviour |
+| --- | --- |
+| Direct media | Supported HTTP(S) media URLs open directly in the native player. |
+| Remote server | Torrent sources are resolved through the configured Stremio-compatible server, probed, then opened by the native player. |
+| On-device torrent | An embedded MonoTorrent engine retrieves authorised media using bounded storage and read-ahead; no companion server is required. |
+
+Fresh settings select the deployment-specific default server defined by `PrototypeSettings.DefaultStreamingServiceUrl`. Its availability depends on your network; access is not guaranteed. Xbox does not automatically connect to it at launch. Select **Use remote server** to test and activate an address, **Play on this device** for local torrent playback, or **Forget server** to remove a saved address. Direct media is independent of the selected torrent mode.
+
+See [Playback guide](docs/wiki/playback.md) and [Torrent playback architecture](docs/local-torrent-server.md).
 
 ## Technology
 
 | Component | Technology |
 | --- | --- |
-| Language | C# |
-| Runtime | .NET 10 |
-| UI | UWP / XAML |
-| Platform SDK | Windows SDK 10.0.26100.0 |
-| Packaging | MSIX / AppX |
-| Architectures | x86, x64, ARM64 (configured) |
-| Release configuration | Native AOT enabled |
+| Application | C# / .NET 10 / UWP XAML |
+| SDK | Windows SDK 10.0.26100.0 |
+| Native media | Windows MediaPlayer, MediaPlayerElement, FFmpegInteropX.UWP |
+| Embedded torrent engine | MonoTorrent |
+| Presentation | Incremental MVVM, compiled XAML bindings on migrated player/library fields |
+| Packaging | MSIX/AppX; Native AOT configured |
+| Architectures | x86, x64, ARM64 (configured; compatibility requires validation) |
 
-## Getting started
-
-1. Install Visual Studio with UWP development tools, .NET 10 SDK and Windows SDK 10.0.26100.0.
-2. Open `Open Stream.slnx`.
-3. Select Debug and x64.
-4. Restore dependencies and build the solution.
-5. Press F5 to deploy and debug locally.
-6. Sign in to your Stremio account to synchronise add-ons, or configure compatible providers manually before requesting streams.
-
-Use Visual Studio Developer PowerShell for command-line builds:
-
-```powershell
-msbuild "Open Stream.slnx" /restore /p:Configuration=Debug /p:Platform=x64
-```
-
-## Project structure
+## Repository structure
 
 ```text
+Open Stream.slnx
 Open Stream/
-  Open Stream.slnx
-  Open Stream/
-    App.xaml
-    ShellPage.xaml
-    MainPage.xaml
-    DetailsPage.xaml
-    PlayerPage.xaml
-    Controls/
-    Models/
-    Services/
-    Styles/
-    Assets/
-    Package.appxmanifest
+  App.xaml(.cs)           Application and playback composition root
+  ShellPage.xaml(.cs)     Navigation rail and content frame
+  MainPage.xaml(.cs)      Home, discovery, library, account and settings
+  DetailsPage.xaml(.cs)   Title and episode metadata, stream selection
+  PlayerPage.xaml(.cs)    Native media integration and playback UI
+  ViewModels/            Observable section and playback state
+  Commands/              Managed command helpers
+  Services/              Providers, accounts, persistence and diagnostics
+    Playback/            Direct, remote and local engine coordination
+  Controls/              Reusable UI components
+  Styles/                Design tokens
+  Models/                Data contracts
+  Assets/                App resources
+  Package.appxmanifest   Package identity and capabilities
+tests/                   Executable regression checks
+docs/                    Developer guides and wiki
 ```
 
-The shell manages navigation, MainPage handles discovery and library workflows, DetailsPage resolves episodes and streams, and PlayerPage handles playback. Services encapsulate provider requests, settings, account integration and diagnostics.
+The MVVM migration is incremental: core playback state and section presentation are separated, while native UI lifecycle, focus and some service orchestration remain in page code-behind. See [Architecture](docs/wiki/architecture.md).
 
-## Development status
+## Verification and project status
 
-Open Stream is under active development. Windows startup, WinRT collection interoperability and progressive stream rendering have received recent fixes. Full playback, Xbox hardware testing, Release Native AOT builds and Microsoft Store certification must be verified before claiming production readiness.
+The Windows x64 Debug compile-only build and the add-on client, account add-on sync, library empty-state and player loading regression suites passed on 20 December 2026. These checks are not substitutes for visual UI testing or actual media playback.
 
-For startup troubleshooting, inspect `startup_crash.log` in the application's LocalState directory. Use Visual Studio MSBuild rather than assuming generic dotnet build supports the complete UWP toolchain.
+Run the portable checks from the repository root:
 
-## Content and providers
+```powershell
+dotnet run --project tests/AddonClient/AddonClient.csproj
+dotnet run --project tests/AddonSync/AddonSync.csproj
+dotnet run --project tests/LibraryState/LibraryState.csproj
+dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
+```
 
-Open Stream is a media client, not a content hosting service. Availability depends on configured providers, network connectivity and supported playback formats. Users should only access content they are authorised to view.
+See [Testing and release verification](docs/wiki/testing.md) for torrent checks, Windows and Xbox smoke tests, and release gates. Physical Xbox, signed Release Native AOT packaging and current Microsoft Store certification remain to be verified.
 
-## Publisher
+## Documentation
 
-Kiwi Cloud — developed by Luke Ponga.
+- [Developer wiki](docs/wiki/README.md)
+- [Architecture](docs/wiki/architecture.md)
+- [Setup and build](docs/wiki/setup-build.md)
+- [Account and add-on integration](docs/wiki/stremio-integration.md)
+- [Controller navigation](docs/wiki/controller-navigation.md)
+- [Troubleshooting](docs/wiki/troubleshooting.md)
+- [Store listing draft](docs/store-listing.md)
+- [Privacy policy](PRIVACY.md)
 
-## License
+## Publisher and licensing
 
-No license is specified in this repository. Contact the publisher regarding reuse or redistribution.
+Developed by Kiwi Cloud
+
+Open Stream is not affiliated with, endorsed by, or an official application of Stremio.
+
+Open Stream project code is licensed under the [GNU General Public License, version 3](LICENSE.txt) (**GPL-3.0-only**). Third-party components and assets retain their respective license terms.

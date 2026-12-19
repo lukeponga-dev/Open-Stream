@@ -1,22 +1,26 @@
 # Contributing
 
-There is no repository-specific contribution policy in the tracked documentation. The practices below are derived from the current project layout and build notes.
+These guidelines describe the current engineering conventions; they are not a separate contribution or licensing agreement.
 
-## Before changing code
+## Code and UI
 
-- Keep UI behavior in the relevant page or reusable control, and move provider/account/playback logic into the appropriate service.
-- Preserve the controller-first focus paths when modifying XAML controls or page navigation.
-- Treat add-on, account, server, and stream data as external input; retain existing error and diagnostic handling.
-- Do not make readiness, compatibility, or provider-availability claims unless they are verified.
+- Keep native lifecycle, dispatcher, focus and media events in views and platform adapters. Extract observable presentation state and business logic into ViewModels or services incrementally.
+- Prefer compiled scalar XAML bindings and preserve the managed command boundary described in [Architecture](architecture.md).
+- Keep playback engines coordinated through the composition root; do not share stateful local torrent sessions across player pages.
+- Preserve cancellation, account-scoped state, pending revisions and provider error isolation. Treat remote data as untrusted input.
+- Preserve controller navigation and effective-pixel layout. Keep loading states truthful and only show empty notices when their condition is true.
+- Add concise comments for non-obvious lifecycle, interop, cancellation and persistence decisions. Avoid comments that merely restate the code.
 
 ## Verify changes
 
-1. Build the solution using the documented Visual Studio/MSBuild path.
-2. Exercise the changed UI workflow under the debugger.
-3. For navigation changes, test keyboard and controller focus, back behavior, and return-from-player focus.
-4. For provider/account/playback changes, inspect in-app diagnostics and test the relevant configured service.
-5. Update this wiki and the root README if the user-visible behavior or setup requirements change.
+1. Run the relevant regression projects and Windows x64 compile-only build.
+2. Test the changed UI under the debugger, including keyboard/controller focus and back navigation.
+3. For provider/account/playback changes, use authorised test fixtures and inspect diagnostics.
+4. Verify hardware, signing and release packaging separately before claiming compatibility or readiness.
+5. Update the appropriate wiki page and root README when setup, architecture or user-visible behaviour changes; update the verification record only when the checks were actually run.
 
-## Scope and licensing
+See [Testing and release verification](testing.md).
 
-The root README says no license is specified in the repository. Seek direction from the publisher before reuse or redistribution.
+## Licensing and scope
+
+Open Stream project code is licensed under [GNU GPL version 3](../../LICENSE.txt) (`GPL-3.0-only`). Preserve copyright and license notices, identify modifications, and review applicable source-distribution obligations before releasing binaries. Third-party components retain their own license terms. Do not add account secrets, certificates, personal diagnostic logs or unauthorised media to the repository.

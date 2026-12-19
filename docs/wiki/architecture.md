@@ -1,20 +1,77 @@
 # Architecture
 
-## UI composition
+## Composition and responsibility
 
-`App` initializes the UWP application. `ShellPage` hosts a left navigation rail and a `ContentFrame`. It initially navigates the frame to `MainPage`, collapses the rail for `PlayerPage`, and coordinates back navigation.
+```mermaid
+flowchart TD
+    App["App / PlaybackServices"] --> Shell["ShellPage / ContentFrame"]
+    Shell --> Main["MainPage / MainViewModel"]
+    Shell --> Details["DetailsPage"]
+    Shell --> Player["PlayerPage / PlayerViewModel"]
+    Main --> Integrations["Account, add-on and settings services"]
+    Details --> Integrations
+    Player --> Coordinator["PlaybackCoordinator (per player scope)"]
+    Coordinator --> Direct["DirectPlaybackEngine"]
+    Coordinator --> Remote["RemotePlaybackEngine"]
+    Coordinator --> Local["LocalTorrentEngine / LocalTorrentSession"]
+    Direct --> Native["Native MediaPlaybackItem / MediaPlayer"]
+    Remote --> Direct
+    Local --> Native
+```
 
-`MainPage` owns discovery, account/provider controls, library-facing workflows, and diagnostics. `DetailsPage` enriches title metadata, presents seasons and episodes when applicable, and requests stream candidates. `PlayerPage` prepares a selected stream and attaches media-player lifecycle events.
+`App` initialises application resources, records fatal diagnostics and owns the playback composition root. `ShellPage` hosts the content frame, manages the navigation rail and handles back/focus transitions. The rail is collapsed during playback.
 
-## Service layer
+`MainPage` coordinates discovery, search, account/provider settings and library workflows. `DetailsPage` enriches metadata, selects episodes, requests progressive provider results and passes a playback request to `PlayerPage`. The player owns native media events, cancellation, focus, transport controls and timers.
 
-- `StremioAddonClient` reads add-on manifests and requests catalog, metadata, and stream resources.
-- `StremioAccountClient` authenticates accounts, retrieves a user, restores sessions, and syncs add-on collections.
-- `StremioStreamingServiceClient` tests a configured streaming service and prepares torrent playback URLs.
-- `StreamResolver` classifies stream candidates so unsupported sources can be filtered before playback.
-- `PrototypeSettings` manages application settings, local library data, and watch history.
-- `DiagnosticsService` records informational, warning, and error entries.
+## MVVM migration
 
-## Local persistence
+The migration is incremental; it is not a complete replacement of page code-behind.
 
-The code uses local settings/files for non-secret state such as watch progress. Account-session secrets are handled by `StremioAccountClient`, whose source documents Windows Credential Locker storage; it stores the account email separately in local settings.
+| ViewModel | Current responsibility |
+| --- | --- |
+| `MainViewModel` | Stable child ViewModel instances for the cached main page |
+| `HomeViewModel` | Featured title, metadata and description |
+| `SearchViewModel` | Search query presentation |
+| `LibraryViewModel` | Empty-state visibility derived from the refreshed item count |
+| `SettingsViewModel` | Display hostname for the playback server |
+| `PlayerViewModel` | Title, status, loading stage/detail/elapsed time, measured or indeterminate progress, seek state, labels and managed commands |
+| `ViewModelBase` | Equality-guarded property change notifications |
+
+`RelayCommand` and `AsyncRelayCommand` adapt managed actions; async commands guard against overlapping executions and report exceptions via their supplied callback. Not all MainPage service operations have migrated to commands or dependency injection.
+
+### Native AOT and XAML boundary
+
+- Prefer compiled `x:Bind` for scalar state. PlayerPage and MainPage's library notice use it to avoid runtime property discovery.
+- Keep ViewModel instances stable and implement `INotifyPropertyChanged` for live OneWay/TwoWay updates. Marshal media/network callbacks to the UI dispatcher before updating bound state.
+- The player uses routed Click handlers to invoke managed commands. Directly assigning the managed `RelayCommand` to native `Button.Command` caused a WinRT COM callable wrapper (`CCW`) cast exception. Do not reintroduce that binding without proving projection support.
+- Populate native UI item collections directly where required instead of assuming managed collection marshalling works in Native AOT.
+- MainPage still contains some runtime bindings and view-owned service orchestration; migrate them incrementally and verify at runtime.
+
+## Playback engines
+
+| Component | Responsibility |
+| --- | --- |
+| `PlaybackServices` | App-owned factory; creates a distinct player scope |
+| `PlaybackCoordinator` | Coordinates remote resolution, probing and native item creation |
+| `IPlaybackEngine` / `DirectPlaybackEngine` | Wraps a resolved media URI in a native playback item |
+| `RemotePlaybackEngine` | Resolves a server-backed stream and checks the endpoint using a bounded HTTP range request |
+| `LocalTorrentEngine` | Owns preparing and active local sessions; cleans up failed or cancelled startup |
+| `LocalTorrentSession` | MonoTorrent peer/session handling, bounded cache and native/FFmpeg media creation |
+
+Direct and remote engines are reused by the composition root. The local engine belongs to one player page; navigation or cancellation prevents stale preparation from replacing a newer source. Native media readiness and buffering are separate lifecycle states; only measured progress is displayed as a percentage.
+
+See [Playback](playback.md) and [bounded torrent storage](../local-torrent-server.md).
+
+## Service layer and persistence
+
+- `StremioAddonClient`: manifests, catalogues, metadata fallback and stream resources.
+- `StremioAccountClient`: authentication, user retrieval, session restoration and remote account operations.
+- `AccountAddonSync`: merges configured providers and pending removals; isolates individual manifest errors and honours cancellation.
+- `AccountLibrarySync`: serialises sync operations, merges remote records and local pending revisions, acknowledges edits after upload.
+- `StremioStreamingServiceClient`: server identification, configuration and torrent endpoint resolution.
+- `StreamResolver`: source classification and playback support checks.
+- `PrototypeSettings`: saved configuration, account-scoped library/provider state and local watch history.
+- `DiagnosticsService`: bounded in-app diagnostics; startup failures are also recorded to `startup_crash.log`.
+- `TvLayout`: responsive effective-pixel dimensions, insets and grid sizing.
+
+Non-secret preferences and media state use local settings/files. Account-session secrets use Windows Credential Locker; the email and cached profile are handled separately. Account library sync retains pending changes when a remote acknowledgement is not received. Local torrent payload is temporary and session-scoped.

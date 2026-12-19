@@ -1,17 +1,29 @@
 # Controller navigation
 
-Open Stream uses a shell rail plus page-specific focus behavior for controller and keyboard navigation.
+Open Stream uses a shell rail, explicit focus paths and native media controls. Measure layouts in XAML effective pixels instead of assuming a physical 1080p or 4K resolution.
 
-## Shell behavior
+| Control | Behaviour |
+| --- | --- |
+| D-pad / arrow keys | Move focus between rail and content controls |
+| A / select | Activate the focused control |
+| B / Escape | Close the current dismissible surface or return through navigation |
+| Y | Search from supported shell/main-page contexts; audio/subtitle/speed options in the player |
+| Shoulders | Page-specific details navigation where supported |
 
-`ShellPage` hosts the navigation rail and content frame. Moving right from the rail with Right Arrow or Gamepad D-pad Right sends focus into the content. When no focus candidate is found moving left from content, the shell returns focus to the rail.
+## Shell and main page
 
-The shell collapses the navigation rail while `PlayerPage` is active. Its Back handling first gives `MainPage` and `PlayerPage` a chance to handle their current state, then uses the frame's back stack or focuses the rail as appropriate. Gamepad Y on the rail is handled when `MainPage` is active.
+`ShellPage` sends focus from the rail into the content and returns focus to the rail when the content has no leftward candidate. It hides the rail during playback and delegates Back to page-specific handlers before using the frame back stack.
 
-## Page behavior
+`MainPage` remembers the last focused item when returning from details or playback. The library refresh preserves item containers when the collection is unchanged, supporting controller focus restoration. Provider-management controls use explicit XY-focus relationships.
 
-`MainPage` records the last focused content control and restores it on return from details or playback when the control remains visible and enabled. It configures explicit XY-focus relationships for provider-management controls.
+## Details and player
 
-`DetailsPage` handles Gamepad B/Escape for back navigation and Gamepad shoulder buttons for its page-specific navigation. After leaving `PlayerPage`, it attempts to restore focus to the previously selected stream source; otherwise it uses the stream list or primary load-streams action.
+Details restores the selected stream source after returning from the player, with a fallback to available stream controls.
 
-When changing focus behavior, test both keyboard and controller paths, including back navigation and returning from the player.
+During startup and rebuffering, the loading surface does not take controller focus. Back remains accessible, native transport controls are hidden, and the controls are restored for an active playable source. Failure retains an accessible Back action.
+
+The optional player settings panel supports a visible Close button and B/Escape. It uses bounded responsive dimensions and a speed grid rather than an overflowing row. When track options rebuild, focus is restored to the corresponding available control where possible.
+
+## Verification
+
+Use a keyboard and a controller. On a real Xbox, verify rail/content transitions, focus visibility, long text, small effective viewport scaling, cancelling buffering, opening/closing options, selecting tracks/speed and returning to the same source. See [Testing](testing.md).

@@ -1,21 +1,48 @@
 # Troubleshooting
 
-## Build does not work
+## Startup or XAML crash
 
-Use a Visual Studio Developer PowerShell and build `Open Stream.slnx` with the SDK/tooling listed in [Setup and build](setup-build.md). The README warns that a generic `dotnet build` may not provide the full UWP toolchain.
+Reproduce under Visual Studio and inspect the original exception, rather than treating the generated `App.InitializeComponent` exception-handler frame as the cause.
 
-## The app fails during startup
+Windows crash logs are in the installed package's LocalState directory:
 
-The README directs developers to inspect `startup_crash.log` in the application's LocalState directory. Reproduce under the Visual Studio debugger when possible, and check the in-app diagnostics records for the related error.
+```text
+%LOCALAPPDATA%\Packages\<package-family-name>\LocalState\startup_crash.log
+```
 
-## Account/add-on synchronization fails
+The in-app diagnostics view also records provider and player activity. Redact credentials, private configured URLs and personal media history before sharing logs.
 
-Confirm network connectivity and account credentials, then retry synchronization from the app. The startup path reports a failed account sync as a status message and recommends checking the connection before trying again.
+An earlier crash was a `System.InvalidCastException` while WinRT tried to create a CCW for a managed `RelayCommand` assigned to native `Button.Command`. The player now executes managed commands through routed Click events. Compiled `x:Bind` updates scalar text and progress; do not replace this with unsupported runtime bindings or native command marshalling.
 
-## No streams appear
+## Empty or incorrect loading/library text
 
-Verify that compatible providers are configured or synchronized, that the requested title/episode is supported by the provider manifest, and that the provider/network is reachable. The code logs provider requests through `DiagnosticsService`; use those entries to identify the failing provider or request.
+- Rebuild and redeploy the latest XAML; a stale installation may still show the old UI.
+- Confirm player loading values are compiled OneWay bindings and property-change notifications are wired.
+- The library notice must bind to `ViewModel.Library.EmptyVisibility` and hide while saved titles are present. Verify opening the library, returning from details after the final removal and account sync.
+- Run the LibraryState and PlayerLoading regressions from [Testing](testing.md). These verify managed state and markup, not rendered pixels.
 
-## Playback fails
+## Build or package failure
 
-Check whether the selected source is supported by `StreamResolver`. For torrent sources, validate the configured streaming-service address; `StremioStreamingServiceClient.TestAsync` expects its `settings` endpoint to identify as a Stremio server. Review player and streaming-service diagnostics for the failing step.
+Use Visual Studio Developer PowerShell and the command in [Setup and build](setup-build.md). If compile-only succeeds but deployment fails, inspect signing, package identity, certificate and app-installer settings separately. Rebuilding a DLL does not install a newer package.
+
+## Account or add-on sync fails
+
+Check network connectivity, correct account and provider manifest availability. Retry **Sync account** after connection recovery. Pending edits are retained until acknowledgement, and individual manifest failures are isolated where possible. Inspect diagnostics before removing or reinstalling providers.
+
+## No metadata or streams
+
+Confirm the provider supports the requested resource and identifier. A configured manifest may contain a path prefix or query parameters; avoid hand-editing generated URLs. Primary metadata can be incomplete; the client tries configured fallbacks. No results may still indicate unsupported resources or unavailable providers.
+
+## Playback server cannot connect
+
+1. Check whether torrent playback is remote or on-device in **Settings > Playback server**.
+2. For a remote service, verify the device can reach its configured HTTPS or trusted private LAN address. The default endpoint may require access to the developer's network.
+3. Select **Use remote server** to validate its settings endpoint. Xbox does not automatically test the server at launch.
+4. Direct media does not use the torrent server; test an authorised known-good direct source separately.
+5. Choose **Play on this device** if local torrent playback is appropriate. Do not expose an unauthenticated companion service publicly.
+
+## Buffering, then failure
+
+Identify whether the status says source preparation, opening native media or buffering an already-open stream. For local torrents, compare actual throughput and available peers to media bitrate, check available cache space and consider a smaller authorised source. For remote playback, distinguish server availability, media endpoint/proxy response and decoder/container support. A valid HTTP response alone does not prove playable media.
+
+The player reports the failing stage in its status card and logs technical details. Capture the source/provider type, stage, elapsed time, error code, container and storage/read error if present; then choose another authorised source. See [Playback](playback.md) and [local torrent engine](../local-torrent-server.md).

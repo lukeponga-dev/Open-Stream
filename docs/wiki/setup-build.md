@@ -2,31 +2,35 @@
 
 ## Prerequisites
 
-The repository README specifies:
-
-- Visual Studio with UWP development tools.
+- Windows development machine and Visual Studio with UWP development tools and MSBuild.
 - .NET 10 SDK.
 - Windows SDK 10.0.26100.0.
+- Package restore access and a signing/deployment configuration suitable for your local device.
 
-The application project targets `net10.0-windows10.0.26100.0`. Packaging is configured for MSIX/AppX, and the README lists x86, x64, and ARM64 as configured architectures.
+The project uses `net10.0-windows10.0.26100.0`, UWP, MSIX/AppX tooling and Native AOT configuration. The configured platforms are x86, x64 and ARM64. These are configuration targets, not verified platform support claims.
 
-## Visual Studio workflow
+## Local debugging
 
 1. Open `Open Stream.slnx`.
-2. Select the `Debug` configuration and `x64` platform.
-3. Restore dependencies and build.
-4. Press F5 to deploy and debug locally.
+2. Select **Debug | x64** and restore packages.
+3. Build and press F5 to deploy locally. Resolve signing or deployment errors using the appropriate local development certificate rather than changing the Store identity.
+4. Check startup, focus navigation and the changed workflow. Rebuild and redeploy after XAML changes.
 
-## Command line
+## Compile-only verification
 
-Use a Visual Studio Developer PowerShell:
+From the repository root in Visual Studio Developer PowerShell:
 
 ```powershell
-msbuild "Open Stream.slnx" /restore /p:Configuration=Debug /p:Platform=x64
+msbuild "Open Stream\Open Stream.csproj" /restore /p:Configuration=Debug /p:Platform=x64 /p:AppxPackageSigningEnabled=false /p:GenerateAppxPackageOnBuild=false
 ```
 
-The README advises using Visual Studio MSBuild rather than assuming a generic `dotnet build` covers the complete UWP toolchain.
+The command checks code and generated XAML without signing or generating an AppX package. Visual Studio MSBuild is required for the full UWP toolchain; do not substitute a generic `dotnet build` for app verification. The standalone test projects use `dotnet run`.
 
-## Before testing streams
+## Packaging and Xbox
 
-Sign in and synchronize add-ons, or configure compatible providers manually. Stream availability still depends on those providers, the network, and supported source formats.
+- Preserve the package identity in `Package.appxmanifest`; use the assigned publisher information for Store packages.
+- Review the package version and signing certificate before producing artifacts. The project currently has a machine-specific app-installer output path; update that environment-specific path deliberately if packaging on a different machine.
+- For a signed release, use the intended Release/platform configuration and Visual Studio packaging tools. Compile-only success does not validate Native AOT publish, signing, installation, Xbox runtime or certification.
+- Install the appropriate candidate on a real Xbox and follow [release verification](testing.md). Before testing streams, configure compatible providers or sign in and sync, then choose a valid playback mode.
+
+See [Troubleshooting](troubleshooting.md) for startup and XAML diagnostic steps.

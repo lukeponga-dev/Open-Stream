@@ -1,4 +1,6 @@
-# Microsoft Store listing — Open Stream
+# Microsoft Store listing - Open Stream
+
+> Draft only. Confirm each described feature against the signed release candidate before publishing. Windows x64 Debug compilation is not evidence of Xbox hardware or Store certification.
 
 ## Product details
 
@@ -28,7 +30,7 @@ Discover movies and TV, explore your compatible providers, and continue watching
 
 Open Stream is an independent media discovery and playback app made for the big screen. Browse movies and TV, search for something specific, explore title details, and choose the season or episode you want to watch.
 
-Sign in with your existing Stremio account to synchronise compatible configured add-ons, then compare the streams they make available. Open Stream presents results as they arrive, filters duplicates, and shows available stream-quality information.
+Sign in with your existing Stremio account to synchronise compatible configured add-ons and library titles, then compare the streams they make available. Open Stream presents results as they arrive, filters duplicates, and shows available stream-quality information.
 
 Designed for the living room, Open Stream has controller-friendly navigation, horizontal content rails, native playback, watch progress, and a Continue Watching row to help you return to unfinished titles.
 
@@ -37,11 +39,13 @@ Designed for the living room, Open Stream has controller-friendly navigation, ho
 - Browse movie and TV catalogues and discover new titles.
 - Search titles, read details, and select seasons and episodes.
 - Use compatible third-party add-ons that you configure.
-- Sign in with an existing Stremio account and synchronise configured add-ons.
+- Sign in with an existing Stremio account and synchronise configured add-ons and library titles.
 - Compare available streams, including quality information where supplied.
 - Continue watching from saved progress.
 - Navigate comfortably with a controller on Windows and Xbox.
-- Configure playback services and access in-app diagnostics.
+- Choose a compatible remote playback service or on-device playback for supported sources.
+- See loading status, available buffer progress and playback error details.
+- Adjust available audio, subtitle and playback-speed options.
 
 Open Stream is an independent media client and is not affiliated with, endorsed by, or an official application of Stremio. It does not host or supply content. Availability depends on the providers you configure, your network connection, and supported playback formats. Only access content you are authorised to view.
 
@@ -51,7 +55,7 @@ movies, television, TV, media player, streaming, discovery, controller, Xbox, St
 
 ## Screenshot set
 
-Use the following existing captures as the initial Store gallery, after confirming they accurately represent the submitted build and do not expose personal information.
+Use the following existing captures as references only. Re-capture the redesigned loading screen, playback options and populated/empty library from the signed release candidate; confirm that all screenshots accurately represent the submitted build and do not expose personal information.
 
 | Suggested order | Source file | Caption |
 | --- | --- | --- |
@@ -67,6 +71,7 @@ Use the following existing captures as the initial Store gallery, after confirmi
 - [ ] Replace the privacy-policy placeholder with its final public HTTPS URL.
 - [ ] Confirm the screenshot dimensions and upload formats meet the Partner Center fields selected for Windows and Xbox.
 - [ ] Review every screenshot using the release candidate; remove account details, personal media history, and any sensitive diagnostic information.
-- [ ] Confirm that all described features, especially playback and Xbox behaviour, have passed release testing.
+- [ ] Confirm that all described features, especially playback and Xbox behaviour, have passed [release testing](wiki/testing.md), including remote-server reachability on the test network and offline browsing.
+- [ ] Review GPL-3.0-only licensing, corresponding-source obligations, third-party notices, and Store distribution terms before publication.
 - [ ] Use the publisher identity **Kiwi Cloud** consistently in Partner Center and the package manifest.
 - [ ] Review the Store age-rating and content declarations against the actual submitted package and connected third-party services.

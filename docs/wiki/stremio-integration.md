@@ -1,19 +1,31 @@
 # Stremio integration
 
-## Account flow
+Open Stream is an independent Stremio-compatible client. It does not require a separate Open Stream account.
 
-Open Stream is an independent client that connects to an existing Stremio account. `StremioAccountClient` supports email/password authentication, a Facebook login flow, session restoration, and user retrieval. Its source documents Windows Credential Locker storage for session secrets.
+## Authentication and synchronisation
 
-The UI can direct new users to the official Stremio registration page, then lets them return to sign in.
+1. Open **Profile** and sign in with existing Stremio credentials. The registration action opens the official sign-up page.
+2. **Continue with Facebook** initiates the external Stremio sign-in flow. Complete it in the browser and return to the app; do not enter a Facebook password into Open Stream.
+3. The app attempts to restore the saved session at startup. Account-session secrets are stored through Windows Credential Locker.
+4. Choose **Sync account** to synchronise account collections. The add-ons page also exposes a sync action.
 
-## Add-ons and discovery
+Account add-ons and library collections are persisted per account. Local viewing progress is separate from the account library.
 
-`StremioAddonClient` reads a configured add-on manifest and requests catalog, metadata, and stream resources. `MainPage` attempts saved-session restoration and can synchronize account add-ons. `DetailsPage` requests metadata to enrich catalog items, selects the movie or episode video identifier, then requests provider streams.
+## Provider resources
 
-Provider results can arrive progressively. The details page filters candidates through playback support checks, deduplicates streams, and surfaces stream-quality information where available.
+`StremioAddonClient` retrieves manifests and requests catalogue, metadata and stream resources. Configured URLs can contain path prefixes and query parameters: the client replaces only the manifest path, retains query parameters, and escapes identifiers. The manifest is checked for resource support before making calls.
 
-## Playback preparation
+For metadata, the built-in Cinemeta provider is tried first. If metadata is missing, or a series lacks episode metadata, configured metadata and stream providers are queried concurrently. A complete matching response is preferred in configured provider order; a partial response can be retained when completeness is unavailable. Pending removed providers are excluded. An individual provider failure does not imply that every provider failed; caller cancellation is propagated.
 
-`StreamResolver` classifies stream sources before playback. For torrent streams, `StremioStreamingServiceClient` can communicate with a configured Stremio Streaming Server to prepare a playback URL. The player then probes and opens the selected source through the native media player.
+The details view selects the appropriate movie or episode identifier, streams results progressively where available, deduplicates candidates and filters unsupported sources.
 
-Availability is not guaranteed: providers, networks, playback-service configuration, and source format all affect results.
+## Resilient collection sync
+
+- Pending provider removals take precedence over downloaded account add-ons.
+- Existing local sources are retained when their manifest is temporarily unreachable. Providers are classified independently.
+- Cancellation is checked before persisting collections; pending removals are cleared only after the required remote update succeeds.
+- Library sync is serialised, deduplicates remote records by ID and retains local additions/removals as pending revisions until acknowledged.
+- When an upload completes, only revisions included in that sync are acknowledged, so edits made while the network request was in flight are retained.
+- The cached library refreshes when opened, when account collections refresh and when returning from details. Its empty-state notice reflects the populated collection.
+
+These operations depend on the user account, providers and network. They do not guarantee complete metadata, availability, sign-in success or playback compatibility. See [Troubleshooting](troubleshooting.md) and [Testing](testing.md).

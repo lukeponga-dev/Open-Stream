@@ -1,6 +1,6 @@
 # Torrent playback on Xbox
 
-Open Stream uses MonoTorrent inside the player by default on Xbox. Choose **Settings > Playback server > Play on this device** to switch back after using a remote server. A saved custom address stays available until you choose **Forget server**. Choose **Use remote server** to test and activate an address. Direct video URLs bypass both torrent paths.
+Open Stream supports an embedded MonoTorrent engine on Windows and Xbox. Fresh settings select the deployment-specific remote server defined in `PrototypeSettings.DefaultStreamingServiceUrl`; local torrent playback is opt-in. Choose **Settings > Playback server > Play on this device** to use the embedded engine. A saved custom address stays available until you choose **Forget server**. Choose **Use remote server** to test and activate an address. Xbox does not automatically test the remote server on startup. Supported direct video URLs bypass both torrent paths. See the [playback guide](wiki/playback.md) for mode selection and failure behaviour.
 
 Choose a torrent you have permission to access. The player shows peer count and download speed during preparation. It uses the requested file index or selects the largest matching video when the index is absent or negative. Press B to cancel. Leave the player to stop the session and remove its temporary files. The engine can upload pieces and expose your IP to peers. It runs inside the app and provides no listening HTTP endpoint for other devices.
 
@@ -8,7 +8,7 @@ The torrent profiles set peer connection limits of 24 for Data saver, 70 for Bal
 
 ## Buffering
 
-The player reads contiguous video data before opening the native decoder. It keeps reading ahead while the decoder consumes data. A seek outside the buffered range redirects the reader. The status shows bytes ahead of the decoder, peer count and download speed.
+The player reads contiguous video data before opening the native decoder. The loading screen displays the title, stage, elapsed time, current measured progress or an indeterminate progress indicator if no measurement is available. If playback fails, the same card shows actionable details and retains Back to sources. It keeps reading ahead while the decoder consumes data. A seek outside the buffered range redirects the reader. The status shows bytes ahead of the decoder, peer count and download speed.
 
 | Torrent profile | Initial buffer | Read-ahead capacity |
 | --- | ---: | ---: |
@@ -43,6 +43,10 @@ Open Stream already supports Stremio-compatible torrent endpoints. Run the compa
 For Xbox, pass the PC's actual private LAN IPv4 address as `-BindAddress` and configure Open Stream's streaming service URL to `http://<PC-IP>:11346/`. Keep the PC running. Allow access only from trusted local devices; do not forward this port to the internet. The server has no app-level authentication. Windows UWP loopback restrictions may require using a separate LAN host instead of localhost.
 
 Use the existing settings connection test (`/settings`) before playback. Direct HTTPS streams remain unchanged. Only stream content you have permission to access. Torrent traffic may include uploads to peers. Stop the companion with Ctrl+C. This is a companion service, not an embedded Xbox torrent engine. The upstream image and playback compatibility must be verified before release.
+
+## Engine lifecycle
+
+`PlaybackServices` creates a `PlaybackCoordinator` per player, with a distinct `LocalTorrentEngine`. The engine exposes its preparing session for diagnostics and publishes the active session only after successful startup and cancellation checks. Partially prepared sessions are closed on failure or cancellation. Returning from playback releases the active torrent and temporary media data.
 
 ## Embedded P2P storage and startup
 

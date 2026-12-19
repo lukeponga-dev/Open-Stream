@@ -22,11 +22,14 @@ public sealed partial class PlayerPage : Page
     private readonly Stopwatch _nativeOpenTimer = new();
     private readonly Stopwatch _openTimer = new();
     private LocalTorrentSession? _torrent;
+    private LocalTorrentSession? _preparingTorrent;
     private PlaybackRequest? _request;
     private CancellationTokenSource? _opening;
     private DispatcherTimer? _overlayTimer;
     private bool _active;
     private bool _mediaReady;
+    private bool _buffering;
+    private TimeSpan _preparationLimit;
     private bool _completed;
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _updatingProgress;
@@ -84,7 +87,9 @@ public sealed partial class PlayerPage : Page
         _mediaReady = _completed = false;
         var opening = new CancellationTokenSource();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(opening.Token);
-        deadline.CancelAfter(StartupTimeout);
+        _buffering = false;
+        _preparationLimit = pending is { ServiceUri: null } ? TimeSpan.FromMinutes(5) : StartupTimeout;
+        deadline.CancelAfter(_preparationLimit);
         _opening = opening;
 
         TitleText.Text = pending?.Title ?? _request!.Title;
@@ -97,7 +102,7 @@ public sealed partial class PlayerPage : Page
         StatusOverlay.Visibility = Visibility.Visible;
         LoadingIndicator.Visibility = Visibility.Visible;
         SetLoadingStage(pending is not null
-            ? $"Connecting to {pending.Stream.Provider}… Preparing your stream"
+            ? $"Connecting to {pending.Stream.Provider}"
             : $"Loading \u00B7 {_request!.Source}");
         Player.MediaPlayer.MediaOpened += MediaOpened;
         Player.MediaPlayer.MediaFailed += MediaFailed;
@@ -114,13 +119,14 @@ public sealed partial class PlayerPage : Page
             // Yield to the UI before preparing the source so the player can appear immediately.
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => { });
             deadline.Token.ThrowIfCancellationRequested();
-            MediaSource? localSource = null;
+            MediaPlaybackItem? localSource = null;
             if (pending is { ServiceUri: null })
             {
                 SetLoadingStage("Connecting to torrent peers on this device");
                 var session = new LocalTorrentSession();
                 try
                 {
+                    _preparingTorrent = session;
                     localSource = await session.OpenAsync(pending.Stream, deadline.Token);
                     deadline.Token.ThrowIfCancellationRequested();
                     _request = new PlaybackRequest(session.MagnetUri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId);
@@ -130,6 +136,10 @@ public sealed partial class PlayerPage : Page
                 {
                     await session.CloseAsync();
                     throw;
+                }
+                finally
+                {
+                    if (ReferenceEquals(_preparingTorrent, session)) _preparingTorrent = null;
                 }
             }
             else if (pending?.ServiceUri is not null)
@@ -157,22 +167,23 @@ public sealed partial class PlayerPage : Page
             }
             deadline.Token.ThrowIfCancellationRequested();
             DiagnosticsService.Current.Info("player", $"Open media from {_request.Uri.Host}");
-            var mediaSource = localSource ?? MediaSource.CreateFromUri(_request.Uri);
-            _playbackItem = new MediaPlaybackItem(mediaSource);
+            
+            _playbackItem = localSource ?? new MediaPlaybackItem(MediaSource.CreateFromUri(_request.Uri));
             _playbackItem.AudioTracksChanged += AudioTracksChanged;
             _playbackItem.TimedMetadataTracksChanged += TimedMetadataTracksChanged;
             SetLoadingStage("Starting the Xbox media player");
             _nativeOpenTimer.Restart();
+            Player.AutoPlay = true;
             Player.Source = _playbackItem;
         }
         catch (OperationCanceledException) when (opening.IsCancellationRequested) { }
         catch (OperationCanceledException)
         {
-            if (_active && ReferenceEquals(_opening, opening)) ShowFailure("Playback preparation timed out. Try another source or check the streaming server");
+            if (_active && ReferenceEquals(_opening, opening)) ShowFailure(pending is { ServiceUri: null } ? "Torrent timed out. Try a source with more seeders" : "Playback preparation timed out. Try another source or check the streaming server");
         }
         catch (Exception exception)
         {
-            if (_active && ReferenceEquals(_opening, opening)) ShowFailure(exception.Message);
+            if (_active && ReferenceEquals(_opening, opening)) ShowFailure($"{exception.Message} (0x{exception.HResult:X8})");
             DiagnosticsService.Current.Error("player", exception.Message);
         }
         finally
@@ -246,6 +257,7 @@ public sealed partial class PlayerPage : Page
                 LoadingArtwork.Visibility = Visibility.Collapsed;
                 ArtworkSpinner.IsActive = false;
                 _loadingTimer.Stop();
+                _buffering = false;
                 // Resume only after the new source exposes its seek range. Match
                 // the episode as well as the title, and reject out-of-range offsets.
                 if (_request?.Item is MetaItem item && sender.PlaybackSession.CanSeek)
@@ -258,6 +270,8 @@ public sealed partial class PlayerPage : Page
                 LoadingIndicator.Visibility = Visibility.Collapsed;
                 Player.MediaPlayer.IsMuted = false;
                 Player.MediaPlayer.Volume = 1;
+                // The native media pipeline already buffers decoded samples.
+                // Do not pause it waiting for a second compressed-byte buffer.
                 Player.MediaPlayer.Play();
                 StatusText.Text = $"Playing \u00B7 opened in {elapsed} ms \u00B7 {_request?.Source}";
                 HideOverlaySoon();
@@ -274,6 +288,9 @@ public sealed partial class PlayerPage : Page
         var detail = string.IsNullOrWhiteSpace(args.ErrorMessage)
             ? args.Error.ToString()
             : $"{args.Error} ({args.ErrorMessage})";
+        if (args.ExtendedErrorCode is Exception error) detail += $" 0x{error.HResult:X8}";
+        if (_torrent is not null) detail += $" [{_torrent.Container}, {(_mediaReady ? "playing" : "opening")}]";
+        if (_torrent?.PlaybackError is string io) detail += $" {io}";
         var source = _request?.Uri.Host ?? "unknown source";
         DiagnosticsService.Current.Error("player", $"Media failed: {detail}; source={source}");
         try
@@ -352,9 +369,13 @@ public sealed partial class PlayerPage : Page
         DiagnosticsService.Current.Info("player", "Buffering started");
         await RunPlaybackUiAsync(() =>
         {
-        if (!_active) return;
-        LoadingIndicator.Visibility = Visibility.Visible;
-        ShowPlayerMessage("Buffering…", hideAutomatically: false);
+            if (!_active || !_mediaReady || _completed) return;
+            _buffering = true;
+
+            LoadingIndicator.IsIndeterminate = true;
+            LoadingIndicator.Visibility = Visibility.Visible;
+            ShowPlayerMessage(_torrent?.ProgressText ?? "Buffering...", hideAutomatically: false);
+            _loadingTimer.Start();
         });
     }
 
@@ -366,10 +387,12 @@ public sealed partial class PlayerPage : Page
         DiagnosticsService.Current.Info("player", "Buffering ended");
         await RunPlaybackUiAsync(() =>
         {
-        if (!_active || _completed) return;
-        LoadingIndicator.Visibility = Visibility.Collapsed;
-        StatusText.Text = "Playing";
-        HideOverlaySoon();
+            if (!_active || !_mediaReady || !_buffering) return;
+            _buffering = false;
+            _loadingTimer.Stop();
+            LoadingIndicator.Visibility = Visibility.Collapsed;
+            StatusText.Text = "Playing";
+            HideOverlaySoon();
         });
     }
 
@@ -382,6 +405,7 @@ public sealed partial class PlayerPage : Page
         {
         if (!_active || _completed) return;
         UpdatePlayPauseButton();
+        if (_buffering) return;
         if (sender.PlaybackState == MediaPlaybackState.Playing)
             StatusText.Text = "Playing";
         else if (sender.PlaybackState == MediaPlaybackState.Paused)
@@ -737,7 +761,7 @@ public sealed partial class PlayerPage : Page
             return;
         }
 
-        if (session.PlaybackState == MediaPlaybackState.Playing)
+        if (session.PlaybackState == MediaPlaybackState.Playing || session.PlaybackState == MediaPlaybackState.Buffering)
         {
             Player.MediaPlayer.Pause();
             UpdatePlayPauseButton();
@@ -846,6 +870,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void SetLoadingStage(string stage)
     {
+        LoadingIndicator.IsIndeterminate = true;
         _loadingStage = stage;
         _loadingStartedAt = DateTimeOffset.UtcNow;
         StatusText.Text = stage + " \u00B7 0s";
@@ -857,18 +882,40 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void UpdateLoadingStatus()
     {
-        if (!_active || _mediaReady) return;
-        if (_openTimer.Elapsed >= StartupTimeout)
+        if (!_active) return;
+        if ((_preparingTorrent ?? _torrent)?.FatalError is string torrentError)
         {
-            ShowFailure("Playback startup exceeded 60 seconds");
+            ShowFailure(torrentError);
             return;
         }
-        if (_nativeOpenTimer.IsRunning && _nativeOpenTimer.Elapsed >= NativeOpenTimeout)
+
+        if (_mediaReady)
         {
-            ShowFailure("The Xbox media player could not open this source within 30 seconds");
+            if (_buffering && _torrent is not null)
+            {
+                if (_torrent.PlaybackError is string readError) { ShowFailure(readError); return; }
+                StatusText.Text = _torrent.ProgressText;
+            }
+            return;
+        }
+        if (_preparingTorrent?.StartupPercent is double percent)
+        {
+            LoadingIndicator.IsIndeterminate = false;
+            LoadingIndicator.Value = percent;
+        }
+
+        if (!_nativeOpenTimer.IsRunning && _openTimer.Elapsed >= _preparationLimit)
+        {
+            ShowFailure(_preparingTorrent is null ? "Playback startup exceeded 60 seconds" : "Torrent timed out waiting for peers or video data. Try a source with more seeders");
+            return;
+        }
+        if (_nativeOpenTimer.IsRunning && _nativeOpenTimer.Elapsed >= (_torrent is null ? NativeOpenTimeout : TimeSpan.FromMinutes(2)))
+        {
+            ShowFailure("The Xbox media player timed out opening this video");
             return;
         }
         var seconds = Math.Max(0, (int)(DateTimeOffset.UtcNow - _loadingStartedAt).TotalSeconds);
-        StatusText.Text = $"{_loadingStage} \u00B7 {seconds}s";
+        var stage = _preparingTorrent?.ProgressText ?? (_torrent is null ? _loadingStage : $"Opening {_torrent.Container} | {_torrent.ProgressText}");
+        StatusText.Text = $"{stage} \u00B7 {seconds}s";
     }
 }

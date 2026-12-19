@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Open_Stream.Models;
-using Windows.Storage;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -16,7 +15,8 @@ namespace Open_Stream.Services;
 
 public static class PrototypeSettings
 {
-    public const string DefaultStreamingServiceUrl = "https://stremio-server.tail2b8f8b.ts.net/";
+    public const string DefaultStreamingServiceUrl = "";
+    private const string UseDeviceKey = "UseDeviceTorrentEngine";
     private const string PreviousLaptopUrl = "http://laptop.tail2b8f8b.ts.net:32771/";
     private const string PreviousTailscaleUrl = "http://100.108.169.88:11346/";
     private const string PreviousHostedStreamingServiceUrl = "https://watchstream-stremio-server.onrender.com/";
@@ -246,15 +246,16 @@ public static class PrototypeSettings
     {
         var saved = ApplicationData.Current.LocalSettings.Values[StreamingServiceUrlKey] as string;
         if (saved is null) return DefaultStreamingServiceUrl;
+        if (ApplicationData.Current.LocalSettings.Values[UseDeviceKey] is false) return saved;
 
         // Migrate previous defaults while preserving custom servers and an explicit disconnect.
         var normalized = saved.Trim().TrimEnd('/') + "/";
-        if (string.Equals(normalized, LegacyStreamingServiceUrl, StringComparison.OrdinalIgnoreCase) ||
+        if (string.Equals(normalized, "https://stremio-server.tail2b8f8b.ts.net/", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, LegacyStreamingServiceUrl, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(normalized, PreviousLaptopUrl, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(normalized, PreviousTailscaleUrl, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(normalized, PreviousHostedStreamingServiceUrl, StringComparison.OrdinalIgnoreCase))
         {
-            ApplicationData.Current.LocalSettings.Values[StreamingServiceUrlKey] = DefaultStreamingServiceUrl;
             return DefaultStreamingServiceUrl;
         }
 
@@ -266,6 +267,8 @@ public static class PrototypeSettings
     /// </summary>
     public static Uri? GetStreamingServiceUrl()
     {
+        var local = ApplicationData.Current.LocalSettings.Values[UseDeviceKey] as bool? ?? App.IsXbox;
+        if (local) return null;
         var value = GetStreamingServiceUrlText().Trim();
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)) return null;
@@ -275,8 +278,15 @@ public static class PrototypeSettings
     /// <summary>
     /// Set streaming service url.
     /// </summary>
-    public static void SetStreamingServiceUrl(Uri uri) =>
-        ApplicationData.Current.LocalSettings.Values[StreamingServiceUrlKey] = uri.AbsoluteUri.TrimEnd('/') + "/";
+    public static void SetStreamingServiceUrl(Uri uri)
+    {
+        var settings = ApplicationData.Current.LocalSettings.Values;
+        settings[StreamingServiceUrlKey] = uri.AbsoluteUri.TrimEnd('/') + "/";
+        settings[UseDeviceKey] = false;
+    }
+
+    public static void UseDeviceTorrentEngine() =>
+        ApplicationData.Current.LocalSettings.Values[UseDeviceKey] = true;
 
     /// <summary>
     /// Clear streaming service url.

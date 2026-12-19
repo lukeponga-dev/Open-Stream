@@ -13,7 +13,7 @@ Open Stream is a native media discovery and playback application for Windows and
 - Native media playback, watch progress and Continue Watching.
 - Sign in with your existing Stremio account and synchronise your configured add-ons.
 - Xbox-friendly focus navigation and horizontal content rails.
-- Playback server configuration and in-app diagnostics.
+- [On-device Xbox torrent playback](docs/local-torrent-server.md), optional remote playback and in-app diagnostics.
 
 ## Stremio account integration
 

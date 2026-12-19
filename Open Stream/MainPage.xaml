@@ -562,7 +562,7 @@
                                 <TextBlock x:Name="ServerConnectionState" Grid.Row="4" Grid.Column="1" Text="Checking..." FontSize="20"
                                        FontWeight="SemiBold" VerticalAlignment="Center" />
 
-                                <TextBlock Grid.Row="5" Text="Streaming server URL:" FontSize="20" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="5" Text="Saved server" FontSize="20" VerticalAlignment="Center" />
                                 <TextBlock x:Name="StreamingServerUrlText" Grid.Row="5" Grid.Column="1" TextTrimming="CharacterEllipsis"
                                        FontSize="18" VerticalAlignment="Center" />
                                 <Button Grid.Row="5" Grid.Column="2" Content="Copy" Style="{StaticResource TvButtonStyle}"
@@ -571,15 +571,16 @@
 
                             <Border Style="{StaticResource SurfaceBorderStyle}" Padding="18">
                                 <StackPanel Spacing="14">
-                                    <TextBlock Text="Playback server" FontSize="24" FontWeight="SemiBold" />
-                                    <TextBlock Text="Torrents play on this device by default. Connect a server here to use it for torrent playback."
+                                    <TextBlock Text="Torrent playback" FontSize="24" FontWeight="SemiBold" />
+                                    <TextBlock Text="Play directly on this device without a laptop. Torrent peers can see your IP address and receive pieces while you watch. Use a remote server below if you prefer."
                                            FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                    <Button Content="Play on this device" Style="{StaticResource PrimaryButtonStyle}" Click="UseDevicePlayback" />
                                     <TextBox x:Name="StreamingServiceUrlBox" Header="Streaming service URL"
                                          PlaceholderText="https://your-service.example/" />
                                     <StackPanel Orientation="Horizontal" Spacing="14">
-                                        <Button x:Name="ConnectServerButton" Content="Connect and save" Style="{StaticResource PrimaryButtonStyle}"
+                                        <Button x:Name="ConnectServerButton" Content="Use remote server" Style="{StaticResource PrimaryButtonStyle}"
                                             Width="230" Click="SaveStreamingService" />
-                                        <Button Content="Disconnect server" Style="{StaticResource TvButtonStyle}" Click="DisconnectServer" />
+                                        <Button Content="Forget server" Style="{StaticResource TvButtonStyle}" Click="DisconnectServer" />
                                     </StackPanel>
                                     <TextBlock x:Name="StreamingServiceStatus" FontSize="18"
                                            Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />

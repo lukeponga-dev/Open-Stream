@@ -49,7 +49,7 @@ namespace Open_Stream
                 ShowFeatured(0, false);
         }
 
-        private void RotateFeatured(object sender, object e)
+        private void RotateFeatured(object? sender, object e)
         {
             if (!_featuredActive || _featuredItems.Count < 2 || HomeShelves.Visibility != Visibility.Visible)
                 return;
@@ -123,7 +123,7 @@ namespace Open_Stream
 
                 UpdateAddonSummary();
                 StreamingServiceUrlBox.Text = PrototypeSettings.GetStreamingServiceUrlText();
-                StreamingServerUrlText.Text = PrototypeSettings.GetStreamingServiceUrlText();
+                StreamingServerUrlText.Text = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
                 SelectComboItem(StreamingCacheCombo, PrototypeSettings.GetStreamingCache());
                 LocalFilesAddonToggle.IsOn = PrototypeSettings.GetLocalFilesAddonEnabled();
                 SelectComboItem(RemoteHttpsCombo, PrototypeSettings.GetRemoteHttpsMode());
@@ -192,10 +192,14 @@ namespace Open_Stream
             Shell?.FocusContent();
             _ = LoadHomeAsync();
             // Xbox can browse without a server. Only contact it on demand.
-            if (App.IsXbox)
+            if (PrototypeSettings.GetStreamingServiceUrl() is null)
+            {
+                ShowDevicePlayback();
+            }
+            else if (App.IsXbox)
             {
                 ServerConnectionState.Text = "Not checked";
-                StreamingServiceStatus.Text = "Choose Connect to test the playback server. You can browse without connecting.";
+                StreamingServiceStatus.Text = "Remote server selected. Choose Use remote server to test it or Play on this device to switch back.";
             }
             else
             {
@@ -1090,6 +1094,11 @@ namespace Open_Stream
         private async void CopyStreamingServerUrl(object sender, RoutedEventArgs e)
         {
             var value = PrototypeSettings.GetStreamingServiceUrlText();
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                StreamingServiceStatus.Text = "No remote address saved. Local playback needs no URL.";
+                return;
+            }
             var package = new DataPackage();
             package.SetText(value);
             Clipboard.SetContent(package);
@@ -1120,12 +1129,7 @@ namespace Open_Stream
             var uri = PrototypeSettings.GetStreamingServiceUrl();
             if (uri is null)
             {
-                ServerConnectionState.Text = "Offline";
-                StreamingServerUrlText.Text = "Not configured";
-                StreamingServiceStatus.Text = "Enter your server address to connect.";
-                HomeConnectionText.Text = "Playback server not connected";
-                HomeReconnectButton.Content = "Connect";
-                HomeConnectionNotice.Visibility = Visibility.Visible;
+                ShowDevicePlayback();
                 return;
             }
             await ConnectServerAsync(uri, save: false);
@@ -1154,7 +1158,7 @@ namespace Open_Stream
                 // the Stremio Service settings endpoint.
                 if (save) PrototypeSettings.SetStreamingServiceUrl(uri);
                 StreamingServiceUrlBox.Text = PrototypeSettings.GetStreamingServiceUrlText();
-                StreamingServerUrlText.Text = PrototypeSettings.GetStreamingServiceUrlText();
+                StreamingServerUrlText.Text = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
                 ServerConnectionState.Text = "Online";
                 HomeConnectionNotice.Visibility = Visibility.Collapsed;
                 StreamingServiceStatus.Text = $"Connected to {uri.Host}:{uri.Port} | Stremio {version}. Ready to stream.";
@@ -1164,6 +1168,12 @@ namespace Open_Stream
             catch (Exception exception)
             {
                 ServerConnectionState.Text = "Offline";
+                if (PrototypeSettings.GetStreamingServiceUrl() is null)
+                {
+                    ShowDevicePlayback();
+                    StreamingServiceStatus.Text = "Remote server unreachable. Playback stays on this device.";
+                    return;
+                }
                 HomeConnectionText.Text = "Playback server offline";
                 HomeReconnectButton.Content = "Reconnect";
                 HomeConnectionNotice.Visibility = Visibility.Visible;
@@ -1190,12 +1200,23 @@ namespace Open_Stream
             _serverRequest?.Cancel();
             PrototypeSettings.ClearStreamingServiceUrl();
             StreamingServiceUrlBox.Text = "";
-            StreamingServerUrlText.Text = "Not configured";
-            ServerConnectionState.Text = "Offline";
-            HomeConnectionText.Text = "Playback server not connected";
-            HomeReconnectButton.Content = "Connect";
-            HomeConnectionNotice.Visibility = Visibility.Visible;
-            StreamingServiceStatus.Text = "Disconnected. Enter a server address to reconnect.";
+            UseDevicePlayback(sender, e);
+        }
+
+        private void UseDevicePlayback(object sender, RoutedEventArgs e)
+        {
+            _serverRequest?.Cancel();
+            PrototypeSettings.UseDeviceTorrentEngine();
+            ShowDevicePlayback();
+        }
+
+        private void ShowDevicePlayback()
+        {
+            var saved = PrototypeSettings.GetStreamingServiceUrlText();
+            StreamingServerUrlText.Text = Uri.TryCreate(saved, UriKind.Absolute, out var endpoint) ? endpoint.Host : "None";
+            ServerConnectionState.Text = App.IsXbox ? "This Xbox" : "This device";
+            HomeConnectionNotice.Visibility = Visibility.Collapsed;
+            StreamingServiceStatus.Text = "Built-in torrent engine selected. Choose a torrent to start playback.";
         }
 
         /// <summary>
@@ -1214,7 +1235,7 @@ namespace Open_Stream
         private async void ShowConnectionDetails(object sender, RoutedEventArgs e)
         {
             await ShowErrorAsync("Playback server", PrototypeSettings.GetStreamingServiceUrl() is null
-                ? "Connect a playback server when you're ready to watch. You can still browse movies, series, and your library. Choose Connect to enter your server address."
+                ? "Torrent playback runs on this device. You can optionally select a remote server in Settings."
                 : "Your playback server is offline. You can still browse movies, series, and your library. Check that your server is running, then choose Reconnect.");
         }
 

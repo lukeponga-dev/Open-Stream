@@ -1,3 +1,4 @@
+using Windows.Media.Playback;
 using MonoTorrent;
 using MonoTorrent.Client;
 using Open_Stream.Models;
@@ -12,11 +13,45 @@ internal sealed class LocalTorrentSession
     private readonly string _directory = Path.Combine(ApplicationData.Current.TemporaryFolder.Path,
         "torrent-playback", Guid.NewGuid().ToString("N"));
     private ClientEngine? _engine;
-    private Stream? _stream;
+    // Xbox temporary storage is constrained; desktop can retain a much larger
+    // verified window without disconnecting peers every 64 MiB.
+    private readonly long StorageLimit = Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily == "Windows.Xbox"
+        ? 128L * 1024 * 1024 : 2L * 1024 * 1024 * 1024;
+    private BoundedTorrentPieceWriter? _writer;
+    private FFmpegInteropX.FFmpegMediaSource? _ffmpeg;
+    private TorrentManager? _manager;
+    private readonly CancellationTokenSource _peerMonitorStop = new();
+    private Task? _peerMonitor;
+    private int _connectedSeeders;
+    public int ResumeTarget(TimeSpan duration, double rate = 1) => _stream is { } stream
+        ? AdaptiveTorrentBuffer.ResumeTarget(stream.Length, duration, stream.Capacity, rate) : 0;
+    public bool HasPlaybackBuffer(int target) => _stream is { } stream &&
+        AdaptiveTorrentBuffer.IsReady(stream.Available, target, stream.EndOfInput);
+    public long BufferedBytes => _stream?.Available ?? 0;
+    public string? FatalError => _manager?.Error is { } e
+        ? $"{e.Reason} 0x{e.Exception.HResult:X8}: {e.Exception.Message}" : null;
+    public string? PlaybackError => FatalError ?? _stream?.ReadError;
+    public string Container { get; private set; } = "";
+    public string ProgressText
+    {
+        get
+        {
+            var manager = _manager;
+            if (manager is null) return "Starting torrent engine";
+            var stage = !manager.HasMetadata ? "Finding metadata" : _stream is null
+                ? (Container.Length == 0 ? "Selecting video" : "Reading video index") : $"{_stream.Available / (double)MiB:F1} MiB buffered";
+            return $"{stage} | {manager.OpenConnections} connected ({Volatile.Read(ref _connectedSeeders)} seeders) | {manager.Monitor.DownloadRate / 1024:N0} KiB/s | {(_writer?.ReservedBytes ?? 0) / MiB:N0}/{StorageLimit / MiB:N0} MiB cache";
+        }
+    }
+    private TorrentReadAheadStream? _stream;
+    private const int MiB = 1024 * 1024;
+    private int _startupBytes;
+    public double? StartupPercent => _stream is null || _startupBytes == 0 ? null
+        : Math.Min(100, 100.0 * _stream.Available / _startupBytes);
     private IRandomAccessStream? _reader;
     public Uri MagnetUri { get; private set; } = null!;
 
-    public async Task<MediaSource> OpenAsync(StreamItem item, CancellationToken token)
+    public async Task<MediaPlaybackItem> OpenAsync(StreamItem item, CancellationToken token)
     {
         var url = string.IsNullOrWhiteSpace(item.Url) ? item.ExternalUrl : item.Url;
         var magnet = url?.StartsWith("magnet:?", StringComparison.OrdinalIgnoreCase) == true
@@ -27,28 +62,129 @@ internal sealed class LocalTorrentSession
             if (Uri.TryCreate(tracker, UriKind.Absolute, out var uri) && uri.Scheme is "udp" or "http" or "https")
                 magnet += "&tr=" + Uri.EscapeDataString(uri.AbsoluteUri);
         }
-        var link = MagnetLink.Parse(magnet);
-        MagnetUri = new Uri(magnet);
-        Directory.CreateDirectory(_directory);
-        _engine = new ClientEngine(new EngineSettingsBuilder {
-            CacheDirectory = Path.Combine(_directory, "metadata"), AllowPortForwarding = false
-        }.ToSettings());
-        var manager = await _engine.AddStreamingAsync(link, Path.Combine(_directory, "media"));
+        if (!MagnetLink.TryParse(magnet, out var link))
+            throw new InvalidDataException("This source has an invalid magnet link or torrent hash");
         token.ThrowIfCancellationRequested();
+        MagnetUri = new Uri(magnet);
+        CleanupAbandonedSessions(Path.GetDirectoryName(_directory)!);
+        Directory.CreateDirectory(_directory);
+        var profile = PrototypeSettings.GetTorrentProfile();
+        _writer = new BoundedTorrentPieceWriter(Path.Combine(_directory, "pieces"), StorageLimit);
+        int connectionLimit = profile switch { "Fast start" => 100, "Data saver" => 24, _ => 70 };
+        _engine = new ClientEngine(new EngineSettingsBuilder {
+            CacheDirectory = Path.Combine(_directory, "metadata"),
+            AllowPortForwarding = false,
+            AutoSaveLoadFastResume = false,
+            MaximumConnections = connectionLimit,
+            MaximumHalfOpenConnections = profile switch { "Fast start" => 24, "Data saver" => 8, _ => 16 },
+            StaleRequestTimeout = TimeSpan.FromSeconds(30),
+            WebSeedConnectionTimeout = TimeSpan.FromSeconds(15),
+            DhtEndPoint = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0),
+            MaximumOpenFiles = 12,
+            // LocalStream reads directly from disk. Keep read-ahead but bypass queued cache writes.
+            DiskCacheBytes = 0
+        }.ToSettings(), Factories.Default.WithPieceWriterCreator(_ => _writer!));
+        var manager = _manager = await _engine.AddStreamingAsync(link, Path.Combine(_directory, "media"),
+            new TorrentSettingsBuilder { MaximumConnections = connectionLimit, AllowDht = true, AllowPeerExchange = true }.ToSettings());
+        token.ThrowIfCancellationRequested();
+        // Metadata only until the selected video and bounded piece window are known.
+        await manager.ChangePickerAsync(new WindowPieceRequester(0, -1));
         await manager.StartAsync();
-        await manager.WaitForMetadataAsync(token);
+        _peerMonitor = Task.Run(() => MonitorPeersAsync(manager, _peerMonitorStop.Token));
+
+        await WaitForMetadataOrErrorAsync(manager, token);
         var files = manager.Files;
-        var file = item.FileIndex is int index
+        var file = item.FileIndex is int index && index >= 0
             ? files.ElementAtOrDefault(index)
             : files.Where(f => ContentType(f.Path) != null &&
                 (string.IsNullOrEmpty(item.FileMustInclude) || f.Path.Contains(item.FileMustInclude, StringComparison.OrdinalIgnoreCase)))
                 .OrderByDescending(f => f.Length).FirstOrDefault();
         if (file is null) throw new InvalidDataException("The requested video is missing from this torrent");
         foreach (var other in files.Where(f => f != file))
+        {
+            token.ThrowIfCancellationRequested();
             await manager.SetFilePriorityAsync(other, Priority.DoNotDownload);
-        _stream = await manager.StreamProvider!.CreateStreamAsync(file, true, token);
+        }
+        Container = Path.GetExtension(file.Path).ToLowerInvariant();
+        var windowBytes = StorageLimit > 128L * MiB ? 1792 * MiB : WindowedTorrentStream.DefaultWindowBytes;
+        var raw = new WindowedTorrentStream(manager, file, _writer, windowBytes, pinIndexes: true);
+        var (initial, capacity) = profile switch
+        {
+            "Fast start" => (2, 24),
+            "Data saver" => (1, 16),
+            _ => (2, 32)
+        };
+        _startupBytes = (int)Math.Min(file.Length, initial * MiB);
+        try
+        {
+            _stream = await TorrentReadAheadStream.OpenVideoAsync(raw, capacity * MiB, token,
+                indexReady: manager.Bitfield[file.EndPieceIndex]);
+            await _stream.PrimeAsync(_startupBytes, token);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && manager.Error is not null)
+        {
+            var error = manager.Error!;
+            throw new IOException($"Torrent {error.Reason} (0x{error.Exception.HResult:X8})", ex);
+        }
+        token.ThrowIfCancellationRequested();
         _reader = _stream.AsRandomAccessStream();
-        return MediaSource.CreateFromStream(_reader, ContentType(file.Path) ?? "application/octet-stream");
+        if (Container is ".mkv" or ".avi" or ".webm" or ".ts" or ".m2ts")
+        {
+            _ffmpeg = await FFmpegInteropX.FFmpegMediaSource.CreateFromStreamAsync(_reader).AsTask(token);
+            return _ffmpeg.CreateMediaPlaybackItem();
+        }
+        return new MediaPlaybackItem(MediaSource.CreateFromStream(_reader, ContentType(file.Path) ?? "application/octet-stream"));
+    }
+
+    private async Task MonitorPeersAsync(TorrentManager manager, CancellationToken token)
+    {
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                var peers = await manager.GetPeersAsync().ConfigureAwait(false);
+                Volatile.Write(ref _connectedSeeders, peers.Count(p => p.IsSeeder));
+                // Respect the library's announce rate limit and private torrents.
+                if (manager.HasMetadata && manager.Torrent?.IsPrivate == false &&
+                    manager.State == TorrentState.Downloading && manager.OpenConnections < 8)
+                    await manager.DhtAnnounceAsync().ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) { DiagnosticsService.Current.Error("torrent-peer-monitor", ex.Message); }
+    }
+
+    private static int _cleaned;
+    private static void CleanupAbandonedSessions(string root)
+    {
+        if (Interlocked.Exchange(ref _cleaned, 1) != 0 || !Directory.Exists(root)) return;
+        // Only delete old, app-created session directories. Never touch other temp files.
+        try
+        {
+            foreach (var path in Directory.EnumerateDirectories(root))
+            {
+                if (!Guid.TryParseExact(Path.GetFileName(path), "N", out _) ||
+                    Directory.GetLastWriteTimeUtc(path) > DateTime.UtcNow.AddDays(-1)) continue;
+                try { Directory.Delete(path, recursive: true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (Exception ex) { DiagnosticsService.Current.Error("torrent-cleanup", ex.Message); }
+    }
+
+    private static async Task WaitForMetadataOrErrorAsync(TorrentManager manager, CancellationToken token)
+    {
+        var metadata = manager.WaitForMetadataAsync(token);
+        while (!metadata.IsCompleted)
+        {
+            await Task.WhenAny(metadata, Task.Delay(500, token));
+            token.ThrowIfCancellationRequested();
+            if (manager.Error is { } error)
+                throw new IOException($"Torrent {error.Reason} (0x{error.Exception.HResult:X8})", error.Exception);
+        }
+        await metadata;
     }
 
     private static string? ContentType(string path) => Path.GetExtension(path).ToLowerInvariant() switch {
@@ -62,8 +198,13 @@ internal sealed class LocalTorrentSession
     {
         try
         {
+            _peerMonitorStop.Cancel();
+            if (_peerMonitor is not null) await _peerMonitor;
+            _manager = null;
+            _ffmpeg?.Dispose();
+            
             _reader?.Dispose();
-            _stream?.Dispose();
+            if (_stream is not null) await _stream.DisposeAsync();
             if (_engine is not null) await _engine.StopAllAsync(TimeSpan.FromSeconds(2));
         }
         catch (Exception error) { DiagnosticsService.Current.Error("torrent", error.Message); }
@@ -72,6 +213,8 @@ internal sealed class LocalTorrentSession
             try
             {
                 _engine?.Dispose();
+                _writer?.Dispose();
+                _peerMonitorStop.Dispose();
                 if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
             }
             catch (Exception error) { DiagnosticsService.Current.Error("torrent", error.Message); }

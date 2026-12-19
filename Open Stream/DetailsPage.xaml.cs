@@ -854,7 +854,7 @@ public sealed partial class DetailsPage : Page
             return;
         }
 
-        // Server-backed streams require a configured playback service.
+        // A null service URI selects the in-process MonoTorrent engine.
         if (stream.Resolution.Kind == StreamResolutionKind.RequiresStreamingService)
         {
             var serviceUrl = PrototypeSettings.GetStreamingServiceUrl();

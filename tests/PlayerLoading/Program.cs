@@ -64,4 +64,24 @@ foreach (var (name, callback) in callbacks)
 }
 var title = markup.Descendants(ui + "TextBlock").Single(e => (string?)e.Attribute(xaml + "Name") == "LoadingTitle");
 Check((string?)title.Attribute("Text") == "{x:Bind ViewModel.Title, Mode=OneWay}", "Loading title must retain its compiled binding");
-Console.WriteLine("Player loading status and command interop regression tests passed");
+
+// Keep all essential loading information visible through compiled scalar bindings.
+var loading = markup.Descendants(ui + "Grid").Single(e => (string?)e.Attribute(xaml + "Name") == "LoadingArtwork");
+foreach (var property in new[] { "LoadingStage", "LoadingDetail", "LoadingProgressLabel", "LoadingElapsed" })
+    Check(loading.Descendants(ui + "TextBlock").Any(e => (string?)e.Attribute("Text") == $"{{x:Bind ViewModel.{property}, Mode=OneWay}}"),
+        $"Loading screen lost the {property} binding");
+var progress = loading.Descendants(ui + "ProgressBar").Single();
+Check((string?)progress.Attribute("Value") == "{x:Bind ViewModel.LoadingProgress, Mode=OneWay}"
+    && (string?)progress.Attribute("IsIndeterminate") == "{x:Bind ViewModel.LoadingIndeterminate, Mode=OneWay}",
+    "Loading indicator must retain measured and unknown progress support");
+var hint = loading.Descendants(ui + "TextBlock").Single(e => (string?)e.Attribute(xaml + "Name") == "LoadingFailureHint");
+Check((string?)hint.Attribute("Visibility") == "Collapsed", "Failure hint must not appear during normal loading");
+
+// Six speed buttons need bounded rows, not a single overflowing horizontal strip.
+var speedGrid = markup.Descendants(ui + "Grid").Single(e => (string?)e.Attribute(xaml + "Name") == "PlaybackSpeedOptions");
+Check(speedGrid.Descendants(ui + "RowDefinition").Count() * speedGrid.Descendants(ui + "ColumnDefinition").Count() >= 6,
+    "Playback speed grid must have room for all six choices");
+Check(markup.Descendants(ui + "Button").Any(e => (string?)e.Attribute("Click") == "ClosePlaybackOptionsClicked"),
+    "Playback options need a visible close action");
+
+Console.WriteLine("Player loading, command interop and UI structure regression tests passed");

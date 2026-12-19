@@ -27,6 +27,8 @@ namespace Open_Stream
     {
         // Keep section state alive for the lifetime of the cached page.
         private readonly MainViewModel _viewModel = new();
+        // Compiled XAML bindings read stable section state directly under Native AOT.
+        private MainViewModel ViewModel => _viewModel;
         private readonly StremioAddonClient _client = new();
         private readonly StremioAccountClient _accountClient = new();
         private readonly StremioStreamingServiceClient _streamingServiceClient = new();
@@ -161,6 +163,10 @@ namespace Open_Stream
             base.OnNavigatedTo(e);
             _featuredActive = true; _featuredTimer.Start();
             RefreshContinueWatching();
+            // Details can add or remove saved titles while this page is cached.
+            // Keep unchanged item containers intact so controller focus can be restored.
+            if (LibraryPanel.Visibility == Visibility.Visible)
+                RefreshLibrary(preserveUnchangedItems: true);
             // Returning from Details/Player should restore the last content position.
             // If that virtualized control has been recycled, fall back to the Home tab
             // instead of leaving gamepad focus on a detached element.
@@ -1407,9 +1413,7 @@ namespace Open_Stream
         {
             UpdateAddonSummary();
             if (LibraryPanel.Visibility != Visibility.Visible) return;
-            var items = PrototypeSettings.GetLibrary();
-            ReplaceItems(LibraryGrid, items);
-            _viewModel.Library.EmptyVisibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            RefreshLibrary();
         }
 
         /// <summary>
@@ -1553,13 +1557,27 @@ namespace Open_Stream
             }
         }
         /// <summary>
+        /// Refresh the saved titles and their empty-state visibility from a single snapshot.
+        /// </summary>
+        private void RefreshLibrary(bool preserveUnchangedItems = false)
+        {
+            var items = PrototypeSettings.GetLibrary();
+            var unchanged = preserveUnchangedItems && LibraryGrid.Items.Count == items.Count &&
+                LibraryGrid.Items.OfType<MetaItem>().Select(item => (item.Type, item.Id))
+                    .SequenceEqual(items.Select(item => (item.Type, item.Id)));
+            if (!unchanged)
+                ReplaceItems(LibraryGrid, items);
+
+            // The notice reflects the actual populated collection, including account sync and local edits.
+            _viewModel.Library.UpdateItemCount(LibraryGrid.Items.Count);
+        }
+
+        /// <summary>
         /// Show library.
         /// </summary>
         private void ShowLibrary(object sender, RoutedEventArgs e)
         {
-            var items = PrototypeSettings.GetLibrary();
-            ReplaceItems(LibraryGrid, items);
-            _viewModel.Library.EmptyVisibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            RefreshLibrary();
             Shell?.SelectSection("Library");
             ShowPanel(LibraryPanel, "My library", "Titles saved locally on this device");
         }

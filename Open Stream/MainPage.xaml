@@ -371,7 +371,7 @@
                         </StackPanel>
                         <GridView x:Name="LibraryGrid" ContainerContentChanging="PosterContainerChanging" Margin="0,58,0,0" IsItemClickEnabled="True" ItemClick="OpenItem"
                               SelectionMode="None" ItemTemplate="{StaticResource PosterTemplate}" />
-                        <TextBlock x:Name="EmptyLibraryText" Text="Your library is empty. Open a title and choose Add to library." TextWrapping="Wrap"
+                        <TextBlock x:Name="EmptyLibraryText" Text="Your library is empty. Open a title and choose Add to library." TextWrapping="Wrap" Visibility="{x:Bind ViewModel.Library.EmptyVisibility, Mode=OneWay}"
                                FontSize="22" Foreground="{StaticResource MutedTextBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>

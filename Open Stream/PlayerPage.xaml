@@ -6,44 +6,64 @@
         <MediaPlayerElement x:Name="Player" AreTransportControlsEnabled="True"
                             AutoPlay="True" Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
 
-        <!-- One loading surface is shared by startup and in-playback buffering. It never takes controller focus. -->
-        <Grid x:Name="LoadingArtwork" Background="#E00D0D0F" IsHitTestVisible="False" Visibility="Collapsed">
-            <Image x:Name="LoadingBackdrop" Stretch="UniformToFill" Opacity="0.32" />
-            <Border x:Name="LoadingPanel" HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="680"
-                    Margin="32,64" Padding="32" Background="#E6111925" CornerRadius="18"
-                    BorderBrush="#403F93C2" BorderThickness="1">
-                <ScrollViewer VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" IsTabStop="False">
-                    <StackPanel Spacing="14">
-                        <TextBlock x:Name="LoadingTitle" Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                                   FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="SemiBold"
-                                   TextAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                        <TextBlock x:Name="LoadingStageText" Text="{x:Bind ViewModel.LoadingStage, Mode=OneWay}"
-                                   FontSize="25" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"
-                                   Foreground="{StaticResource AccentTextBrush}" />
-                        <ProgressBar x:Name="LoadingIndicator" Minimum="0" Maximum="100"
-                                     Value="{x:Bind ViewModel.LoadingProgress, Mode=OneWay}"
-                                     IsIndeterminate="{x:Bind ViewModel.LoadingIndeterminate, Mode=OneWay}"
-                                     Height="8" Margin="0,6,0,0" Foreground="{StaticResource AccentBrush}"
-                                     AutomationProperties.Name="Buffering progress" />
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind ViewModel.LoadingProgressLabel, Mode=OneWay}" FontSize="17"
-                                       Foreground="{StaticResource AccentTextBrush}" TextWrapping="Wrap" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.LoadingElapsed, Mode=OneWay}"
-                                       FontSize="17" Foreground="{StaticResource MutedTextBrush}" />
-                        </Grid>
-                        <TextBlock Text="{x:Bind ViewModel.LoadingDetail, Mode=OneWay}" FontSize="18" TextWrapping="Wrap"
-                                   TextAlignment="Center" Foreground="{StaticResource MutedTextBrush}" />
+        <!-- Full-bleed artwork stays behind a compact, readable status surface. The same surface handles failures. -->
+        <Grid x:Name="LoadingArtwork" Background="#CC080C13" IsHitTestVisible="False" Visibility="Collapsed">
+            <Image x:Name="LoadingBackdrop" Stretch="UniformToFill" Opacity="0.46" />
+            <Rectangle>
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#A0080C13" Offset="0" />
+                        <GradientStop Color="#40080C13" Offset="0.45" />
+                        <GradientStop Color="#E6080C13" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <Border x:Name="LoadingPanel" HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="720"
+                    Margin="32,80,32,32" Padding="36" Background="#F2101724" CornerRadius="20"
+                    BorderBrush="#40516D83" BorderThickness="1">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                              HorizontalScrollMode="Disabled" IsTabStop="False">
+                    <StackPanel x:Name="LoadingContent" Spacing="18">
+                        <StackPanel Spacing="9">
+                            <TextBlock x:Name="LoadingTitle" Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                                       FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="Bold"
+                                       Foreground="#F4F7FB" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="LoadingStageText" Text="{x:Bind ViewModel.LoadingStage, Mode=OneWay}"
+                                       FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="#7DDCFF"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                        <!-- Keep measured progress distinct from an indeterminate wait; never imply a false percentage. -->
+                        <StackPanel x:Name="LoadingProgressSection" Spacing="10">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind ViewModel.LoadingProgressLabel, Mode=OneWay}" FontSize="18"
+                                           FontWeight="SemiBold" Foreground="#F4F7FB" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.LoadingElapsed, Mode=OneWay}"
+                                           FontSize="16" VerticalAlignment="Center" Foreground="#B8C7D9" />
+                            </Grid>
+                            <ProgressBar x:Name="LoadingIndicator" Minimum="0" Maximum="100"
+                                         Value="{x:Bind ViewModel.LoadingProgress, Mode=OneWay}"
+                                         IsIndeterminate="{x:Bind ViewModel.LoadingIndeterminate, Mode=OneWay}"
+                                         Height="10" Foreground="{StaticResource AccentBrush}" Background="#344456"
+                                         AutomationProperties.Name="Buffering progress" />
+                        </StackPanel>
+                        <Border Background="#FF1B2736" CornerRadius="12" Padding="16,13">
+                            <TextBlock x:Name="LoadingDetailText" Text="{x:Bind ViewModel.LoadingDetail, Mode=OneWay}"
+                                       FontSize="18" TextWrapping="Wrap" Foreground="#CAD7E6" />
+                        </Border>
+                        <TextBlock x:Name="LoadingFailureHint" Text="Choose another source to continue."
+                                   Visibility="Collapsed" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="#F4F7FB" TextWrapping="Wrap" />
                     </StackPanel>
                 </ScrollViewer>
             </Border>
         </Grid>
         <!-- Keep managed commands behind routed Click events; native Button.Command requires a WinRT-compatible CCW. -->
         <Button x:Name="BackSourcesButton" Content="Back to sources" Click="BackCommandClicked" HorizontalAlignment="Left" VerticalAlignment="Top"
-                Margin="48,16" AutomationProperties.Name="Back to sources" />
+                Margin="48,16" MinHeight="52" Padding="18,10" AutomationProperties.Name="Back to sources" />
 
         <Border x:Name="StatusOverlay" Background="{StaticResource GlassBrush}" BorderBrush="#2600AFFF"
                 BorderThickness="1" CornerRadius="16" Padding="24"
@@ -56,7 +76,7 @@
                 </Grid.ColumnDefinitions>
                 <Border Background="{StaticResource AccentBrush}" CornerRadius="3" />
                 <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                    <TextBlock Text="NOW PLAYING" FontSize="16" FontWeight="SemiBold" CharacterSpacing="100"
+                    <TextBlock Text="Now playing" FontSize="16" FontWeight="SemiBold"
                                Foreground="{StaticResource AccentTextBrush}" Margin="0,0,0,5" />
                     <TextBlock x:Name="TitleText" Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontFamily="{StaticResource HeadingFont}" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" />
             <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="20" Margin="0,6,0,0"
@@ -95,7 +115,7 @@
                                Foreground="{StaticResource MutedTextBrush}" />
                 </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="18">
-                    <Button x:Name="RewindButton" Content="−10 sec" Click="RewindClicked"
+                    <Button x:Name="RewindButton" Content="-10 sec" Click="RewindClicked"
                             MinWidth="132" MinHeight="64" FontSize="18" FontWeight="SemiBold"
                             XYFocusLeft="{x:Bind MuteButton}" XYFocusRight="{x:Bind PlayPauseButton}" XYFocusUp="{x:Bind PlaybackProgressSlider}"
                             AutomationProperties.Name="Rewind 10 seconds" />
@@ -117,25 +137,40 @@
                 </StackPanel>
             </StackPanel>
         </Border>
-        <Border x:Name="PlaybackOptionsPanel" Background="#F0101724" BorderBrush="#9900AFFF"
-                BorderThickness="2" CornerRadius="18" Padding="24" Margin="48"
-                Width="520" MaxHeight="820" HorizontalAlignment="Right" VerticalAlignment="Center"
+        <Border x:Name="PlaybackOptionsPanel" Background="#FA101724" BorderBrush="#40516D83"
+                BorderThickness="1" CornerRadius="20" Padding="24" Margin="48"
+                Width="560" MaxHeight="820" HorizontalAlignment="Right" VerticalAlignment="Center"
                 Visibility="Collapsed">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="14">
-                    <TextBlock Text="PLAYBACK OPTIONS" FontSize="22" FontWeight="Bold"
-                               Foreground="{StaticResource AccentTextBrush}" />
-                    <TextBlock Text="AUDIO TRACK" FontSize="15" FontWeight="SemiBold"
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Playback options" FontSize="26" FontWeight="Bold" VerticalAlignment="Center"
+                                   Foreground="#F4F7FB" TextWrapping="Wrap" />
+                        <Button Grid.Column="1" Content="Close" Click="ClosePlaybackOptionsClicked" MinHeight="46"
+                                Padding="12,6" AutomationProperties.Name="Close playback options" />
+                    </Grid>
+                    <TextBlock Text="Audio track" FontSize="15" FontWeight="SemiBold"
                                Foreground="{StaticResource MutedTextBrush}" />
                     <StackPanel x:Name="AudioTrackOptions" Spacing="6" />
-                    <TextBlock Text="SUBTITLES" FontSize="15" FontWeight="SemiBold"
+                    <TextBlock Text="Subtitles" FontSize="15" FontWeight="SemiBold"
                                Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" />
                     <StackPanel x:Name="SubtitleTrackOptions" Spacing="6" />
-                    <TextBlock Text="PLAYBACK SPEED" FontSize="15" FontWeight="SemiBold"
+                    <TextBlock Text="Playback speed" FontSize="15" FontWeight="SemiBold"
                                Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" />
-                    <StackPanel x:Name="PlaybackSpeedOptions" Orientation="Horizontal"
-                                HorizontalAlignment="Left" Spacing="8" />
-                    <TextBlock Text="A  Select     B  Close     Y  Options"
+                    <!-- Two bounded rows avoid clipping the six speed choices on TV and desktop. -->
+                    <Grid x:Name="PlaybackSpeedOptions" ColumnSpacing="8" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                    </Grid>
+                    <TextBlock Text="A  Select     B  Close"
                                FontSize="15" FontWeight="SemiBold"
                                Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" />
                 </StackPanel>

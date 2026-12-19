@@ -8,6 +8,7 @@ using Windows.Media.Playback;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Navigation;
 using Windows.UI.Xaml.Media.Imaging;
 
@@ -75,11 +76,19 @@ public sealed partial class PlayerPage : Page
         ControllerHintText.FontSize = e.NewSize.Width < 760 ? 12 : e.NewSize.Width < 1200 ? 14 : 16;
         BackSourcesButton.Margin = new Thickness(layout.HorizontalInset, layout.VerticalInset, 0, 0);
         BackSourcesButton.FontSize = e.NewSize.Width < 760 ? 14 : 17;
-        LoadingTitle.FontSize = Math.Clamp(e.NewSize.Width * 0.035, 23, 40);
-        LoadingStageText.FontSize = e.NewSize.Width < 760 ? 20 : 25;
-        LoadingPanel.Margin = new Thickness(insets.Left + 16, insets.Top + 58, insets.Right + 16, insets.Bottom + 16);
-        LoadingPanel.Padding = new Thickness(e.NewSize.Width < 760 ? 18 : 32);
-        LoadingPanel.MaxHeight = Math.Max(1, e.NewSize.Height - insets.Top - insets.Bottom - 74);
+        // Use effective viewport dimensions so compact windows and TV scaling have the same readable hierarchy.
+        var compact = e.NewSize.Width < 760 || e.NewSize.Height < 540;
+        LoadingTitle.FontSize = compact ? 25 : Math.Clamp(e.NewSize.Width * 0.035, 32, 42);
+        LoadingStageText.FontSize = compact ? 19 : 25;
+        LoadingDetailText.FontSize = compact ? 16 : 18;
+        LoadingContent.Spacing = compact ? 12 : 18;
+        LoadingPanel.Margin = new Thickness(insets.Left, insets.Top + 64, insets.Right, insets.Bottom);
+        LoadingPanel.Padding = new Thickness(compact ? 18 : 36);
+        LoadingPanel.MaxHeight = Math.Max(1, e.NewSize.Height - insets.Top - insets.Bottom - 64);
+        PlaybackOptionsPanel.Margin = insets;
+        PlaybackOptionsPanel.Width = Math.Max(1, Math.Min(560, e.NewSize.Width - insets.Left - insets.Right));
+        PlaybackOptionsPanel.MaxHeight = Math.Max(1, Math.Min(820, e.NewSize.Height - insets.Top - insets.Bottom));
+        PlaybackOptionsPanel.Padding = new Thickness(compact ? 16 : 24);
         StatusOverlay.Margin = new Thickness(insets.Left, insets.Top + (e.NewSize.Height < 600 ? 48 : 64), insets.Right, insets.Bottom);
         StatusOverlay.Padding = new Thickness(e.NewSize.Width < 760 ? 14 : 24);
         StatusOverlay.MaxWidth = Math.Max(1, Math.Min(760, e.NewSize.Width - layout.HorizontalInset * 2));
@@ -104,7 +113,8 @@ public sealed partial class PlayerPage : Page
         deadline.CancelAfter(_viewModel.PreparationLimit);
         _opening = opening;
 
-        _viewModel.Title = pending?.Title ?? _request!.Title;
+        var title = pending?.Title ?? _request!.Title;
+        _viewModel.Title = string.IsNullOrWhiteSpace(title) ? "Video" : title;
         var artwork = pending?.Item?.Background ?? _request?.Item?.Background;
         LoadingBackdrop.Source = Uri.TryCreate(artwork, UriKind.Absolute, out var artworkUri)
             ? new BitmapImage(artworkUri) : null;
@@ -120,7 +130,8 @@ public sealed partial class PlayerPage : Page
         Player.MediaPlayer.PlaybackSession.PlaybackStateChanged += PlaybackStateChanged;
         Player.MediaPlayer.IsMuted = false;
         Player.MediaPlayer.Volume = 1;
-        Player.Focus(FocusState.Programmatic);
+        // Back remains reachable while native transport controls are hidden during preparation.
+        BackSourcesButton.Focus(FocusState.Programmatic);
         try
         {
             // Yield to the UI before preparing the source so the player can appear immediately.
@@ -291,12 +302,17 @@ public sealed partial class PlayerPage : Page
         _nativeOpenTimer.Reset();
         Player.Source = null;
         ReleaseTorrent();
-        BackSourcesButton.Visibility = Visibility.Visible;
-        BackSourcesButton.Focus(FocusState.Keyboard);
         _viewModel.Buffering = false;
-        HideLoadingScreen();
-        StatusOverlay.Visibility = Visibility.Visible;
-        _viewModel.Status = $"Could not play this stream: {message}. Press B to choose another source.";
+        // Present errors in the same readable card instead of leaving an empty video screen.
+        ShowLoadingScreen(rebuffering: false);
+        _viewModel.LoadingStage = "Could not play this stream";
+        _viewModel.LoadingDetail = message;
+        _viewModel.Status = "Playback failed";
+        LoadingProgressSection.Visibility = Visibility.Collapsed;
+        LoadingStageText.Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 177, 138));
+        LoadingFailureHint.Visibility = Visibility.Visible;
+        LoadingArtwork.IsHitTestVisible = true; // Allow scrolling long error details without enabling player controls.
+        BackSourcesButton.Focus(FocusState.Keyboard);
     }
 
     /// <summary>
@@ -532,6 +548,24 @@ public sealed partial class PlayerPage : Page
     {
         if (_playbackItem is null) return;
 
+        // Rebuilding track choices must not drop controller focus after a selection.
+        Panel? focusedPanel = null;
+        var focusedIndex = -1;
+        if (PlaybackOptionsPanel.Visibility == Visibility.Visible && FocusManager.GetFocusedElement() is Button focused)
+        {
+            foreach (var panel in new Panel[] { AudioTrackOptions, SubtitleTrackOptions, PlaybackSpeedOptions })
+            {
+                for (var index = 0; index < panel.Children.Count; index++)
+                {
+                    if (!ReferenceEquals(panel.Children[index], focused)) continue;
+                    focusedPanel = panel;
+                    focusedIndex = index;
+                    break;
+                }
+                if (focusedPanel is not null) break;
+            }
+        }
+
         AudioTrackOptions.Children.Clear();
         if (_playbackItem.AudioTracks.Count == 0)
         {
@@ -600,7 +634,12 @@ public sealed partial class PlayerPage : Page
         {
             var rate = speed;
             var button = CreateOptionButton($"{speed:0.##}x", Math.Abs(currentRate - speed) < 0.01);
-            button.MinWidth = 62;
+            button.MinWidth = 0;
+            button.Padding = new Thickness(6);
+            button.HorizontalContentAlignment = HorizontalAlignment.Center;
+            var speedIndex = PlaybackSpeedOptions.Children.Count;
+            Grid.SetRow(button, speedIndex / 3);
+            Grid.SetColumn(button, speedIndex % 3);
             button.Click += (_, _) =>
             {
                 try
@@ -617,6 +656,10 @@ public sealed partial class PlayerPage : Page
             };
             PlaybackSpeedOptions.Children.Add(button);
         }
+
+        if (focusedPanel is not null && focusedIndex >= 0 && focusedIndex < focusedPanel.Children.Count
+            && focusedPanel.Children[focusedIndex] is Control restored)
+            restored.Focus(FocusState.Programmatic);
     }
 
     /// <summary>
@@ -626,7 +669,7 @@ public sealed partial class PlayerPage : Page
     {
         var button = new Button
         {
-            Content = selected ? $"ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“  {label}" : label,
+            Content = selected ? $"\u2713  {label}" : label,
             HorizontalAlignment = Windows.UI.Xaml.HorizontalAlignment.Stretch,
             MinHeight = 52,
             FontSize = 17,
@@ -636,7 +679,7 @@ public sealed partial class PlayerPage : Page
             Foreground = selected ? new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.Black)
                 : new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.White)
         };
-        Windows.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        Windows.UI.Xaml.Automation.AutomationProperties.SetName(button, selected ? $"{label}, selected" : label);
         return button;
     }
 
@@ -657,11 +700,14 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void TogglePlaybackOptions()
     {
-        if (!_viewModel.MediaReady) return;
+        if (!_viewModel.MediaReady || LoadingArtwork.Visibility == Visibility.Visible) return;
         var show = PlaybackOptionsPanel.Visibility != Visibility.Visible;
         PlaybackOptionsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
+            // Do not stack the information overlay behind the options panel.
+            StatusOverlay.Visibility = Visibility.Collapsed;
+            BackSourcesButton.Visibility = Visibility.Collapsed;
             _overlayTimer?.Stop();
             BuildPlaybackOptionButtons();
             var firstOption = AudioTrackOptions.Children.Count > 0
@@ -674,9 +720,13 @@ public sealed partial class PlayerPage : Page
         }
         else
         {
+            Player.Focus(FocusState.Programmatic);
             ShowPlaybackChrome(hideAutomatically: true);
         }
     }
+
+    // A visible Close action also makes the panel usable with mouse and keyboard.
+    private void ClosePlaybackOptionsClicked(object sender, RoutedEventArgs e) => CloseOptions();
 
     /// <summary>
     /// Back to sources.
@@ -693,6 +743,7 @@ public sealed partial class PlayerPage : Page
     {
         if (PlaybackOptionsPanel.Visibility != Visibility.Visible) return false;
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
+        Player.Focus(FocusState.Programmatic);
         ShowPlaybackChrome(hideAutomatically: true);
         return true;
     }
@@ -850,13 +901,21 @@ public sealed partial class PlayerPage : Page
     private void ShowLoadingScreen(bool rebuffering)
     {
         _overlayTimer?.Stop();
+        // Loading owns the screen until video is ready; avoid drawing native transport controls below it.
+        Player.AreTransportControlsEnabled = false;
+        PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
         LoadingBackdrop.Visibility = rebuffering ? Visibility.Collapsed : Visibility.Visible;
+        LoadingArtwork.IsHitTestVisible = false;
         LoadingArtwork.Visibility = Visibility.Visible;
-        LoadingIndicator.Visibility = Visibility.Visible;
+        LoadingProgressSection.Visibility = Visibility.Visible;
+        LoadingStageText.Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 125, 220, 255));
+        LoadingFailureHint.Visibility = Visibility.Collapsed;
         StatusOverlay.Visibility = Visibility.Collapsed;
         BackSourcesButton.Visibility = Visibility.Visible;
         PlaybackControls.Visibility = Visibility.Collapsed;
         ControllerHintSurface.Visibility = Visibility.Collapsed;
+        // An interruption may remove the focused transport or option; keep Back available to controllers.
+        if (rebuffering) BackSourcesButton.Focus(FocusState.Programmatic);
     }
 
     /// <summary>Stops periodic loading updates and restores the video surface.</summary>
@@ -864,6 +923,10 @@ public sealed partial class PlayerPage : Page
     {
         _loadingTimer.Stop();
         LoadingArtwork.Visibility = Visibility.Collapsed;
+        // Restore native controller transport only for an active, playable source.
+        Player.AreTransportControlsEnabled = _viewModel.Active && _viewModel.MediaReady;
+        if (Player.AreTransportControlsEnabled && BackSourcesButton.FocusState != FocusState.Unfocused)
+            Player.Focus(FocusState.Programmatic);
     }
 
     /// <summary>Begins one buffering interval without resetting its clock on duplicate events.</summary>

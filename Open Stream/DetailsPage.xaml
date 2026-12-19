@@ -1,3 +1,10 @@
+<!--
+Open Stream - Native media discovery and playback for Windows and Xbox.
+Copyright (C) 2026 Kiwi Cloud
+SPDX-License-Identifier: GPL-3.0-only
+See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty disclaimer.
+-->
+
 <Page
     x:Class="Open_Stream.DetailsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

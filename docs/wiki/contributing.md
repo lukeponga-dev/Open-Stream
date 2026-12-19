@@ -23,4 +23,4 @@ See [Testing and release verification](testing.md).
 
 ## Licensing and scope
 
-Open Stream project code is licensed under [GNU GPL version 3](../../LICENSE.txt) (`GPL-3.0-only`). Preserve copyright and license notices, identify modifications, and review applicable source-distribution obligations before releasing binaries. Third-party components retain their own license terms. Do not add account secrets, certificates, personal diagnostic logs or unauthorised media to the repository.
+Open Stream project code is licensed under [GNU GPL version 3](../../LICENSE.txt) (`GPL-3.0-only`). Preserve the Kiwi Cloud copyright and GPL-3.0-only SPDX headers in first-party source files, which point to the full [copyright and warranty notice](../../NOTICE.md). Identify modifications and review applicable source-distribution obligations before releasing binaries. Third-party components retain their own license terms. Do not add account secrets, certificates, personal diagnostic logs or unauthorised media to the repository.

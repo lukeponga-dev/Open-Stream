@@ -1,3 +1,8 @@
+// Open Stream - Native media discovery and playback for Windows and Xbox.
+// Copyright (C) 2026 Kiwi Cloud
+// SPDX-License-Identifier: GPL-3.0-only
+// See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty disclaimer.
+
 using System;
 using System.Collections.Generic;
 using System.IO;

@@ -111,8 +111,8 @@ See [Testing and release verification](docs/wiki/testing.md) for torrent checks,
 
 ## Publisher and licensing
 
-Developed by Kiwi Cloud
+Developed by Kiwi Cloud, New Zealand.
 
 Open Stream is not affiliated with, endorsed by, or an official application of Stremio.
 
-Open Stream project code is licensed under the [GNU General Public License, version 3](LICENSE.txt) (**GPL-3.0-only**). Third-party components and assets retain their respective license terms.
+Open Stream project code is licensed under the [GNU General Public License, version 3](LICENSE.txt) (**GPL-3.0-only**). Copyright (C) 2026 Kiwi Cloud. See [NOTICE.md](NOTICE.md) for the project copyright and warranty notice. Third-party components and assets retain their respective license terms.

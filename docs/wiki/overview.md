@@ -26,4 +26,4 @@ Users can browse and search catalogues, inspect title details and episodes, save
 - `tests/`: executable regression projects.
 - `docs/`: engineering and Store documentation.
 
-See [Architecture](architecture.md) for implementation details, [Playback](playback.md) for available modes and [Testing](testing.md) for verified status. Availability depends on the selected provider, network and supported media formats. Physical Xbox and signed release validation are outstanding.
+See [Architecture](architecture.md) for implementation details, [Playback](playback.md) for available modes and [Testing](testing.md) for verified status. Availability depends on the selected provider, network and supported media formats. Physical Xbox playback and signed Release Native AOT package testing were confirmed by the owner; Store certification remains pending.

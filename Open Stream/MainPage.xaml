@@ -387,8 +387,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         <StackPanel HorizontalAlignment="Stretch" Spacing="18">
                             <TextBlock Text="Exercise the native Xbox media pipeline with a direct HTTP(S) URL."
                                    FontSize="22" TextWrapping="Wrap" />
+                            <!-- Public, authorised Big Buck Bunny fixture for direct playback testing. -->
                             <TextBox x:Name="DirectUrlBox" Header="Media URL"
-                                 Text="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" />
+                                 Text="https://open-stream-certification.vercel.app/media/BigBuckBunny_320x180.mp4" />
                             <Button Content="Play direct stream" Style="{StaticResource PrimaryButtonStyle}"
                                 Width="260" Click="PlayDirectUrl" />
                             <Border Background="{StaticResource PanelBrush}" CornerRadius="10" Padding="22" Margin="0,18,0,0">

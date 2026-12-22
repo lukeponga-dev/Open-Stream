@@ -87,7 +87,12 @@ static async Task TestDecoder(string root, string? mkv)
     player.Play();
     await Task.Delay(1800);
     Console.WriteLine("Playing " + player.PlaybackSession.Position);
-    player.PlaybackSession.Position = TimeSpan.FromSeconds(6);
+    // Seek near the end of longer clips; short clips can finish naturally.
+    var seekPosition = player.PlaybackSession.NaturalDuration - TimeSpan.FromSeconds(3);
+    if (seekPosition > TimeSpan.Zero && !ended.Task.IsCompleted)
+    {
+        player.PlaybackSession.Position = seekPosition;
+    }
     var result = await ended.Task.WaitAsync(TimeSpan.FromSeconds(20));
     if (result != "Finished") throw new InvalidOperationException(result);
     Console.WriteLine(result);

@@ -40,8 +40,8 @@
         Square44x44Logo="Assets\Square44x44Logo.png"
         Description="Independent movie and TV discovery and playback using compatible third-party add-ons"
         BackgroundColor="transparent">
-        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"/>
-        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" Square310x310Logo="Assets\Square310x310Logo.png"/>
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0C0F21" />
       </uap:VisualElements>
     </Application>
   </Applications>

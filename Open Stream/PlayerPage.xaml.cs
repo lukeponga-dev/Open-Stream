@@ -76,15 +76,16 @@ public sealed partial class PlayerPage : Page
         var layout = TvLayout.GetViewportLayout(e.NewSize.Width, e.NewSize.Height);
         var insets = new Thickness(layout.HorizontalInset, layout.VerticalInset,
             layout.HorizontalInset, layout.VerticalInset);
-        ControllerHintSurface.Margin = insets;
-        ControllerHintSurface.Padding = new Thickness(e.NewSize.Width < 760 ? 10 : 14, 8, e.NewSize.Width < 760 ? 10 : 14, 8);
-        ControllerHintText.FontSize = e.NewSize.Width < 760 ? 12 : e.NewSize.Width < 1200 ? 14 : 16;
-        BackSourcesButton.Margin = new Thickness(layout.HorizontalInset, layout.VerticalInset, 0, 0);
-        BackSourcesButton.FontSize = e.NewSize.Width < 760 ? 14 : 17;
-        SubtitlesButton.Margin = new Thickness(0, insets.Top, insets.Right, 0);
-        SubtitlesButton.FontSize = e.NewSize.Width < 760 ? 14 : 16;
         // Use effective viewport dimensions so compact windows and TV scaling have the same readable hierarchy.
         var compact = e.NewSize.Width < 760 || e.NewSize.Height < 540;
+        // Header and transport bar stay inside the TV-safe area; scrims remain full bleed.
+        HeaderBar.Margin = new Thickness(insets.Left, insets.Top, insets.Right, 0);
+        PlaybackControls.Margin = new Thickness(insets.Left, 0, insets.Right, insets.Bottom);
+        TitleText.FontSize = compact ? 22 : 30;
+        StatusOverlay.MaxWidth = Math.Max(1, Math.Min(900, e.NewSize.Width - insets.Left - insets.Right - 180));
+        // The hint competes with the centred transport buttons on narrow windows.
+        ControllerHintText.Visibility = e.NewSize.Width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateSubtitlePlacement();
         LoadingTitle.FontSize = compact ? 25 : Math.Clamp(e.NewSize.Width * 0.035, 32, 42);
         LoadingStageText.FontSize = compact ? 19 : 25;
         LoadingDetailText.FontSize = compact ? 16 : 18;
@@ -96,10 +97,6 @@ public sealed partial class PlayerPage : Page
         PlaybackOptionsPanel.Width = Math.Max(1, Math.Min(560, e.NewSize.Width - insets.Left - insets.Right));
         PlaybackOptionsPanel.MaxHeight = Math.Max(1, Math.Min(820, e.NewSize.Height - insets.Top - insets.Bottom));
         PlaybackOptionsPanel.Padding = new Thickness(compact ? 16 : 24);
-        StatusOverlay.Margin = new Thickness(insets.Left, insets.Top + (e.NewSize.Height < 600 ? 48 : 64), insets.Right, insets.Bottom);
-        StatusOverlay.Padding = new Thickness(e.NewSize.Width < 760 ? 14 : 24);
-        StatusOverlay.MaxWidth = Math.Max(1, Math.Min(760, e.NewSize.Width - layout.HorizontalInset * 2));
-        StatusOverlay.MaxHeight = Math.Max(1, e.NewSize.Height * 0.62);
     }
 
     /// <summary>
@@ -330,7 +327,7 @@ public sealed partial class PlayerPage : Page
         _viewModel.LoadingDetail = message;
         _viewModel.Status = "Playback failed";
         LoadingProgressSection.Visibility = Visibility.Collapsed;
-        LoadingStageText.Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 177, 138));
+        LoadingStageText.Foreground = PlayerBrush("PlayerErrorBrush");
         LoadingFailureHint.Visibility = Visibility.Visible;
         LoadingArtwork.IsHitTestVisible = true; // Allow scrolling long error details without enabling player controls.
         BackSourcesButton.Focus(FocusState.Keyboard);
@@ -352,7 +349,9 @@ public sealed partial class PlayerPage : Page
                 _progressTimer.Stop();
                 _viewModel.Buffering = false;
                 HideLoadingScreen();
+                UpdatePlayPauseButton();
                 ShowPlayerMessage("Playback complete. Press A to replay or B to choose another source.", hideAutomatically: false);
+                PlayPauseButton.Focus(FocusState.Keyboard);
             });
         }
         catch (OperationCanceledException) { }
@@ -533,8 +532,16 @@ public sealed partial class PlayerPage : Page
     private void UpdatePlayPauseButton()
     {
         if (!_viewModel.MediaReady) return;
+        if (_viewModel.Completed)
+        {
+            _viewModel.PlayPauseLabel = "Replay";
+            _viewModel.PlayPauseGlyph = PlayerViewModel.ReplayGlyph;
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(PlayPauseButton, "Replay from the beginning");
+            return;
+        }
         var isPlaying = Player.MediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
         _viewModel.PlayPauseLabel = isPlaying ? "Pause" : "Play";
+        _viewModel.PlayPauseGlyph = isPlaying ? PlayerViewModel.PauseGlyph : PlayerViewModel.PlayGlyph;
         Windows.UI.Xaml.Automation.AutomationProperties.SetName(PlayPauseButton, isPlaying ? "Pause playback" : "Resume playback");
     }
 
@@ -544,7 +551,9 @@ public sealed partial class PlayerPage : Page
     private void UpdateMuteButton()
     {
         _viewModel.MuteLabel = Player.MediaPlayer.IsMuted ? "Unmute" : "Mute";
+        _viewModel.MuteGlyph = Player.MediaPlayer.IsMuted ? PlayerViewModel.MutedGlyph : PlayerViewModel.VolumeGlyph;
         Windows.UI.Xaml.Automation.AutomationProperties.SetName(MuteButton, Player.MediaPlayer.IsMuted ? "Unmute audio" : "Mute audio");
+        ToolTipService.SetToolTip(MuteButton, _viewModel.MuteLabel);
     }
 
     /// <summary>
@@ -724,6 +733,9 @@ public sealed partial class PlayerPage : Page
             Content = selected ? $"\u2713  {label}" : label,
             HorizontalAlignment = Windows.UI.Xaml.HorizontalAlignment.Stretch,
             MinHeight = 52,
+            CornerRadius = new CornerRadius(12),
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(16, 8, 16, 8),
             FontSize = 17,
             FontWeight = selected ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
             Background = selected ? new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 175, 255))
@@ -757,29 +769,31 @@ public sealed partial class PlayerPage : Page
         PlaybackOptionsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show)
         {
-            // Do not stack the information overlay behind the options panel.
-            StatusOverlay.Visibility = Visibility.Collapsed;
-            BackSourcesButton.Visibility = Visibility.Collapsed;
+            // The options panel replaces the transport chrome rather than stacking over it.
             _overlayTimer?.Stop();
+            SetChromeVisible(false);
+            BackSourcesButton.Visibility = Visibility.Collapsed;
             BuildPlaybackOptionButtons();
             // The CC button opens directly on the subtitle selector, including Off.
             var firstOption = focusSubtitles
                 ? SubtitleTrackOptions.Children.OfType<Control>().FirstOrDefault()
                 : AudioTrackOptions.Children.OfType<Control>().FirstOrDefault();
             firstOption ??= SubtitleTrackOptions.Children.OfType<Control>().FirstOrDefault();
-            firstOption?.Focus(FocusState.Programmatic);
+            firstOption?.Focus(FocusState.Keyboard);
         }
         else
         {
-            Player.Focus(FocusState.Programmatic);
             ShowPlaybackChrome(hideAutomatically: true);
+            PlayPauseButton.Focus(FocusState.Keyboard);
         }
     }
 
-    // Native controls cannot access our external subtitle tracks. Keep this entry point
-    // visible independently of their auto-hide timer.
+    // The CC button opens on the subtitle list (including add-on subtitles); the gear opens on audio and speed.
     private void SubtitlesButtonClicked(object sender, RoutedEventArgs e) =>
         TogglePlaybackOptions(focusSubtitles: true);
+
+    private void OptionsButtonClicked(object sender, RoutedEventArgs e) =>
+        TogglePlaybackOptions(focusSubtitles: false);
 
     // A visible Close action also makes the panel usable with mouse and keyboard.
     private void ClosePlaybackOptionsClicked(object sender, RoutedEventArgs e) => CloseOptions();
@@ -799,18 +813,21 @@ public sealed partial class PlayerPage : Page
     {
         if (PlaybackOptionsPanel.Visibility != Visibility.Visible) return false;
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
-        Player.Focus(FocusState.Programmatic);
         ShowPlaybackChrome(hideAutomatically: true);
+        PlayPauseButton.Focus(FocusState.Keyboard);
         return true;
     }
 
     /// <summary>
-    /// Player page key down.
+    /// Routes controller and keyboard input for the custom transport chrome.
     /// </summary>
+    /// <remarks>
+    /// Native transport controls are disabled, so this handler owns the 10-foot conventions:
+    /// the first press reveals the chrome, shoulders and triggers seek, and Y opens subtitles.
+    /// System media keys still reach MediaPlayer through its CommandManager.
+    /// </remarks>
     private void PlayerPageKeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
-        // Leave standard transport input (A, D-pad, shoulders and triggers) to
-        // MediaPlayerElement's built-in Xbox transport controls.
         if (e.Key == VirtualKey.GamepadB || e.Key == VirtualKey.Escape)
         {
             if (!CloseOptions() && Frame.CanGoBack)
@@ -825,7 +842,83 @@ public sealed partial class PlayerPage : Page
         {
             TogglePlaybackOptions(focusSubtitles: true);
             e.Handled = true;
+            return;
         }
+
+        if (!_viewModel.MediaReady || LoadingArtwork.Visibility == Visibility.Visible ||
+            PlaybackOptionsPanel.Visibility == Visibility.Visible)
+            return;
+
+        // Seek shortcuts work whether or not the chrome is visible.
+        var seek = e.Key switch
+        {
+            VirtualKey.GamepadLeftShoulder => -10,
+            VirtualKey.GamepadRightShoulder => 10,
+            VirtualKey.GamepadLeftTrigger => -60,
+            VirtualKey.GamepadRightTrigger => 60,
+            _ => 0
+        };
+        if (seek != 0)
+        {
+            SeekBy(TimeSpan.FromSeconds(seek));
+            e.Handled = true;
+            return;
+        }
+
+        if (PlayerChrome.Visibility != Visibility.Visible)
+        {
+            switch (e.Key)
+            {
+                // Hidden chrome: left/right skip immediately, like other TV players.
+                case VirtualKey.GamepadDPadLeft or VirtualKey.Left or VirtualKey.GamepadLeftThumbstickLeft:
+                    SeekBy(TimeSpan.FromSeconds(-10));
+                    e.Handled = true;
+                    return;
+                case VirtualKey.GamepadDPadRight or VirtualKey.Right or VirtualKey.GamepadLeftThumbstickRight:
+                    SeekBy(TimeSpan.FromSeconds(10));
+                    e.Handled = true;
+                    return;
+                case VirtualKey.Space:
+                    TogglePlayback();
+                    e.Handled = true;
+                    return;
+                case VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.GamepadMenu or VirtualKey.GamepadView
+                    or VirtualKey.GamepadDPadUp or VirtualKey.GamepadDPadDown or VirtualKey.Up or VirtualKey.Down
+                    or VirtualKey.GamepadLeftThumbstickUp or VirtualKey.GamepadLeftThumbstickDown:
+                    // The first press only reveals the controls; it never triggers an action.
+                    ShowPlaybackChrome(hideAutomatically: true);
+                    e.Handled = true;
+                    return;
+            }
+            return;
+        }
+
+        // Any interaction with visible chrome keeps it on screen for another interval.
+        HideOverlaySoon();
+    }
+
+    /// <summary>Reveals the chrome when the mouse moves over the video.</summary>
+    private void PlayerPointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType != Windows.Devices.Input.PointerDeviceType.Mouse) return;
+        if (!_viewModel.MediaReady || LoadingArtwork.Visibility == Visibility.Visible ||
+            PlaybackOptionsPanel.Visibility == Visibility.Visible)
+            return;
+        if (PlayerChrome.Visibility != Visibility.Visible) SetChromeVisible(true, FocusState.Pointer);
+        HideOverlaySoon();
+    }
+
+    /// <summary>Tapping the video toggles the chrome (touch and mouse).</summary>
+    private void PlayerTapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!_viewModel.MediaReady || LoadingArtwork.Visibility == Visibility.Visible ||
+            PlaybackOptionsPanel.Visibility == Visibility.Visible)
+            return;
+        if (PlayerChrome.Visibility == Visibility.Visible && IsPlayingNow())
+            SetChromeVisible(false);
+        else
+            ShowPlaybackChrome(hideAutomatically: true);
+        e.Handled = true;
     }
     /// <summary>
     /// Toggle playback.
@@ -896,13 +989,66 @@ public sealed partial class PlayerPage : Page
     {
         // Loading already supplies status and a Back action; avoid overlapping overlays.
         if (LoadingArtwork.Visibility == Visibility.Visible) return;
-        StatusOverlay.Visibility = Visibility.Visible;
-        BackSourcesButton.Visibility = Visibility.Visible;
-        PlaybackControls.Visibility = Visibility.Collapsed;
-        ControllerHintSurface.Visibility = Visibility.Collapsed;
+        SetChromeVisible(true);
         if (hideAutomatically) HideOverlaySoon();
         else _overlayTimer?.Stop();
     }
+
+    /// <summary>
+    /// Shows or hides the header and transport bar together.
+    /// </summary>
+    /// <remarks>
+    /// When the chrome appears, controller focus lands on Play/Pause so the D-pad has a predictable
+    /// starting point; when it hides, focus returns to the video so the next press reaches the page handler.
+    /// </remarks>
+    private void SetChromeVisible(bool visible, FocusState focus = FocusState.Keyboard)
+    {
+        var target = visible ? Visibility.Visible : Visibility.Collapsed;
+        var focusedElement = FocusManager.GetFocusedElement() as DependencyObject;
+        PlayerChrome.Visibility = target;
+        StatusOverlay.Visibility = target;
+        BackSourcesButton.Visibility = target;
+        UpdateSubtitlePlacement();
+        if (visible)
+        {
+            if (!IsWithin(focusedElement, PlayerChrome) && !IsWithin(focusedElement, HeaderBar))
+                PlayPauseButton.Focus(focus);
+        }
+        else if (focusedElement is null || IsWithin(focusedElement, PlayerChrome) || IsWithin(focusedElement, HeaderBar))
+        {
+            Player.Focus(FocusState.Programmatic);
+        }
+    }
+
+    /// <summary>Returns whether an element is the root or one of its visual descendants.</summary>
+    private static bool IsWithin(DependencyObject? element, DependencyObject root)
+    {
+        for (var current = element; current is not null; current = Windows.UI.Xaml.Media.VisualTreeHelper.GetParent(current))
+            if (ReferenceEquals(current, root)) return true;
+        return false;
+    }
+
+    /// <summary>Raises external subtitles above the transport bar while it is visible.</summary>
+    private void UpdateSubtitlePlacement()
+    {
+        var bottom = 100.0;
+        if (PlayerChrome.Visibility == Visibility.Visible)
+        {
+            var controlsHeight = PlaybackControls.ActualHeight > 0 ? PlaybackControls.ActualHeight : 150;
+            bottom = Math.Max(bottom, controlsHeight + PlaybackControls.Margin.Bottom + 24);
+        }
+        var margin = ExternalSubtitleSurface.Margin;
+        ExternalSubtitleSurface.Margin = new Thickness(margin.Left, margin.Top, margin.Right, bottom);
+    }
+
+    /// <summary>Resolves a design token from the application resources.</summary>
+    private static Windows.UI.Xaml.Media.Brush PlayerBrush(string key) =>
+        (Windows.UI.Xaml.Media.Brush)Application.Current.Resources[key];
+
+    /// <summary>True only while media is actively playing (not paused, buffering or finished).</summary>
+    private bool IsPlayingNow() =>
+        _viewModel.MediaReady && !_viewModel.Completed &&
+        Player.MediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing;
 
     /// <summary>
     /// Show player message.
@@ -910,24 +1056,19 @@ public sealed partial class PlayerPage : Page
     private void ShowPlayerMessage(string message, bool hideAutomatically)
     {
         if (LoadingArtwork.Visibility == Visibility.Visible) return;
-        StatusOverlay.Visibility = Visibility.Visible;
-        BackSourcesButton.Visibility = Visibility.Visible;
-        PlaybackControls.Visibility = Visibility.Collapsed;
-        ControllerHintSurface.Visibility = Visibility.Collapsed;
         _viewModel.Status = message;
+        // Never pull focus out of an open options panel (e.g. a pause event while choosing a track).
+        if (PlaybackOptionsPanel.Visibility == Visibility.Visible) return;
+        SetChromeVisible(true);
         if (hideAutomatically) HideOverlaySoon();
         else _overlayTimer?.Stop();
     }
 
     /// <summary>
-    /// Is playback control focused.
+    /// Whether the chrome must stay visible: paused, finished, buffering or choosing options.
     /// </summary>
-    private bool IsPlaybackControlFocused()
-    {
-        // Only the optional track/speed panel needs to keep the informational
-        // overlay alive. Native transport controls manage their own visibility.
-        return PlaybackOptionsPanel.Visibility == Visibility.Visible;
-    }
+    private bool ShouldKeepChromeVisible() =>
+        PlaybackOptionsPanel.Visibility == Visibility.Visible || !IsPlayingNow() || _viewModel.Buffering;
 
     /// <summary>
     /// Schedule the playback overlay to hide after interaction.
@@ -936,20 +1077,13 @@ public sealed partial class PlayerPage : Page
     {
         _overlayTimer?.Stop();
         if (LoadingArtwork.Visibility == Visibility.Visible) return;
-        _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _overlayTimer.Tick += (_, _) =>
         {
-            if (IsPlaybackControlFocused())
-            {
-                _overlayTimer.Stop();
-                return;
-            }
-
-            StatusOverlay.Visibility = Visibility.Collapsed;
-            BackSourcesButton.Visibility = Visibility.Collapsed;
-            PlaybackControls.Visibility = Visibility.Collapsed;
-            ControllerHintSurface.Visibility = Visibility.Collapsed;
             _overlayTimer.Stop();
+            // Paused, finished and buffering states keep the chrome until playback resumes.
+            if (ShouldKeepChromeVisible()) return;
+            SetChromeVisible(false);
         };
         _overlayTimer.Start();
     }
@@ -957,9 +1091,7 @@ public sealed partial class PlayerPage : Page
     private void ShowLoadingScreen(bool rebuffering)
     {
         _overlayTimer?.Stop();
-        // Loading owns the screen until video is ready; avoid drawing native transport controls below it.
-        Player.AreTransportControlsEnabled = false;
-        SubtitlesButton.Visibility = Visibility.Collapsed;
+        // Loading owns the screen until video is ready; the transport chrome stays hidden below it.
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
         RebufferIndicator.Visibility = Visibility.Collapsed;
         RebufferRing.IsActive = false;
@@ -967,12 +1099,12 @@ public sealed partial class PlayerPage : Page
         LoadingArtwork.IsHitTestVisible = false;
         LoadingArtwork.Visibility = Visibility.Visible;
         LoadingProgressSection.Visibility = Visibility.Visible;
-        LoadingStageText.Foreground = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 125, 220, 255));
+        LoadingStageText.Foreground = PlayerBrush("PlayerStageBrush");
         LoadingFailureHint.Visibility = Visibility.Collapsed;
+        // The loading card already shows the title, so only the Back action remains in the header.
+        PlayerChrome.Visibility = Visibility.Collapsed;
         StatusOverlay.Visibility = Visibility.Collapsed;
         BackSourcesButton.Visibility = Visibility.Visible;
-        PlaybackControls.Visibility = Visibility.Collapsed;
-        ControllerHintSurface.Visibility = Visibility.Collapsed;
         // Only startup and terminal errors own the loading surface.
     }
 
@@ -983,11 +1115,17 @@ public sealed partial class PlayerPage : Page
         LoadingArtwork.Visibility = Visibility.Collapsed;
         RebufferIndicator.Visibility = Visibility.Collapsed;
         RebufferRing.IsActive = false;
-        // Restore native controller transport only for an active, playable source.
-        Player.AreTransportControlsEnabled = _viewModel.Active && _viewModel.MediaReady;
-        SubtitlesButton.Visibility = Player.AreTransportControlsEnabled ? Visibility.Visible : Visibility.Collapsed;
-        if (Player.AreTransportControlsEnabled && BackSourcesButton.FocusState != FocusState.Unfocused)
-            Player.Focus(FocusState.Programmatic);
+        // Restore the transport chrome only for an active, playable source.
+        if (!_viewModel.Active || !_viewModel.MediaReady)
+        {
+            PlayerChrome.Visibility = Visibility.Collapsed;
+            StatusOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var backHadFocus = BackSourcesButton.FocusState != FocusState.Unfocused;
+        SetChromeVisible(true);
+        // Move the controller from the loading screen's Back action to the transport bar.
+        if (backHadFocus) PlayPauseButton.Focus(FocusState.Keyboard);
     }
 
     /// <summary>Begins one buffering interval without resetting its clock on duplicate events.</summary>

@@ -21,6 +21,12 @@ internal sealed class PlayerViewModel : ViewModelBase
     public string Status { get => _status; set => SetProperty(ref _status, value); }
     public string PlayPauseLabel { get => _playPauseLabel; set => SetProperty(ref _playPauseLabel, value); }
     public string MuteLabel { get => _muteLabel; set => SetProperty(ref _muteLabel, value); }
+    // Segoe MDL2 Assets glyphs for the icon-only transport buttons (Pause, Play, Replay, Volume, Mute).
+    public const string PauseGlyph = "\uE769", PlayGlyph = "\uE768", ReplayGlyph = "\uE72C", VolumeGlyph = "\uE767", MutedGlyph = "\uE74F";
+    private string _playPauseGlyph = PauseGlyph;
+    private string _muteGlyph = VolumeGlyph;
+    public string PlayPauseGlyph { get => _playPauseGlyph; set => SetProperty(ref _playPauseGlyph, value); }
+    public string MuteGlyph { get => _muteGlyph; set => SetProperty(ref _muteGlyph, value); }
     // The loading screen distinguishes real buffer measurements from indeterminate preparation.
     private string _loadingDetail = "";
     private string _loadingElapsed = "Elapsed 0:00";

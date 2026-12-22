@@ -42,4 +42,31 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
         <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#005A91" />
         <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#00B4FF" />
+
+        <!-- Player: 10-foot playback chrome, loading and options surfaces. -->
+        <SolidColorBrush x:Key="PlayerTextBrush" Color="#F4F7FB" />
+        <SolidColorBrush x:Key="PlayerDetailTextBrush" Color="#CAD7E6" />
+        <SolidColorBrush x:Key="PlayerStageBrush" Color="#7DDCFF" />
+        <SolidColorBrush x:Key="PlayerErrorBrush" Color="#FFB18A" />
+        <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#F2101527" />
+        <SolidColorBrush x:Key="PlayerInsetSurfaceBrush" Color="#FF1A2238" />
+        <SolidColorBrush x:Key="PlayerSurfaceBorderBrush" Color="#33FFFFFF" />
+        <SolidColorBrush x:Key="PlayerControlBrush" Color="#2EFFFFFF" />
+        <SolidColorBrush x:Key="PlayerTrackBrush" Color="#4DFFFFFF" />
+        <SolidColorBrush x:Key="PlayerToastBrush" Color="#B0000000" />
+        <SolidColorBrush x:Key="PlayerSubtitleBackgroundBrush" Color="#D9000000" />
+        <LinearGradientBrush x:Key="PlayerTopScrimBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#E6000000" Offset="0" />
+            <GradientStop Color="#00000000" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PlayerBottomScrimBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#00000000" Offset="0" />
+            <GradientStop Color="#B3000000" Offset="0.45" />
+            <GradientStop Color="#F2000000" Offset="1" />
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="PlayerLoadingScrimBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#A00C0F21" Offset="0" />
+            <GradientStop Color="#400C0F21" Offset="0.45" />
+            <GradientStop Color="#E60C0F21" Offset="1" />
+        </LinearGradientBrush>
 </ResourceDictionary>

@@ -95,11 +95,49 @@ Check((string?)rebuffer.Attribute("IsHitTestVisible") == "False" &&
     rebuffer.Descendants(ui + "ProgressRing").Any(), "Rebuffer indicator must be non-interactive and hidden by default");
 var subtitleSurface = markup.Descendants(ui + "Border").Single(e => (string?)e.Attribute(xaml + "Name") == "ExternalSubtitleSurface");
 Check((string?)subtitleSurface.Attribute("IsHitTestVisible") == "False", "Subtitles must not steal controller focus");
-var cc = markup.Descendants(ui + "Button").Single(e => (string?)e.Attribute(xaml + "Name") == "SubtitlesButton");
-Check((string?)cc.Attribute("Click") == "SubtitlesButtonClicked" &&
-    (string?)cc.Attribute("Visibility") == "Collapsed" &&
-    (string?)cc.Attribute("HorizontalAlignment") == "Right",
-    "Subtitle entry point must be routed and positioned independently of native transport");
+// The custom 10-foot chrome replaces native transport controls.
+var player = markup.Descendants(ui + "MediaPlayerElement").Single(e => (string?)e.Attribute(xaml + "Name") == "Player");
+Check((string?)player.Attribute("AreTransportControlsEnabled") == "False" && (string?)player.Attribute("IsTabStop") == "True",
+    "Native transport controls must stay disabled and the video must accept focus when the chrome hides");
+var chrome = markup.Descendants(ui + "Grid").Single(e => (string?)e.Attribute(xaml + "Name") == "PlayerChrome");
+Check((string?)chrome.Attribute("Visibility") == "Collapsed", "Playback chrome must be hidden until media is ready");
+var controls = chrome.Descendants(ui + "Grid").Single(e => (string?)e.Attribute(xaml + "Name") == "PlaybackControls");
+foreach (var (name, callback) in new Dictionary<string, string>
+{
+    ["RewindButton"] = "RewindClicked",
+    ["PlayPauseButton"] = "PlayPauseClicked",
+    ["ForwardButton"] = "ForwardClicked",
+    ["SubtitlesButton"] = "SubtitlesButtonClicked",
+    ["OptionsButton"] = "OptionsButtonClicked",
+    ["MuteButton"] = "MuteCommandClicked"
+})
+{
+    var button = controls.Descendants(ui + "Button").SingleOrDefault(e => (string?)e.Attribute(xaml + "Name") == name);
+    Check(button is not null && (string?)button.Attribute("Click") == callback && button.Attribute("Command") is null,
+        $"{name} must be a routed transport-bar button");
+    Check(!string.IsNullOrWhiteSpace((string?)button!.Attribute(XName.Get("AutomationProperties.Name"))),
+        $"Icon-only {name} needs an accessible name");
+}
+Check(controls.Descendants(ui + "Slider").Any(e => (string?)e.Attribute(xaml + "Name") == "PlaybackProgressSlider"),
+    "Seek slider must live in the transport bar");
+var header = markup.Descendants(ui + "StackPanel").Single(e => (string?)e.Attribute(xaml + "Name") == "HeaderBar");
+Check(!IsInside(header, "PlayerChrome") && header.Descendants(ui + "Button").Any(e => (string?)e.Attribute(xaml + "Name") == "BackSourcesButton"),
+    "Back must stay outside the chrome so it remains reachable while loading");
+var statusOverlay = header.Descendants(ui + "Border").Single(e => (string?)e.Attribute(xaml + "Name") == "StatusOverlay");
+Check((string?)statusOverlay.Attribute("IsHitTestVisible") == "False", "Title header must not intercept input");
+
+static bool IsInside(XElement element, string ancestorName) =>
+    element.Ancestors().Any(a => (string?)a.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == ancestorName);
+
+// Icon glyphs follow playback state.
+var glyphs = new PlayerViewModel();
+Check(glyphs.PlayPauseGlyph == PlayerViewModel.PauseGlyph && glyphs.MuteGlyph == PlayerViewModel.VolumeGlyph,
+    "Transport glyphs must default to the playing, unmuted state");
+glyphs.PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
+glyphs.PlayPauseGlyph = PlayerViewModel.PlayGlyph;
+glyphs.MuteGlyph = PlayerViewModel.MutedGlyph;
+Check(notifications.Contains(nameof(glyphs.PlayPauseGlyph)) && notifications.Contains(nameof(glyphs.MuteGlyph)),
+    "Glyph changes must notify XAML bindings");
 
 // Audio recovery must never replace a valid track or select a nonexistent one.
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(0, -1) is null, "Video-only sources must not select a nonexistent audio track");

@@ -54,8 +54,8 @@ Capture the device, OS, app version, configuration, source/container, actual res
 
 | Check | Status on 20 December 2026 |
 | --- | --- |
-| Windows x64 Debug compile-only build | Passed |
-| AddonClient, AddonSync, LibraryState and PlayerLoading | Passed |
+| Windows x64 Debug compile-only build | Previously passed; not rebuilt for this documentation-only update |
+| AddonClient, AddonSync, LibraryState and PlayerLoading | Passed; all four rerun successfully against fcb30e8 |
 | TorrentBuffer and TorrentDecoder | Available; not rerun for this documentation update |
 | Visual Windows smoke test for the current UI | Not fully verified |
 | Physical Xbox and live source playback | Pending |

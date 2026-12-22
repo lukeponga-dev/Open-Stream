@@ -6,6 +6,12 @@
 
 Open Stream is an independent native media discovery and playback client for Windows and Xbox, developed by Kiwi Cloud. It brings compatible providers together in a controller-first interface designed for the living room.
 
+## Install Open Stream
+
+[Installation guide](docs/wiki/installation.md) | [Check Microsoft Store availability](https://apps.microsoft.com/detail/9MTFZRW9BB6L) | [GitHub Releases](https://github.com/lukeponga-dev/Open-Stream/releases) | [Screenshots](docs/wiki/screenshots.md)
+
+Windows x64 Debug compilation and core regressions have passed; physical Xbox playback, signed release deployment and current Store availability are not verified. See the [feature validation matrix](docs/wiki/features.md).
+
 ## Features
 
 - Browse movie and television catalogues, search titles, explore details, and select seasons and episodes.
@@ -18,7 +24,7 @@ Open Stream is an independent native media discovery and playback client for Win
 
 Open Stream does not host or supply content. Only access media you are authorised to view.
 
-## Getting started
+## Developer getting started
 
 1. Install Visual Studio with UWP development tools, the .NET 10 SDK and Windows SDK 10.0.26100.0.
 2. Open `Open Stream.slnx`, select **Debug | x64**, restore packages and build.
@@ -100,7 +106,10 @@ See [Testing and release verification](docs/wiki/testing.md) for torrent checks,
 
 ## Documentation
 
-- [Developer wiki](docs/wiki/README.md)
+- [Open Stream documentation](docs/wiki/README.md) - user and developer guides.
+- [Getting started](docs/wiki/getting-started.md) - everyday setup and playback.
+- [Features](docs/wiki/features.md) and [known limitations](docs/wiki/known-limitations.md).
+- [FAQ](docs/wiki/faq.md) and [add-ons](docs/wiki/add-ons.md).
 - [Architecture](docs/wiki/architecture.md)
 - [Setup and build](docs/wiki/setup-build.md)
 - [Account and add-on integration](docs/wiki/stremio-integration.md)

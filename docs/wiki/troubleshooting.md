@@ -1,5 +1,17 @@
 # Troubleshooting
 
+## Quick fixes for users
+
+| Problem | What to try first |
+| --- | --- |
+| No titles or streams | Check your internet connection and configured add-ons. Retry the title or account sync. |
+| Playback server is offline | Open **Settings > Playback server**; test a reachable server or select **Play on this device** when appropriate. |
+| Video buffers or fails | Read the loading stage and error, select **Back to sources**, then choose another authorised compatible source. |
+| Library looks incorrect | Retry **Sync account**, return to My library, and check you are signed into the intended account. |
+| App crashes or shows stale UI | Restart the app and check that your installed build is current. Report the device, app version and error. |
+
+For more detail, see [Getting started](getting-started.md), [Playback](playback.md) or [FAQ](faq.md). The technical checks below are intended for contributors and support.
+
 ## Startup or XAML crash
 
 Reproduce under Visual Studio and inspect the original exception, rather than treating the generated `App.InitializeComponent` exception-handler frame as the cause.

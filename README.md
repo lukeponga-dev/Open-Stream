@@ -102,6 +102,13 @@ dotnet run --project tests/LibraryState/LibraryState.csproj
 dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
 ```
 
+Torrent checks (TorrentDecoder requires network access and downloads a test torrent over P2P):
+
+```powershell
+dotnet run --project tests/TorrentBuffer/TorrentBuffer.csproj
+dotnet run --project tests/TorrentDecoder/TorrentDecoder.csproj
+```
+
 See [Testing and release verification](docs/wiki/testing.md) for torrent checks, Windows and Xbox smoke tests, and release gates. Physical Xbox, signed Release Native AOT packaging and current Microsoft Store certification remain to be verified.
 
 ## Documentation

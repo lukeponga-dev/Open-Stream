@@ -20,7 +20,8 @@
     <AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
     <GenerateTestArtifacts>False</GenerateTestArtifacts>
     <AppxBundle>Never</AppxBundle>
-    <AppInstallerUri>D:\Open Stream\Open Stream\obj</AppInstallerUri>
+    <!-- Project-relative so the path is valid on any drive/clone; replace with the hosted URL/UNC share before distributing an .appinstaller. -->
+    <AppInstallerUri>$(MSBuildProjectDirectory)\AppPackages\</AppInstallerUri>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
   </PropertyGroup>
   <ItemGroup>
@@ -30,6 +31,5 @@
   <ItemGroup>
     <PackageReference Include="FFmpegInteropX.UWP" Version="2.1.0.81200" />
     <PackageReference Include="MonoTorrent" Version="3.0.2" />
-    <PackageReference Include="FluentAssertions" Version="8.11.0" />
   </ItemGroup>
 </Project>

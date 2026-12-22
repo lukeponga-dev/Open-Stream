@@ -9,7 +9,7 @@
   <Identity
     Name="pongadev.OpenStream"
     Publisher="CN=72F532F7-EE7F-4B17-8DC0-38902DFF476C"
-    Version="1.0.11.0" />
+    Version="1.1.1.0" />
 
   <mp:PhoneIdentity PhoneProductId="5c6ec01b-5510-44e9-b711-3259c3bf9d52" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
@@ -41,7 +41,7 @@
         Description="Independent movie and TV discovery and playback using compatible third-party add-ons"
         BackgroundColor="transparent">
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" Square71x71Logo="Assets\Square71x71Logo.png" Square310x310Logo="Assets\Square310x310Logo.png"/>
-        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0C0F21" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#0B1120" />
       </uap:VisualElements>
     </Application>
   </Applications>

@@ -2,8 +2,8 @@
   "profiles": {
     "Open_Stream": {
       "commandName": "MsixPackage",
-      "remoteDebugEnabled": false,
-      "remoteDebugMachine": "192.168.1.100",
+      "remoteDebugEnabled": true,
+      "remoteDebugMachine": "192.168.1.105",
       "authenticationMode": "Universal"
     }
   }

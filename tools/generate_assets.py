@@ -7,6 +7,10 @@ Usage: python tools/generate_assets.py "Open Stream/Assets"
 Requires Pillow (pip install pillow). The mark is drawn once at high resolution and
 downsampled per size so every scale-*/targetsize-* asset is a clean render rather than
 an upscaled bitmap.
+
+The mark (outlined play triangle with an inner play triangle joined by an arc) is traced
+from design/asset-pack/OpenStream_Splash_Transparent_1920x1080.png. Palette from the
+asset pack README: #00DCF4 (mark), #176BDE (accent), #0B1120 (plate).
 """
 import math
 import sys
@@ -14,22 +18,24 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-PLATE = (12, 15, 33, 255)            # #0C0F21 - existing tile/splash background
-GRAD_LEFT = (5, 176, 255)            # #05B0FF
-GRAD_RIGHT = (119, 81, 255)          # #7751FF
-WHITE = (255, 255, 255, 255)
-NAVY = PLATE                          # play glyph colour on light (lightunplated) surfaces
+PLATE = (11, 17, 32, 255)             # #0B1120 - tile/splash background
+CYAN = (0, 220, 244, 255)             # #00DCF4 - mark on dark plates / dark taskbar
+BLUE = (23, 107, 222, 255)            # #176BDE - mark on light (lightunplated) surfaces
+WHITE = (255, 255, 255, 255)          # monochrome lock-screen mark
 
 SCALES = (100, 125, 150, 200, 400)
 TARGET_SIZES = (16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256)
 
-# Mark geometry in reference units, traced from the original 1240x600 wide tile:
-# a rounded trapezoid outline (stroke centre line) and a play triangle.
-OUTLINE = [(422, 124), (824, 175), (824, 389), (422, 499)]
-STROKE = 46
-CORNER_RADIUS = 62
-TRIANGLE = [(590, 222), (590, 378), (716, 300)]
-SUPERSAMPLE = 6
+# Mark geometry in reference units (stroke centre lines), fitted to the 277x320 mark in the
+# 1920x1080 transparent splash artwork.
+OUTER = [(13.4, 8.3), (275.3, 158.6), (13.7, 312.0)]
+OUTER_RADIUS = 18.8
+INNER = [(76.6, 98.9), (176.9, 158.6), (76.8, 217.1)]
+INNER_RADIUS = 11.4
+ARC = [(14.4, 169.4), (26.8, 125.2), (87.4, 106.1)]  # quadratic Bezier: start, control, end
+STROKE = 22.6
+SUPERSAMPLE = 16
+CANVAS = (300, 330)
 
 
 def _rounded_path(points, radius, steps=24):
@@ -52,41 +58,40 @@ def _rounded_path(points, radius, steps=24):
     return path
 
 
-def render_mark(variant):
-    """Renders the mark on transparency, cropped to its bounds.
+def _bezier(p0, c, p1, steps=64):
+    return [
+        ((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t ** 2 * p1[0],
+         (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t ** 2 * p1[1])
+        for t in (s / steps for s in range(steps + 1))
+    ]
 
-    variant: 'color' (white play glyph), 'light' (navy glyph for light surfaces) or 'mono' (all white).
-    """
-    k = SUPERSAMPLE
-    w, h = 1240 * k, 600 * k
-    mask = Image.new("L", (w, h), 0)
-    path = [(x * k, y * k) for x, y in _rounded_path(OUTLINE, CORNER_RADIUS)]
-    path += path[:2]  # overlap the start so the closing join is rounded too
-    draw = ImageDraw.Draw(mask)
-    draw.line(path, fill=255, width=STROKE * k)
+
+def _stroke(draw, path, width, closed):
+    if closed:
+        path = path + path[:2]  # overlap the start so the closing join is rounded too
+    draw.line(path, fill=255, width=round(width))
     # Round caps on every vertex: PIL leaves hairline gaps at polyline joints otherwise.
-    half = STROKE * k / 2
+    half = width / 2
     for x, y in path:
         draw.ellipse((x - half, y - half, x + half, y + half), fill=255)
 
-    left, top, right, bottom = mask.getbbox()
-    if variant == "mono":
-        ring = Image.new("RGBA", (w, h), WHITE)
-    else:
-        ramp = Image.linear_gradient("L").rotate(90, expand=True).resize((right - left, 1))
-        row = Image.new("RGBA", (right - left, 1))
-        row.putdata([
-            tuple(round(GRAD_LEFT[c] + (GRAD_RIGHT[c] - GRAD_LEFT[c]) * v / 255) for c in range(3)) + (255,)
-            for v in list(ramp.tobytes())
-        ])
-        ring = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        ring.paste(row.resize((right - left, h)), (left, 0))
 
-    mark = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    mark.paste(ring, (0, 0), mask)
-    glyph = WHITE if variant in ("color", "mono") else NAVY
-    ImageDraw.Draw(mark).polygon([(x * k, y * k) for x, y in TRIANGLE], fill=glyph)
-    return mark.crop((left, top, right, bottom))
+def render_mark(colour):
+    """Renders the mark in a single colour on transparency, cropped to its bounds."""
+    k = SUPERSAMPLE
+    mask = Image.new("L", (CANVAS[0] * k, CANVAS[1] * k), 0)
+    draw = ImageDraw.Draw(mask)
+
+    def scale(points):
+        return [(x * k, y * k) for x, y in points]
+
+    _stroke(draw, scale(_rounded_path(OUTER, OUTER_RADIUS)), STROKE * k, True)
+    _stroke(draw, scale(_rounded_path(INNER, INNER_RADIUS)), STROKE * k, True)
+    _stroke(draw, scale(_bezier(*ARC)), STROKE * k, False)
+
+    mark = Image.new("RGBA", mask.size, (0, 0, 0, 0))
+    mark.paste(Image.new("RGBA", mask.size, colour), (0, 0), mask)
+    return mark.crop(mask.getbbox())
 
 
 def compose(size, mark, fit, plated):
@@ -108,7 +113,7 @@ def scaled(base, scale):
 def main(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    marks = {v: render_mark(v) for v in ("color", "light", "mono")}
+    marks = {"color": render_mark(CYAN), "light": render_mark(BLUE), "mono": render_mark(WHITE)}
     written = []
 
     def save(img, name):

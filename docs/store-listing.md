@@ -32,7 +32,7 @@ Open Stream is an independent media discovery and playback app made for the big 
 
 Sign in with your existing Stremio account to synchronise compatible configured add-ons and library titles, then compare the streams they make available. Open Stream presents results as they arrive, filters duplicates, and shows available stream-quality information.
 
-Designed for the living room, Open Stream has controller-friendly navigation, horizontal content rails, native playback, watch progress, and a Continue Watching row to help you return to unfinished titles.
+Designed for the living room, Open Stream has controller-friendly navigation, horizontal content rails, custom playback controls over native media playback, watch progress, and a Continue Watching row to help you return to unfinished titles.
 
 ### Features
 
@@ -59,12 +59,12 @@ Use the following existing captures as references only. Re-capture the redesigne
 
 | Suggested order | Source file | Caption |
 | --- | --- | --- |
-| 1 | `Open Stream/images/homepage.png` | Discover movies and TV from a controller-first home screen. |
-| 2 | `Open Stream/images/Discoverpage.png` | Explore a catalogue and find your next watch. |
-| 3 | `Open Stream/images/Detailspage.png` | View title details and select an episode. |
-| 4 | `Open Stream/images/playerpage1.png` | Watch supported streams in the native player. |
-| 5 | `Open Stream/images/addonspage.png` | Connect compatible providers through your existing account. |
-| 6 | `Open Stream/images/librarypage.png` | Return to your saved library and Continue Watching. |
+| 1 | `docs/screenshots/homepage.png` | Discover movies and TV from a controller-first home screen. |
+| 2 | `docs/screenshots/Discoverpage.png` | Explore a catalogue and find your next watch. |
+| 3 | `docs/screenshots/Detailspage.png` | View title details and select an episode. |
+| 4 | `docs/screenshots/playerpage1.png` | Watch supported streams in the native player. |
+| 5 | `docs/screenshots/addonspage.png` | Connect compatible providers through your existing account. |
+| 6 | `docs/screenshots/librarypage.png` | Return to your saved library and Continue Watching. |
 
 ## Submission checks
 

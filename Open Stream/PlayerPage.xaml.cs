@@ -112,6 +112,7 @@ public sealed partial class PlayerPage : Page
         var pending = e.Parameter as StreamPlaybackRequest;
         if (_request is null && pending is null) return;
         ResetSubtitleSession();
+        _lastAudioTrackCount = -1;
         _viewModel.Active = true;
         _viewModel.MediaReady = _viewModel.Completed = false;
         var opening = new CancellationTokenSource();
@@ -218,6 +219,7 @@ public sealed partial class PlayerPage : Page
         }
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
         Player.Source = null;
+        ReleaseCompatibilityAudio();
         ReleaseTorrent();
         base.OnNavigatedFrom(e);
     }
@@ -247,21 +249,27 @@ public sealed partial class PlayerPage : Page
                 _viewModel.DurationTime = FormatPlaybackTime(duration);
                 UpdatePlaybackProgress();
                 UpdatePlayPauseButton();
+                EnsureAudioTrackSelected();
                 UpdateMuteButton();
                 BuildPlaybackOptionButtons();
                 HideLoadingScreen();
                 _viewModel.Buffering = false;
                 // Resume only after the new source exposes its seek range. Match
                 // the episode as well as the title, and reject out-of-range offsets.
-                if (_request?.Item is MetaItem item && sender.PlaybackSession.CanSeek)
+                if (_audioRetryPosition is TimeSpan retryPosition)
+                {
+                    _audioRetryPosition = null;
+                    if (sender.PlaybackSession.CanSeek && retryPosition < duration)
+                        sender.PlaybackSession.Position = retryPosition;
+                }
+                else if (_request?.Item is MetaItem item && sender.PlaybackSession.CanSeek)
                 {
                     var progress = PrototypeSettings.GetWatchProgress(item.Type, item.Id, _request.VideoId ?? item.Id);
                     if (progress is not null && progress.PositionSeconds < sender.PlaybackSession.NaturalDuration.TotalSeconds)
                         sender.PlaybackSession.Position = TimeSpan.FromSeconds(progress.PositionSeconds);
                 }
                 _progressTimer.Start();
-                Player.MediaPlayer.IsMuted = false;
-                Player.MediaPlayer.Volume = 1;
+                // Preserve user-selected volume and mute state across decoder retries.
                 // The native media pipeline already buffers decoded samples.
                 // Do not pause it waiting for a second compressed-byte buffer.
                 Player.MediaPlayer.Play();
@@ -313,6 +321,7 @@ public sealed partial class PlayerPage : Page
         _viewModel.MediaReady = false;
         _nativeOpenTimer.Reset();
         Player.Source = null;
+        ReleaseCompatibilityAudio();
         ReleaseTorrent();
         _viewModel.Buffering = false;
         // Present errors in the same readable card instead of leaving an empty video screen.
@@ -383,6 +392,7 @@ public sealed partial class PlayerPage : Page
         await RunPlaybackUiAsync(() =>
         {
             EndBuffering();
+            EnsureAudioTrackSelected();
         });
     }
 
@@ -542,7 +552,13 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void AudioTracksChanged(MediaPlaybackItem sender, Windows.Foundation.Collections.IVectorChangedEventArgs args)
     {
-        _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, BuildPlaybackOptionButtons);
+        _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+        {
+            // Ignore delayed notifications from the old playback item.
+            if (!_viewModel.Active || !ReferenceEquals(sender, _playbackItem)) return;
+            EnsureAudioTrackSelected();
+            BuildPlaybackOptionButtons();
+        });
     }
 
     /// <summary>
@@ -581,7 +597,7 @@ public sealed partial class PlayerPage : Page
         AudioTrackOptions.Children.Clear();
         if (_playbackItem.AudioTracks.Count == 0)
         {
-            AudioTrackOptions.Children.Add(CreateOptionLabel("No alternate audio tracks reported by this stream"));
+            AudioTrackOptions.Children.Add(CreateOptionLabel("No audio tracks reported by this stream"));
         }
         else
         {
@@ -593,12 +609,33 @@ public sealed partial class PlayerPage : Page
                 var button = CreateOptionButton(label, _playbackItem.AudioTracks.SelectedIndex == index);
                 button.Click += (_, _) =>
                 {
-                    if (_playbackItem is null) return;
-                    _playbackItem.AudioTracks.SelectedIndex = trackIndex;
+                    if (_playbackItem is null || trackIndex >= _playbackItem.AudioTracks.Count) return;
+                    try
+                    {
+                        _playbackItem.AudioTracks.SelectedIndex = trackIndex;
+                        DiagnosticsService.Current.Info("audio", $"Selected track {trackIndex + 1}");
+                    }
+                    catch (Exception ex)
+                    {
+                        DiagnosticsService.Current.Warn("audio", $"Track selection failed (0x{ex.HResult:X8})");
+                    }
                     BuildPlaybackOptionButtons();
                 };
                 AudioTrackOptions.Children.Add(button);
             }
+        }
+
+        // Native video can play even when its audio codec is unavailable.
+        if (CanRetryCompatibilityAudio())
+        {
+            var retry = CreateOptionButton(_audioRetry is null ? "Fix silent audio (compatibility mode)" : "Preparing compatible audio...", false);
+            retry.IsEnabled = _audioRetry is null;
+            retry.Click += async (_, _) => await RetryCompatibilityAudioAsync();
+            AudioTrackOptions.Children.Add(retry);
+        }
+        else if (_compatibilityAudio is not null)
+        {
+            AudioTrackOptions.Children.Add(CreateOptionLabel("Compatibility audio (stereo) enabled"));
         }
 
         SubtitleTrackOptions.Children.Clear();

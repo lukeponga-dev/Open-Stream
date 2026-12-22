@@ -9,5 +9,6 @@
     <EmbeddedResource Include="../../Open Stream/PlayerPage.xaml" LogicalName="PlayerPage.xaml" />
     <Compile Include="../../Open Stream/ViewModels/ViewModelBase.cs" Link="ViewModelBase.cs" />
     <Compile Include="../../Open Stream/ViewModels/PlayerViewModel.cs" Link="PlayerViewModel.cs" />
+    <Compile Include="../../Open Stream/Services/AudioTrackSelection.cs" Link="AudioTrackSelection.cs" />
   </ItemGroup>
 </Project>

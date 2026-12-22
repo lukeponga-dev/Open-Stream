@@ -142,7 +142,12 @@ internal sealed class LocalTorrentSession
         // Use FFmpegInteropX for these containers; other video types use the native pipeline.
         if (Container is ".mkv" or ".avi" or ".webm" or ".ts" or ".m2ts")
         {
-            _ffmpeg = await FFmpegInteropX.FFmpegMediaSource.CreateFromStreamAsync(_reader).AsTask(token);
+            // Decode audio in FFmpeg and downmix to stereo for typical TV/HDMI outputs.
+            var config = new FFmpegInteropX.MediaSourceConfig();
+            config.Audio.SystemDecoderAAC = false;
+            config.Audio.SystemDecoderMP3 = false;
+            config.Audio.DownmixAudioStreamsToStereo = true;
+            _ffmpeg = await FFmpegInteropX.FFmpegMediaSource.CreateFromStreamAsync(_reader, config).AsTask(token);
             return _ffmpeg.CreateMediaPlaybackItem();
         }
         return new MediaPlaybackItem(MediaSource.CreateFromStream(_reader, ContentType(file.Path) ?? "application/octet-stream"));

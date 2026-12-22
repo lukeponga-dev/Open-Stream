@@ -1,0 +1,118 @@
+// Open Stream - Native media discovery and playback for Windows and Xbox.
+// Copyright (C) 2026 Kiwi Cloud
+// SPDX-License-Identifier: GPL-3.0-only
+
+using Open_Stream.Services;
+using Windows.Media.Playback;
+using Windows.UI.Xaml;
+
+namespace Open_Stream;
+
+public sealed partial class PlayerPage
+{
+    private FFmpegInteropX.FFmpegMediaSource? _compatibilityAudio;
+    private CancellationTokenSource? _audioRetry;
+    private TimeSpan? _audioRetryPosition;
+    private int _lastAudioTrackCount = -1;
+
+    /// <summary>Restore a valid audio choice without overriding an existing selection.</summary>
+    private void EnsureAudioTrackSelected()
+    {
+        if (!_viewModel.Active || _playbackItem is null) return;
+        try
+        {
+            var tracks = _playbackItem.AudioTracks;
+            if (tracks.Count != _lastAudioTrackCount)
+            {
+                _lastAudioTrackCount = tracks.Count;
+                DiagnosticsService.Current.Info("audio", $"Audio tracks: {tracks.Count}; selected: {tracks.SelectedIndex}");
+            }
+            var fallback = AudioTrackSelection.FallbackIndex(tracks.Count, tracks.SelectedIndex);
+            if (fallback is int index) tracks.SelectedIndex = index;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsService.Current.Warn("audio", $"Audio track recovery failed (0x{ex.HResult:X8})");
+        }
+    }
+
+    private bool CanRetryCompatibilityAudio() => _viewModel.Active && _viewModel.MediaReady &&
+        _compatibilityAudio is null && _torrent is null && _request?.Uri.Scheme is "http" or "https";
+
+    /// <summary>Prepare an alternative decoder before replacing the working video source.</summary>
+    private async Task RetryCompatibilityAudioAsync()
+    {
+        if (!CanRetryCompatibilityAudio() || _audioRetry is not null || _playbackItem is null) return;
+        var original = _playbackItem;
+        var uri = _request!.Uri;
+        using var retry = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        _audioRetry = retry;
+        FFmpegInteropX.FFmpegMediaSource? decoded = null;
+        BuildPlaybackOptionButtons();
+        try
+        {
+            // Software audio supports additional codecs; stereo avoids unsupported channel layouts.
+            var config = new FFmpegInteropX.MediaSourceConfig();
+            config.Audio.SystemDecoderAAC = false;
+            config.Audio.SystemDecoderMP3 = false;
+            config.Audio.DownmixAudioStreamsToStereo = true;
+            decoded = await FFmpegInteropX.FFmpegMediaSource.CreateFromUriAsync(uri.AbsoluteUri, config).AsTask(retry.Token);
+            retry.Token.ThrowIfCancellationRequested();
+            if (!_viewModel.Active || !ReferenceEquals(_playbackItem, original)) return;
+            var replacement = decoded.CreateMediaPlaybackItem();
+            _audioRetryPosition = Player.MediaPlayer.PlaybackSession.Position;
+            SaveProgress();
+            _progressTimer.Stop();
+            Player.MediaPlayer.Pause();
+            original.AudioTracksChanged -= AudioTracksChanged;
+            original.TimedMetadataTracksChanged -= TimedMetadataTracksChanged;
+            _playbackItem = replacement;
+            replacement.AudioTracksChanged += AudioTracksChanged;
+            replacement.TimedMetadataTracksChanged += TimedMetadataTracksChanged;
+            _selectedSubtitleTrack = -1;
+            _compatibilityAudio = decoded;
+            decoded = null;
+            _lastAudioTrackCount = -1;
+            _viewModel.MediaReady = _viewModel.Completed = false;
+            _viewModel.Buffering = false;
+            _nativeOpenTimer.Restart();
+            _openTimer.Restart();
+            // This is a deliberate reopen, not ordinary rebuffering.
+            ShowLoadingScreen(rebuffering: false);
+            SetLoadingStage("Opening compatible audio", "Reopening the current stream with stereo audio");
+            Player.Source = replacement;
+            DiagnosticsService.Current.Info("audio", "Compatibility decoder selected");
+        }
+        catch (Exception ex)
+        {
+            if (!ReferenceEquals(_audioRetry, retry) || !_viewModel.Active) return;
+            if (ReferenceEquals(_playbackItem, original))
+            {
+                PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
+                ShowPlayerMessage("Compatible audio unavailable. Try another audio track or source.", hideAutomatically: true);
+                DiagnosticsService.Current.Warn("audio", $"Compatibility retry failed (0x{ex.HResult:X8})");
+            }
+            else if (_viewModel.Active)
+                ShowFailure("Could not open compatible audio. Choose another source.");
+        }
+        finally
+        {
+            decoded?.Dispose();
+            if (ReferenceEquals(_audioRetry, retry))
+            {
+                _audioRetry = null;
+                if (_viewModel.Active) BuildPlaybackOptionButtons();
+            }
+        }
+    }
+
+    /// <summary>Cancel pending decoder work and release the owned decoder after detaching its media source.</summary>
+    private void ReleaseCompatibilityAudio()
+    {
+        _audioRetry?.Cancel();
+        _audioRetry = null;
+        _audioRetryPosition = null;
+        _compatibilityAudio?.Dispose();
+        _compatibilityAudio = null;
+    }
+}

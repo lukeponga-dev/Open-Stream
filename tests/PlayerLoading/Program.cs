@@ -100,4 +100,10 @@ Check((string?)cc.Attribute("Click") == "SubtitlesButtonClicked" &&
     (string?)cc.Attribute("Visibility") == "Collapsed" &&
     (string?)cc.Attribute("HorizontalAlignment") == "Right",
     "Subtitle entry point must be routed and positioned independently of native transport");
+
+// Audio recovery must never replace a valid track or select a nonexistent one.
+Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(0, -1) is null, "Video-only sources must not select a nonexistent audio track");
+Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(1, -1) == 0, "Late audio track must be selected");
+Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(2, 9) == 0, "Removed audio track must recover");
+Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(3, 2) is null, "User-selected audio track must survive buffering");
 Console.WriteLine("Player loading, command interop and UI structure regression tests passed");

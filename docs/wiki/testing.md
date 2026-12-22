@@ -16,7 +16,7 @@ dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
 | AddonClient | Resource URI construction, metadata fallback and provider behaviour |
 | AddonSync | Pending provider removals, error resilience and cancellation |
 | LibraryState | Initial, empty and populated states; last-item removal and adding titles; XAML visibility binding |
-| PlayerLoading | Genuine and unknown progress, bounds, property notifications, compiled loading bindings, managed command routing, options structure |
+| PlayerLoading | Genuine and unknown progress, bounds, property notifications, compiled loading bindings, custom transport command routing, options structure |
 
 ## Torrent checks
 
@@ -37,29 +37,31 @@ See [local torrent engine](../local-torrent-server.md) for details. These harnes
 
 | Workflow | Expected behaviour |
 | --- | --- |
-| Startup and server offline | Home opens; browsing remains available without a reachable playback server |
+| Startup and server offline | Navy/cyan logo-only native splash appears; Home opens without a forced splash delay and browsing remains available without a reachable playback server |
 | Account and provider sync | Sign in or restore; pending removals survive retry; failures are reported without wiping existing providers |
 | Metadata fallback | A supported title/series shows correct metadata and episode selection when the primary is incomplete |
 | Library | Empty notice is absent with titles; remove the final title and confirm notice; add or sync titles and confirm it disappears |
-| Direct media | Play an authorised supported direct URL, seek, pause and resume |
+| Direct media | Open Settings → Playback Lab, select Play direct stream to play the preconfigured authorised Big Buck Bunny MP4; verify audible playback, seeking, pause/resume, and Back. Test compatibility audio retry separately where eligible. |
 | Remote media | Test a reachable configured service, play an authorised source; simulate an unreachable server and confirm useful error |
 | Local torrent | Play an authorised seeded fixture; seek forward/back, cancel startup, switch mode and verify cache/session cleanup |
 | Buffering | Check stage, elapsed time, measured/indeterminate progress, recovery, failure and Back navigation |
-| Controller and options | Confirm focus through all sections, Y options, selection of tracks/speed, B/Close and correct return focus |
+| Controller and options | Confirm rail focus, custom chrome reveal/hide, A selection, 10-second shoulders, 60-second triggers, Y subtitles, gear audio/speed, B/Close and return focus |
 | Visual quality | Verify small windows, Xbox effective-pixel layout, readable text, no overlapping chrome and no false status notices |
 
 Capture the device, OS, app version, configuration, source/container, actual result and diagnostics for failures. Do not include session credentials, private provider URLs or personal viewing history in shared logs.
 
 ## Verification record
 
-| Check | Status on 20 December 2026 |
+| Check | Latest recorded status (23 December 2026) |
 | --- | --- |
-| Windows x64 Debug compile-only build | Previously passed; not rebuilt for this documentation-only update |
-| AddonClient, AddonSync, LibraryState and PlayerLoading | Passed; all four rerun successfully against fcb30e8 |
-| TorrentBuffer and TorrentDecoder | Available; not rerun for this documentation update |
+| Windows x64 Debug compile-only build | Passed before the subsequent logo-only splash restoration; rebuild pending |
+| AddonClient, AddonSync, LibraryState and PlayerLoading | All passed on 22 December; exit code 0 for each |
+| TorrentBuffer | Passed; bounded writer, loopback transfer, rolling window, seeking, retries and cancellation |
+| TorrentDecoder (Windows MP4) | Passed; 2 MiB primed, media opened, playback and seek completed over loopback P2P |
+| Restored splash resources | Verified all five scale dimensions; scale-100 PNG matches the supplied logo-only source byte-for-byte; no fullscreen overlay |
 | Visual Windows smoke test for the current UI | Not fully verified |
-| Physical Xbox and live source playback | Pending |
-| Signed Release Native AOT deployment | Pending |
+| Physical Xbox and live source playback | Passed (owner-reported; live audio and subtitles confirmed) |
+| Signed Release Native AOT package testing | Passed (owner-reported; exact package and device evidence not recorded here) |
 | Microsoft Store certification | Pending |
 
 ## Release gate

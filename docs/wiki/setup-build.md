@@ -26,10 +26,16 @@ msbuild "Open Stream\Open Stream.csproj" /restore /p:Configuration=Debug /p:Plat
 
 The command checks code and generated XAML without signing or generating an AppX package. Visual Studio MSBuild is required for the full UWP toolchain; do not substitute a generic `dotnet build` for app verification. The standalone test projects use `dotnet run`.
 
+## Assets and clean builds
+
+The runtime Assets directory contains the package tile/target-size families, logo-only native splash variants and shell brand mark. Keep Store artwork in docs/store-art and historical screenshots in docs/screenshots; runtime resources remain in Open Stream/Assets. The package splash is 620x300 at 100 percent and scales to 775x375, 930x450, 1240x600 and 2480x1200. Full-screen promotional artwork is separate from native splash resources.
+
+The asset generator is tools/generate_assets.py (Python with Pillow); changing artwork requires checking each manifest resource and previewing a fresh installation. Regenerated variants may differ slightly from the supplied raster. The bin and obj directories are build outputs; restore/rebuild them after cleaning. Preserve signed release artifacts in AppPackages and source files.
+
 ## Packaging and Xbox
 
 - Preserve the package identity in `Package.appxmanifest`; use the assigned publisher information for Store packages.
-- Review the package version and signing certificate before producing artifacts. The project currently has a machine-specific app-installer output path; update that environment-specific path deliberately if packaging on a different machine.
+- Review the package version and signing certificate before producing artifacts. The app-installer output is project-relative (AppPackages); configure the deployed installer URL deliberately before distributing a package.
 - For a signed release, use the intended Release/platform configuration and Visual Studio packaging tools. Compile-only success does not validate Native AOT publish, signing, installation, Xbox runtime or certification.
 - Install the appropriate candidate on a real Xbox and follow [release verification](testing.md). Before testing streams, configure compatible providers or sign in and sync, then choose a valid playback mode.
 

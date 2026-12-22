@@ -1,6 +1,6 @@
 # Features and validation status
 
-The following features are present in source revision `fcb30e8` (reviewed 20 December 2026). Automated checks cover specific behaviors; they do not establish complete device compatibility.
+The following matrix reflects the working tree reviewed on 22 December 2026, based on commit 6717f98 and subsequent local branding and cleanup changes. Automated checks cover specific behaviors; they do not establish complete device compatibility.
 
 | Feature | Implemented behavior | Latest recorded evidence |
 | --- | --- | --- |
@@ -8,17 +8,18 @@ The following features are present in source revision `fcb30e8` (reviewed 20 Dec
 | Add-ons | Import compatible manifests, retrieve streams, filter duplicates, and fall back when metadata is incomplete | Resource URI and fallback regression suite passed |
 | Account | Stremio credentials, browser-based Facebook sign-in, stored session restoration, add-on and library sync | Add-on sync resilience tests passed; live sign-in, Facebook callback and full library sync pending |
 | My library | Save/remove titles, empty-state visibility, locally retained progress and Continue Watching | Empty/populated library and visibility regression suite passed; end-to-end resume pending |
-| Direct playback | Open supported HTTP(S) media with the native player | Implemented; current live playback smoke test pending |
+| Direct playback | Open supported HTTP(S) media with the native player | Implemented; authorised hosted HTTPS playback and seeking confirmed by owner; updated Playback Lab default requires in-app retest |
 | Remote torrent playback | Use a reachable configured Stremio-compatible service | Implemented; current end-to-end server playback pending |
-| On-device torrent playback | Embedded MonoTorrent engine, bounded cache and read-ahead | Implemented; dedicated torrent harnesses exist but were not rerun here; physical Xbox pending |
-| Buffering and controls | Loading stage, elapsed time, measured or indeterminate progress; transport commands, and supported track/speed options | Player loading, command interop and UI structure regression suite passed; actual playback and rendered UI pending |
-| Navigation | Controller-focused navigation, back action and effective-pixel layout | Implemented; physical Xbox controller and layout smoke tests pending |
+| On-device torrent playback | Embedded MonoTorrent engine, bounded cache and read-ahead | TorrentBuffer and TorrentDecoder passed; synthetic MP4 loopback playback and seeking verified on Windows; physical Xbox playback confirmed by owner; public swarm coverage remains limited |
+| Buffering and controls | Loading stage, elapsed time, measured or indeterminate progress; custom transport chrome, seek/play/pause/replay, supported track/speed controls and mute | PlayerLoading passed; Windows loopback decoder playback passed; live audio and subtitle compatibility confirmed by owner; complete rendered UI coverage remains limited |
+| Branding | Cyan Open Stream icon, navy logo-only native UWP splash and scale/target-size assets | PNG dimensions and source hash checked after restoration; rebuilt application launch pending |
+| Navigation | Controller-focused navigation, back action and effective-pixel layout | Physical Xbox playback confirmed by owner; detailed controller/layout evidence not recorded here |
 | Diagnostics | Connection and playback status, technical diagnostics and startup failure logging | Implemented; complete device diagnostics workflow pending |
 
 ## Platform status
 
-- **Windows x64:** Debug compile-only build previously passed; four core regression suites rerun successfully. Signed release installation and full visual/media smoke tests are not yet verified.
-- **Xbox:** Targeted by the UWP app and controller-first design. The current source has not passed a physical Xbox hardware validation run.
+- **Windows x64:** Debug compile-only build passed during cleanup; all six harnesses passed on 22 December. Signed Release Native AOT package testing confirmed by owner. A fresh build and in-app smoke test are needed after the latest Playback Lab change.
+- **Xbox:** Targeted by the UWP app and controller-first design. Physical Xbox playback confirmed by owner; exact console, OS and package details are not recorded here.
 - **Store:** Current listing availability, package certification, and supported-device claims are not verified here.
 
 ## Playback compatibility

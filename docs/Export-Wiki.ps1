@@ -42,6 +42,10 @@ foreach ($page in Get-ChildItem -LiteralPath $wiki -Filter '*.md' -File) {
         }
         $relative = $target.Substring($root.Length + 1).Replace('\','/')
         $escaped = ($relative.Split('/') | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/'
+        if ([IO.Path]::GetExtension($target) -match '^\.(png|jpe?g|webp|gif)$') {
+            # Image links in exported Wiki Markdown must resolve to image bytes.
+            return "]($RepositoryUrl/raw/$Branch/$escaped$anchor)"
+        }
         return "]($RepositoryUrl/blob/$Branch/$escaped$anchor)"
     })
     [IO.File]::WriteAllText((Join-Path $destinationPath $name), $content, $enc)

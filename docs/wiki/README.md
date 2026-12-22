@@ -8,9 +8,9 @@ Welcome to Open Stream, an independent media discovery and playback app by Kiwi 
 
 New here? Follow [Getting started](getting-started.md) after installation.
 
-**Current verification:** Windows x64 Debug compile-only build and four core regression suites passed. Physical Xbox, live playback and signed release validation are pending. Store availability is not confirmed. [View the full testing record](testing.md).
+**Current verification (22 December 2026):** Windows x64 Debug compiled before the logo-only splash restoration; all six regression harnesses passed, including bounded torrent buffering and Windows loopback MP4 decoding/seeking. The project owner subsequently confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. A fresh build and in-app check of the updated Playback Lab URL remain due. Store certification is pending. [View the full testing record](testing.md).
 
-![Open Stream home screen reference](https://raw.githubusercontent.com/lukeponga-dev/Open-Stream/fcb30e817124e93079acc488afee9bd365683f93/Open%20Stream/images/homepage.png)
+![Open Stream home screen reference](../screenshots/homepage.png)
 
 *Earlier Windows development screenshot; not a verified Xbox capture. [View more screenshots](screenshots.md).*
 

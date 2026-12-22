@@ -10,7 +10,7 @@ Open Stream is an independent native media discovery and playback client for Win
 
 [Installation guide](docs/wiki/installation.md) | [Check Microsoft Store availability](https://apps.microsoft.com/detail/9MTFZRW9BB6L) | [GitHub Releases](https://github.com/lukeponga-dev/Open-Stream/releases) | [Screenshots](docs/wiki/screenshots.md)
 
-Windows x64 Debug compilation and core regressions have passed; physical Xbox playback, signed release deployment and current Store availability are not verified. See the [feature validation matrix](docs/wiki/features.md).
+The Windows x64 Debug build passed during the branding/cleanup work, and all six regression harnesses passed on 22 December 2026, including loopback P2P playback and seeking. The logo-only splash restoration was checked at asset level. The project owner subsequently confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. The latest Playback Lab URL change still needs a fresh build and in-app check; Store certification remains pending. See the [feature validation matrix](docs/wiki/features.md).
 
 ## Features
 
@@ -20,7 +20,7 @@ Windows x64 Debug compilation and core regressions have passed; physical Xbox pl
 - Save titles, resume unfinished media with Continue Watching, and retain viewing progress locally.
 - Play directly accessible media, use a Stremio-compatible remote playback server, or select the embedded on-device torrent engine.
 - See the current playback preparation stage, genuine buffer measurements where available, elapsed time and actionable failures.
-- Use Xbox-friendly focus navigation, native transport controls and audio, subtitle and playback-speed options.
+- Use controller-first custom playback controls (play/pause, seek, replay, subtitles, audio, speed and mute) over the Windows native media pipeline; recover missing audio-track selections and try stereo compatibility audio for supported HTTP(S) sources.
 
 Open Stream does not host or supply content. Only access media you are authorised to view.
 
@@ -81,17 +81,19 @@ Open Stream/
   Controls/              Reusable UI components
   Styles/                Design tokens
   Models/                Data contracts
-  Assets/                App resources
+  Assets/                Runtime resources and scale-qualified package artwork
   Package.appxmanifest   Package identity and capabilities
 tests/                   Executable regression checks
-docs/                    Developer guides and wiki
+docs/screenshots/        Historical Windows reference screenshots
+docs/wiki/               User/developer guides and Wiki source
+tools/generate_assets.py Reproducible package icon generator
 ```
 
 The MVVM migration is incremental: core playback state and section presentation are separated, while native UI lifecycle, focus and some service orchestration remain in page code-behind. See [Architecture](docs/wiki/architecture.md).
 
 ## Verification and project status
 
-The Windows x64 Debug compile-only build and the add-on client, account add-on sync, library empty-state and player loading regression suites passed on 20 December 2026. These checks are not substitutes for visual UI testing or actual media playback.
+On 22 December 2026, all six regression harnesses passed: AddonClient, AddonSync, LibraryState, PlayerLoading, TorrentBuffer and TorrentDecoder. The Windows decoder harness opened, played, sought and finished a synthetic MP4 transferred over loopback P2P. These automated results do not establish all codec or device compatibility. The project owner separately confirmed physical Xbox playback, live audio and subtitles, and signed Release Native AOT package testing. The updated Playback Lab default URL still requires a fresh build and in-app test.
 
 Run the portable checks from the repository root:
 
@@ -102,14 +104,14 @@ dotnet run --project tests/LibraryState/LibraryState.csproj
 dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
 ```
 
-Torrent checks (TorrentDecoder requires network access and downloads a test torrent over P2P):
+Offline torrent checks (TorrentDecoder uses Windows media APIs and a local loopback peer; no public swarm or external media is required):
 
 ```powershell
 dotnet run --project tests/TorrentBuffer/TorrentBuffer.csproj
 dotnet run --project tests/TorrentDecoder/TorrentDecoder.csproj
 ```
 
-See [Testing and release verification](docs/wiki/testing.md) for torrent checks, Windows and Xbox smoke tests, and release gates. Physical Xbox, signed Release Native AOT packaging and current Microsoft Store certification remain to be verified.
+See [Testing and release verification](docs/wiki/testing.md) for torrent checks, Windows and Xbox smoke tests, and release gates. Physical Xbox playback and signed Release Native AOT package testing were owner-confirmed; Microsoft Store certification remains pending.
 
 ## Documentation
 

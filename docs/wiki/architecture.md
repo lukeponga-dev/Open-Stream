@@ -21,7 +21,7 @@ flowchart TD
 
 `App` initialises application resources, records fatal diagnostics and owns the playback composition root. `ShellPage` hosts the content frame, manages the navigation rail and handles back/focus transitions. The rail is collapsed during playback.
 
-`MainPage` coordinates discovery, search, account/provider settings and library workflows. `DetailsPage` enriches metadata, selects episodes, requests progressive provider results and passes a playback request to `PlayerPage`. The player owns native media events, cancellation, focus, transport controls and timers.
+`MainPage` coordinates discovery, search, account/provider settings and library workflows. `DetailsPage` enriches metadata, selects episodes, requests progressive provider results and passes a playback request to `PlayerPage`. The player owns native media events, cancellation, focus, custom transport controls and timers. MediaPlayerElement disables its built-in transport controls; the XAML chrome and PlayerViewModel expose seek/progress, replay, track options, speed and mute. PlayerPage.Audio and PlayerPage.Subtitles handle audio recovery and external subtitle discovery/rendering.
 
 ## MVVM migration
 
@@ -62,6 +62,10 @@ Direct and remote engines are reused by the composition root. The local engine b
 
 See [Playback](playback.md) and [bounded torrent storage](../local-torrent-server.md).
 
+## Branding and resources
+
+Package.appxmanifest references scale-qualified PNG resources in the app Assets directory. The original cyan logo-only navy splash is provided at 100/125/150/200/400 percent; the former 1920x1080 presentation artwork is not part of the runtime splash resources. The shell uses the transparent OpenStreamMark PNG. Store artwork lives in docs/store-art and documentation screenshots live in docs/screenshots. Regenerate or edit visuals deliberately, then validate the resource families and deploy a fresh build. See [Setup and build](setup-build.md).
+
 ## Service layer and persistence
 
 - `StremioAddonClient`: manifests, catalogues, metadata fallback and stream resources.
@@ -70,7 +74,7 @@ See [Playback](playback.md) and [bounded torrent storage](../local-torrent-serve
 - `AccountLibrarySync`: serialises sync operations, merges remote records and local pending revisions, acknowledges edits after upload.
 - `StremioStreamingServiceClient`: server identification, configuration and torrent endpoint resolution.
 - `StreamResolver`: source classification and playback support checks.
-- `PrototypeSettings`: saved configuration, account-scoped library/provider state and local watch history.
+- `PrototypeSettings`: saved configuration, account-scoped library/provider state and device-wide local watch history (not account-isolated).
 - `DiagnosticsService`: bounded in-app diagnostics; startup failures are also recorded to `startup_crash.log`.
 - `TvLayout`: responsive effective-pixel dimensions, insets and grid sizing.
 

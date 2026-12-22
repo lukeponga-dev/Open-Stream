@@ -22,15 +22,15 @@ Source preparation, available peers, network throughput, media bitrate, server a
 
 ## How do I change audio or subtitles?
 
-During playback, use Gamepad Y to open playback options. Select an available audio/subtitle track or supported speed. Use B or the Close button to return.
+During playback, use Gamepad Y or CC to open subtitle options, or the gear to open audio and speed. Select an available track or supported speed. If eligible HTTP(S) media has silent audio, try Fix silent audio (compatibility mode). Use B or Close to return.
 
 ## Where is my saved library?
 
-Open **My library**. Save titles from their details pages. If signed in, use **Sync account** to refresh library changes. Continue Watching represents local saved progress separately.
+Open **My library**. Save titles from their details pages. If signed in, use **Sync account** to refresh library changes. Continue Watching represents device-local saved progress separately and currently is not isolated by signed-in account.
 
 ## Which Xbox versions are supported?
 
-Xbox is an intended target. Actual device compatibility and the signed release must be verified; see [known limitations](known-limitations.md). Do not assume that Debug compilation proves a particular console works.
+Xbox is an intended target. Physical Xbox playback and signed Release Native AOT package testing were owner-confirmed; broader device compatibility still requires verification; see [known limitations](known-limitations.md). Do not assume that Debug compilation proves a particular console works.
 
 ## Is the project open source?
 

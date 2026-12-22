@@ -18,7 +18,7 @@ The player displays the current title, preparation stage, elapsed time, progress
 
 - A genuine measured initial buffer or native buffer fraction is shown as a percentage. When progress cannot be measured, the indicator is indeterminate rather than a fabricated estimate.
 - During local preparation, available diagnostics can include connected peers/seeders, download rate and buffered data.
-- The native transport controls are hidden while the loading surface is active; **Back to sources** or Gamepad B cancels or leaves the current navigation.
+- The custom transport controls are hidden while the initial loading surface is active; **Back to sources** or Gamepad B cancels or leaves the current navigation.
 - Rebuffering after media has opened shows only a compact, non-interactive spinner over the video. The loading card, controller focus and transport controls are not reset; the native player resumes when data is available.
 - If preparation or decoding fails, the card reports the reason and offers the existing back action. Diagnostics retain technical context.
 
@@ -26,13 +26,17 @@ Current timing limits include a 60-second preparation deadline for remote/direct
 
 ## Playback controls
 
-During normal playback, use the native transport controls. Gamepad Y opens audio, subtitle and speed options; B/Escape closes options or returns to sources. The options panel has a visible Close button and a two-row speed grid; controller focus is restored where possible after changing options. Available tracks and supported rates depend on the media and decoder. Watch progress is saved against media/episode identity when applicable.
+During normal playback, use the custom controller-first transport chrome: play/pause or replay, rewind/forward 10 seconds, seek slider, CC, gear/options and mute. A/Enter or Up/Down reveals hidden controls; LB/RB skips 10 seconds and LT/RT skips 60 seconds while playback is ready. When the chrome is hidden, Left/Right also skips 10 seconds. Y or keyboard C opens subtitle-focused options; the gear opens audio and speed. B/Escape closes options or returns to sources. The options panel has a visible Close button and a two-row speed grid. Available tracks/rates depend on the media and decoder. Watch progress is saved locally by title and episode; it is currently device-wide, not isolated by Stremio account.
+
+## Audio recovery
+
+Open the gear/options menu and choose an available audio track. The player restores a valid selection if the native media item exposes tracks but none is selected. On an eligible HTTP(S) source, **Fix silent audio (compatibility mode)** attempts to reopen with FFmpeg software audio decoding and stereo downmixing, restoring the saved playback position when possible. Local torrent sessions may already use FFmpeg for supported containers; the manual retry is not offered for those sessions. If compatibility reopening fails, choose another track or source. This is not a guarantee for every codec or Xbox device.
 
 ## Subtitles
 
-Select **CC Subtitles** in the upper-right corner of the player (or press Gamepad Y or keyboard C), then choose a track under **Subtitles**. Embedded tracks use the native media player. External add-on tracks are discovered for the exact movie or episode without delaying playback; choose a track to download it. The external renderer supports plain-text SRT and WebVTT, based on the current media position (including seeking and playback speed). Choose **Off** to disable captions.
+Select **CC Subtitles** on the custom playback controls (or press Gamepad Y or keyboard C), then choose a track under **Subtitles**. Embedded tracks use the native media player. External add-on tracks are discovered for the exact movie or episode without delaying playback; choose a track to download it. The external renderer supports plain-text SRT and WebVTT, based on the current media position (including seeking and playback speed). Choose **Off** to disable captions.
 
-The player automatically searches every installed subtitle-capable add-on in parallel and displays results as each responds, identified by provider. You can also choose **Find subtitles with OpenSubtitles** in the subtitle menu to supplement installed providers. This explicit search uses the title or episode ID and does not require installing an add-on. Alternatively, install subtitle add-ons through **Add-ons > Import providers** or sync your Stremio account. Providers may receive the title/episode ID and available video filename, size or hash. External formats other than SRT/WebVTT, compressed subtitle archives, provider-specific authentication and physical Xbox visual behaviour are not verified.
+The player automatically searches every installed subtitle-capable add-on in parallel and displays results as each responds, identified by provider. You can also choose **Find subtitles with OpenSubtitles** in the subtitle menu to supplement installed providers. This explicit search uses the title or episode ID and does not require installing an add-on. Alternatively, install subtitle add-ons through **Add-ons > Import providers** or sync your Stremio account. Providers may receive the title/episode ID and available video filename, size or hash. External formats other than SRT/WebVTT, compressed subtitle archives, provider-specific authentication and comprehensive Xbox visual coverage are not verified. Physical Xbox playback and live subtitle compatibility were confirmed by the owner.
 
 ## Local torrent details
 

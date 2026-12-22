@@ -1,14 +1,15 @@
 # Controller navigation
 
-Open Stream uses a shell rail, explicit focus paths and native media controls. Measure layouts in XAML effective pixels instead of assuming a physical 1080p or 4K resolution.
+Open Stream uses a shell rail, explicit focus paths and custom playback controls over the native media pipeline. Measure layouts in XAML effective pixels instead of assuming a physical 1080p or 4K resolution.
 
 | Control | Behaviour |
 | --- | --- |
 | D-pad / arrow keys | Move focus between rail and content controls |
 | A / select | Activate the focused control |
 | B / Escape | Close the current dismissible surface or return through navigation |
-| Y | Search from supported shell/main-page contexts; audio/subtitle/speed options in the player |
-| Shoulders | Page-specific details navigation where supported |
+| Y | Search in supported shell/main-page contexts; subtitle options in the player |
+| LB/RB | Seek backward/forward 10 seconds during playback; page-specific navigation elsewhere |
+| LT/RT | Seek backward/forward 60 seconds during playback |
 
 ## Shell and main page
 
@@ -20,9 +21,9 @@ Open Stream uses a shell rail, explicit focus paths and native media controls. M
 
 Details restores the selected stream source after returning from the player, with a fallback to available stream controls.
 
-During startup and rebuffering, the loading surface does not take controller focus. Back remains accessible, native transport controls are hidden, and the controls are restored for an active playable source. Failure retains an accessible Back action.
+During startup and rebuffering, the loading surface does not take controller focus. Back remains accessible, custom transport chrome is hidden during initial preparation, and controls are available for an active playable source. Rebuffering displays a non-interactive spinner without resetting focus or the existing chrome. Failure retains an accessible Back action.
 
-The optional player settings panel supports a visible Close button and B/Escape. It uses bounded responsive dimensions and a speed grid rather than an overflowing row. When track options rebuild, focus is restored to the corresponding available control where possible.
+When the chrome is hidden, A/Enter, Menu/View or Up/Down reveals it without triggering a command; Left/Right skips 10 seconds. With the chrome visible, directional input moves focus and A selects. Shoulders and triggers work regardless of chrome visibility when playback is ready; mouse movement also reveals it. The overlay normally auto-hides after five seconds when appropriate. The optional player settings panel supports a visible Close button and B/Escape. It uses bounded responsive dimensions and a speed grid rather than an overflowing row. When track options rebuild, focus is restored to the corresponding available control where possible.
 
 ## Verification
 

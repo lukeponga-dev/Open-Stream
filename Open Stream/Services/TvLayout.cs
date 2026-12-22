@@ -4,19 +4,6 @@
 // See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty disclaimer.
 
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Net.Http;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
-using System.Threading;
-using System.Threading.Tasks;
-using Open_Stream.Models;
-using Windows.Security.Credentials;
-using Windows.Storage;
 
 namespace Open_Stream.Services;
 /// <summary>Calculates responsive dimensions and grid sizes for TV and desktop viewports.</summary>
@@ -51,7 +38,12 @@ public static class TvLayout
     public static int GetHomeGridColumnCount(double viewport)
     {
         if (!double.IsFinite(viewport) || viewport <= 0) viewport = 960;
-        return viewport >= 1100 ? 5 : 4;
+        // Preserve the TV-sized grid, but reduce the column count before posters clip.
+        if (viewport >= 1100) return 5;
+        if (viewport >= 644) return 4;
+        if (viewport >= 476) return 3;
+        if (viewport >= 308) return 2;
+        return 1;
     }
 
     /// <summary>
@@ -62,7 +54,8 @@ public static class TvLayout
         if (viewport <= 0 || !double.IsFinite(viewport)) viewport = 960;
         var columns = GetHomeGridColumnCount(viewport);
         const double gap = 28;
-        return Math.Clamp((viewport - gap * (columns - 1)) / columns, 140, 280);
+        // Do not impose a minimum width that exceeds the available window.
+        return Math.Clamp((viewport - gap * (columns - 1)) / columns, 1, 280);
     }
 
     /// <summary>

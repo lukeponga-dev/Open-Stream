@@ -18,17 +18,23 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         <Style x:Key="RailButton" TargetType="Button">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FocusVisualPrimaryBrush" Value="White" />
+            <Setter Property="FocusVisualSecondaryBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="2" />
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="Height" Value="48" />
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
         </Style>
     </Page.Resources>
-    <Grid Background="#151938">
+    <Grid Background="{StaticResource AppBackgroundBrush}">
         <Frame x:Name="ContentFrame" Margin="76,0,0,0" Navigated="ContentNavigated"
                NoFocusCandidateFound="ContentFocusBoundary" />
-        <Border x:Name="Rail" Width="76" HorizontalAlignment="Left" Background="#121E2A"
+        <Border x:Name="Rail" Width="76" HorizontalAlignment="Left" Background="{StaticResource SidebarBrush}" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="0,0,1,0"
                 Padding="10,24" GotFocus="RailGotFocus" LostFocus="RailLostFocus" PreviewKeyDown="RailKeyDown">
             <Grid>
                 <Grid.RowDefinitions>
@@ -37,7 +43,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="18" Margin="12,0,0,20">
                     <Image Source="ms-appx:///Assets/Brand/OpenStreamMark.png" Width="30" Height="30" Stretch="Uniform" />
-                    <TextBlock Text="OpenStream" Foreground="White" FontSize="20" FontWeight="Bold" />
+                    <TextBlock x:Name="RailBrandLabel" Text="Open Stream" Foreground="White" FontSize="20" FontWeight="Bold" Visibility="Collapsed" />
                 </StackPanel>
                 <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="Destinations" Spacing="6">

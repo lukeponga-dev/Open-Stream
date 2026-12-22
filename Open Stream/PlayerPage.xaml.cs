@@ -85,6 +85,21 @@ public sealed partial class PlayerPage : Page
         StatusOverlay.MaxWidth = Math.Max(1, Math.Min(900, e.NewSize.Width - insets.Left - insets.Right - 180));
         // The hint competes with the centred transport buttons on narrow windows.
         ControllerHintText.Visibility = e.NewSize.Width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+        // Keep all six playback controls reachable when the window is too narrow for one row.
+        var stackTransport = e.NewSize.Width < 560;
+        Grid.SetRow(SecondaryTransport, stackTransport ? 1 : 0);
+        Grid.SetColumn(SecondaryTransport, stackTransport ? 1 : 2);
+        SecondaryTransport.HorizontalAlignment = stackTransport ? HorizontalAlignment.Center : HorizontalAlignment.Right;
+        SecondaryTransport.Margin = new Thickness(0, stackTransport ? 8 : 0, 0, 0);
+        PrimaryTransport.Spacing = compact ? 10 : 20;
+        SecondaryTransport.Spacing = compact ? 8 : 14;
+        foreach (var button in new[] { RewindButton, PlayPauseButton, ForwardButton, SubtitlesButton, OptionsButton, MuteButton })
+        {
+            var diameter = ReferenceEquals(button, PlayPauseButton) ? (compact ? 60 : 84)
+                : (compact ? 44 : ReferenceEquals(button, RewindButton) || ReferenceEquals(button, ForwardButton) ? 64 : 56);
+            button.Width = button.Height = diameter;
+            button.CornerRadius = new CornerRadius(diameter / 2);
+        }
         UpdateSubtitlePlacement();
         LoadingTitle.FontSize = compact ? 25 : Math.Clamp(e.NewSize.Width * 0.035, 32, 42);
         LoadingStageText.FontSize = compact ? 19 : 25;

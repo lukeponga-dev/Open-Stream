@@ -17,7 +17,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             </ResourceDictionary.MergedDictionaries>
             <!-- TextBlock does not reliably inherit Page.Foreground in UWP.
              Set an explicit light default so unstyled text remains readable
-             on Watch Stream's dark surfaces (including diagnostics and cards). -->
+             on Open Stream's dark surfaces (including diagnostics and cards). -->
             <Style TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
                 <Setter Property="Foreground" Value="#F4F7FB" />
@@ -70,8 +70,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="MinHeight" Value="60" />
                 <Setter Property="Padding" Value="16,10" />
                 <Setter Property="CornerRadius" Value="16" />
-                <Setter Property="Background" Value="#201F23" />
-                <Setter Property="BorderBrush" Value="#3A3940" />
+                <Setter Property="Background" Value="{StaticResource ElevatedPanelBrush}" />
+                <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
                 <Setter Property="FontSize" Value="16" />
             </Style>
             <Style x:Key="AddonTabButtonStyle" TargetType="Button" BasedOn="{StaticResource TvButtonStyle}">
@@ -82,7 +82,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="FontSize" Value="16" />
             </Style>
             <Style x:Key="AddonSelectedTabButtonStyle" TargetType="Button" BasedOn="{StaticResource AddonTabButtonStyle}">
-                <Setter Property="Background" Value="#2864DF" />
+                <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
                 <Setter Property="CornerRadius" Value="22" />
                 <Setter Property="FontWeight" Value="SemiBold" />
             </Style>
@@ -167,7 +167,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="FontSize" Value="18" />
                 <Setter Property="HorizontalContentAlignment" Value="Right" />
             </Style>
+            <!-- Use dark text on bright cyan actions for comfortable contrast. -->
             <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource TvButtonStyle}">
+                <Setter Property="Foreground" Value="#07111E" />
                 <Setter Property="Background" Value="{StaticResource AccentBrush}" />
                 <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
                 <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -186,7 +188,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="Margin" Value="0,0,0,18" />
             </Style>
             <Style x:Key="SurfaceBorderStyle" TargetType="Border">
-                <Setter Property="Background" Value="#121C28" />
+                <Setter Property="Background" Value="{StaticResource PanelBrush}" />
                 <Setter Property="BorderBrush" Value="{StaticResource SubtleBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
                 <Setter Property="CornerRadius" Value="16" />

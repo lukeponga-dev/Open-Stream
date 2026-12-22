@@ -16,8 +16,8 @@ The Windows x64 Debug build passed during the branding/cleanup work, and all six
 
 - Browse movie and television catalogues, search titles, explore details, and select seasons and episodes.
 - Discover streams from configured compatible add-ons, with progressive results, duplicate filtering and quality information where supplied.
-- Sign in with an existing Stremio account, restore saved sessions, and synchronise add-ons and your library.
-- Save titles, resume unfinished media with Continue Watching, and retain viewing progress locally.
+- Sign in with an existing Stremio account, switch to an available profile using its PIN when required, and synchronise that profile's add-ons and library.
+- Save titles, resume unfinished media with Continue Watching, and import signed-in Stremio resume positions while retaining newer local playback progress.
 - Play directly accessible media, use a Stremio-compatible remote playback server, or select the embedded on-device torrent engine.
 - See the current playback preparation stage, genuine buffer measurements where available, elapsed time and actionable failures.
 - Use controller-first custom playback controls (play/pause, seek, replay, subtitles, audio, speed and mute) over the Windows native media pipeline; recover missing audio-track selections and try stereo compatibility audio for supported HTTP(S) sources.

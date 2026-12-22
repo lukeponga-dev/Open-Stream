@@ -31,7 +31,7 @@ namespace Open_Stream
     public sealed partial class ShellPage : Page
     {
         private string _section = "Home";
-        private readonly SolidColorBrush _active = new(Color.FromArgb(255, 33, 71, 89));
+        private readonly SolidColorBrush _active = new(Color.FromArgb(255, 21, 53, 72));
         private readonly SolidColorBrush _inactive = new(Colors.Transparent);
 
         /// <summary>
@@ -53,6 +53,7 @@ namespace Open_Stream
         {
             SystemNavigationManager.GetForCurrentView().BackRequested += OnBack;
             if (ContentFrame.Content is null) ContentFrame.Navigate(typeof(MainPage));
+            SetRailExpanded(false);
             SelectSection(_section);
         }
 
@@ -68,8 +69,14 @@ namespace Open_Stream
         internal void SelectSection(string section)
         {
             _section = section;
+            // Distinguish the current destination from keyboard/controller focus.
             foreach (var button in Destinations.Children.OfType<Button>())
-                button.Background = Equals(button.Tag, section) ? _active : _inactive;
+            {
+                var selected = Equals(button.Tag, section);
+                button.Background = selected ? _active : _inactive;
+                button.BorderBrush = selected ? (Brush)Application.Current.Resources["AccentBrush"] : _inactive;
+                button.Foreground = (Brush)Application.Current.Resources[selected ? "AccentTextBrush" : "MutedTextBrush"];
+            }
         }
 
         /// <summary>
@@ -111,14 +118,25 @@ namespace Open_Stream
             bool player = e.SourcePageType == typeof(PlayerPage);
             Rail.Visibility = player ? Visibility.Collapsed : Visibility.Visible;
             ContentFrame.Margin = new Thickness(player ? 0 : 76, 0, 0, 0);
-            Rail.Width = 76;
+            SetRailExpanded(false);
         }
 
 
         /// <summary>
         /// Rail got focus.
         /// </summary>
-        private void RailGotFocus(object sender, RoutedEventArgs e) => Rail.Width = 240;
+        private void RailGotFocus(object sender, RoutedEventArgs e) => SetRailExpanded(true);
+
+        // Hide the label at compact width instead of allowing the brand text to overflow.
+        private void SetRailExpanded(bool expanded)
+        {
+            Rail.Width = expanded ? 240 : 76;
+            RailBrandLabel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var button in Destinations.Children.OfType<Button>())
+                if (button.Content is StackPanel panel)
+                    foreach (var label in panel.Children.OfType<TextBlock>())
+                        label.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         /// <summary>
         /// Rail lost focus.
@@ -126,7 +144,7 @@ namespace Open_Stream
         private void RailLostFocus(object sender, RoutedEventArgs e)
         {
             if (!Destinations.Children.OfType<Button>().Any(b => b.FocusState != FocusState.Unfocused))
-                Rail.Width = 76;
+                SetRailExpanded(false);
         }
 
         /// <summary>

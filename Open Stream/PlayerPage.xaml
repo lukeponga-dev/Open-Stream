@@ -144,7 +144,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                Foreground="{StaticResource MutedTextBrush}" />
                 </Grid>
 
-                <Grid Grid.Row="1">
+                <Grid x:Name="TransportActions" Grid.Row="1">
+                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -155,7 +156,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                Foreground="{StaticResource MutedTextBrush}" />
 
                     <!-- Keep managed commands behind routed Click events; native Button.Command requires a WinRT-compatible CCW. -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
+                    <StackPanel x:Name="PrimaryTransport" Grid.Column="1" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
                         <Button x:Name="RewindButton" Content="&#xEB9E;" Click="RewindClicked" Style="{StaticResource PlayerIconButtonStyle}"
                                 XYFocusRight="{x:Bind PlayPauseButton}" XYFocusUp="{x:Bind PlaybackProgressSlider}"
                                 ToolTipService.ToolTip="Back 10 seconds" AutomationProperties.Name="Rewind 10 seconds" />
@@ -171,7 +172,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 ToolTipService.ToolTip="Forward 10 seconds" AutomationProperties.Name="Forward 10 seconds" />
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <StackPanel x:Name="SecondaryTransport" Grid.Column="2" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <!-- External add-on subtitles are only reachable through this entry point and the options panel. -->
                         <Button x:Name="SubtitlesButton" Content="&#xE7F0;" Click="SubtitlesButtonClicked" Style="{StaticResource PlayerIconButtonStyle}"
                                 Width="56" Height="56" CornerRadius="28" FontSize="20"

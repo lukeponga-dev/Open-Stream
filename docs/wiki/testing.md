@@ -39,6 +39,7 @@ See [local torrent engine](../local-torrent-server.md) for details. These harnes
 | --- | --- |
 | Startup and server offline | Navy/cyan logo-only native splash appears; Home opens without a forced splash delay and browsing remains available without a reachable playback server |
 | Account and provider sync | Sign in or restore; pending removals survive retry; failures are reported without wiping existing providers |
+| Stremio profile switching (new, live verification pending) | Switch between main and secondary profiles; check correct/incorrect PIN, isolated add-ons/library/history, restricted add-on editing, restart restoration and return to main; verify sign-out clears sessions |
 | Metadata fallback | A supported title/series shows correct metadata and episode selection when the primary is incomplete |
 | Library | Empty notice is absent with titles; remove the final title and confirm notice; add or sync titles and confirm it disappears |
 | Direct media | Open Settings → Playback Lab, select Play direct stream to play the preconfigured authorised Big Buck Bunny MP4; verify audible playback, seeking, pause/resume, and Back. Test compatibility audio retry separately where eligible. |

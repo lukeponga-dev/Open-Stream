@@ -395,69 +395,99 @@ public static class PrototypeSettings
     public static bool IsInLibrary(string id) => GetLibrary().Any(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
 
     private static ApplicationDataContainer WatchHistory =>
-        ApplicationData.Current.LocalSettings.CreateContainer("WatchHistory", ApplicationDataCreateDisposition.Always);
+        // Keep legacy device history for signed-out use; never merge it into a new profile.
+        ApplicationData.Current.LocalSettings.CreateContainer(AccountKey("WatchHistory", ActiveAccountId), ApplicationDataCreateDisposition.Always);
 
-    /// <summary>
-    /// Get watch history.
-    /// </summary>
-    public static IReadOnlyList<WatchProgress> GetWatchHistory()
+    private static List<(string Key, WatchProgress Progress)> ReadLocalWatchHistory()
     {
-        // Ignore corrupt or incomplete entries independently so one bad value
-        // cannot hide the rest of the shelf. Very short starts are not history.
-        var history = new List<WatchProgress>();
-        foreach (var value in WatchHistory.Values.Values.OfType<string>())
+        var history = new List<(string, WatchProgress)>();
+        foreach (var entry in WatchHistory.Values)
         {
+            if (entry.Value is not string value) continue;
             try
             {
                 var progress = JsonSerializer.Deserialize(value, StremioJsonContext.Default.WatchProgress);
                 if (progress?.Item is not null && !string.IsNullOrWhiteSpace(progress.Item.Id) &&
                     !string.IsNullOrWhiteSpace(progress.VideoId) && double.IsFinite(progress.PositionSeconds) &&
-                    double.IsFinite(progress.DurationSeconds) && progress.PositionSeconds >= 10 &&
-                    progress.DurationSeconds > progress.PositionSeconds && progress.Percent < 95)
-                    history.Add(progress);
+                    double.IsFinite(progress.DurationSeconds))
+                    history.Add((entry.Key, progress));
             }
             catch (JsonException) { }
         }
-        return history.OrderByDescending(item => item.UpdatedAt).Take(12).ToList();
+        return history;
     }
 
-    /// <summary>
-    /// Get watch progress.
-    /// </summary>
-    public static WatchProgress? GetWatchProgress(string type, string id, string videoId) =>
-        GetWatchHistory().FirstOrDefault(progress => progress.Item.Type == type &&
-            progress.Item.Id == id && progress.VideoId == videoId);
-
-    /// <summary>
-    /// Save watch progress.
-    /// </summary>
-    public static void SaveWatchProgress(MetaItem item, string videoId, double position, double duration, bool completed = false)
+    // Keep the server snapshot separate from local playback so stale remote positions
+    // cannot overwrite newer progress, including locally completed titles.
+    internal static void SaveSyncedWatchHistory(string accountId, IEnumerable<StremioLibraryItem> items)
     {
-        // Store only title identity and artwork, never expiring or credential-bearing
-        // stream URLs. One bounded value per title avoids LocalSettings' string limit.
         try
         {
-            // Key by title rather than episode: a series occupies one shelf card,
-            // while VideoId remembers which episode should resume.
+            var snapshot = WatchHistoryMerge.Merge(Array.Empty<WatchProgress>(),
+                items.Select(WatchHistoryMerge.FromRemote).OfType<WatchProgress>()).Take(100).ToList();
+            WriteAtomically(LibraryFilePath(AccountPrefix(accountId) + "resume.json"),
+                JsonSerializer.Serialize(snapshot, StremioJsonContext.Default.ListWatchProgress));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            DiagnosticsService.Current.Warn("watch-history", "Could not cache synchronized resume positions.");
+        }
+    }
+
+    private static IReadOnlyList<WatchProgress> GetMergedWatchHistory()
+    {
+        var local = ReadLocalWatchHistory().Select(entry => entry.Progress);
+        var remote = new List<WatchProgress>();
+        if (ActiveAccountId is { } accountId)
+        {
+            try
+            {
+                var path = LibraryFilePath(AccountPrefix(accountId) + "resume.json");
+                if (File.Exists(path))
+                    remote = JsonSerializer.Deserialize(File.ReadAllText(path), StremioJsonContext.Default.ListWatchProgress) ?? [];
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+            {
+                DiagnosticsService.Current.Warn("watch-history", "Could not read synchronized resume positions.");
+            }
+        }
+        return WatchHistoryMerge.Merge(local, remote);
+    }
+
+    /// <summary>Display the newest unfinished titles from this device and the active Stremio profile.</summary>
+    public static IReadOnlyList<WatchProgress> GetWatchHistory() =>
+        GetMergedWatchHistory().Where(WatchHistoryMerge.IsResumable).Take(12).ToList();
+
+    internal static WatchProgress? GetTitleWatchProgress(string type, string id) =>
+        GetMergedWatchHistory().FirstOrDefault(progress => WatchHistoryMerge.IsResumable(progress) &&
+            progress.Item.Type == type && progress.Item.Id == id);
+
+    /// <summary>Resolve resume position even when the title is outside the visible Home shelf.</summary>
+    public static WatchProgress? GetWatchProgress(string type, string id, string videoId) =>
+        GetMergedWatchHistory().FirstOrDefault(progress => WatchHistoryMerge.IsResumable(progress) &&
+            progress.Item.Type == type && progress.Item.Id == id && progress.VideoId == videoId);
+
+    /// <summary>Save a profile-local resume position or completion marker.</summary>
+    public static void SaveWatchProgress(MetaItem item, string videoId, double position, double duration, bool completed = false)
+    {
+        // Store only title identity and artwork, never expiring or credential-bearing stream URLs.
+        try
+        {
             var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
                 System.Text.Encoding.UTF8.GetBytes($"{item.Type}/{item.Id}")));
             if (!double.IsFinite(position) || !double.IsFinite(duration)) return;
-            // Treat the final 5% as finished to avoid keeping end credits on Home.
-            // The explicit flag also handles players that reset position at EOF.
-            if (completed || (duration > 0 && position / duration >= 0.95))
-            {
-                WatchHistory.Values.Remove(key);
-                return;
-            }
-            // Preserve previous progress when opening fails or duration is unknown.
-            if (position < 10 || duration <= position) return;
+            var finished = completed || (duration > 0 && position / duration >= 0.95);
+            if (!finished && (position < 10 || duration <= position)) return;
+
+            // A completion marker suppresses older imported progress instead of resurrecting it on the next sync.
             var snapshot = new MetaItem { Id = item.Id, Type = item.Type, Name = item.Name,
                 Poster = item.Poster, ReleaseInfo = item.ReleaseInfo };
-            var progress = new WatchProgress(snapshot, videoId, position, duration, DateTimeOffset.UtcNow);
+            var progress = new WatchProgress(snapshot, videoId, finished ? 0 : position, Math.Max(0, duration), DateTimeOffset.UtcNow);
             WatchHistory.Values[key] = JsonSerializer.Serialize(progress, StremioJsonContext.Default.WatchProgress);
-            // Prune storage as well as the displayed list to keep history bounded.
-            var keep = GetWatchHistory().Select(entry => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes($"{entry.Item.Type}/{entry.Item.Id}")))).ToHashSet();
+
+            // Bound device storage independently of the visible shelf, retaining recent completion markers.
+            var keep = ReadLocalWatchHistory().OrderByDescending(entry => entry.Progress.UpdatedAt)
+                .Take(100).Select(entry => entry.Key).ToHashSet();
             foreach (var stale in WatchHistory.Values.Keys.Where(value => !keep.Contains(value)).ToList())
                 WatchHistory.Values.Remove(stale);
         }

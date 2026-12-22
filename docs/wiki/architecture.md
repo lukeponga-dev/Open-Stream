@@ -74,7 +74,7 @@ Package.appxmanifest references scale-qualified PNG resources in the app Assets 
 - `AccountLibrarySync`: serialises sync operations, merges remote records and local pending revisions, acknowledges edits after upload.
 - `StremioStreamingServiceClient`: server identification, configuration and torrent endpoint resolution.
 - `StreamResolver`: source classification and playback support checks.
-- `PrototypeSettings`: saved configuration, account-scoped library/provider state and device-wide local watch history (not account-isolated).
+- `PrototypeSettings`: saved configuration, profile-scoped library/provider state, imported Stremio resume snapshots and local watch history; legacy device history remains separate.
 - `DiagnosticsService`: bounded in-app diagnostics; startup failures are also recorded to `startup_crash.log`.
 - `TvLayout`: responsive effective-pixel dimensions, insets and grid sizing.
 

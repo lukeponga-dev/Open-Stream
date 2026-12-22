@@ -9,26 +9,26 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
         <FontFamily x:Key="HeadingFont">Segoe UI</FontFamily>
         <FontFamily x:Key="BodyFont">Segoe UI</FontFamily>
-        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0C0F21" />
-        <SolidColorBrush x:Key="SidebarBrush" Color="#10142B" />
+        <!-- Quiet, high-contrast navy surfaces keep artwork and the cyan focus treatment prominent. -->
+        <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0B101B" />
+        <SolidColorBrush x:Key="SidebarBrush" Color="#0D1422" />
         <LinearGradientBrush x:Key="HomeSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#0C0F21" Offset="0" />
-            <GradientStop Color="#0C0F21" Offset="0.42" />
-            <GradientStop Color="#151938" Offset="0.72" />
-            <GradientStop Color="#0C0F21" Offset="1" />
+            <GradientStop Color="#111C2C" Offset="0" />
+            <GradientStop Color="#0B101B" Offset="0.62" />
+            <GradientStop Color="#0B101B" Offset="1" />
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="PosterFallbackBrush" StartPoint="0,0" EndPoint="1,1">
             <GradientStop Color="#182535" Offset="0" />
             <GradientStop Color="#243447" Offset="0.46" />
             <GradientStop Color="#304257" Offset="1" />
         </LinearGradientBrush>
-        <SolidColorBrush x:Key="PanelBrush" Color="#191F3B" />
-        <SolidColorBrush x:Key="PanelHoverBrush" Color="#252B4C" />
-        <SolidColorBrush x:Key="ElevatedPanelBrush" Color="#191F3B" />
-        <SolidColorBrush x:Key="SearchBarBrush" Color="#191F3B" />
+        <SolidColorBrush x:Key="PanelBrush" Color="#151F30" />
+        <SolidColorBrush x:Key="PanelHoverBrush" Color="#223248" />
+        <SolidColorBrush x:Key="ElevatedPanelBrush" Color="#1B293D" />
+        <SolidColorBrush x:Key="SearchBarBrush" Color="#151F30" />
         <SolidColorBrush x:Key="AccentBrush" Color="#00B4FF" />
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#3300B4FF" />
-        <SolidColorBrush x:Key="AccentTextBrush" Color="#B8C7D9" />
+        <SolidColorBrush x:Key="AccentTextBrush" Color="#7DDCFF" />
         <SolidColorBrush x:Key="MutedTextBrush" Color="#B8C7D9" />
         <SolidColorBrush x:Key="SubtleBorderBrush" Color="#263648" />
         <SolidColorBrush x:Key="SecondaryBrush" Color="#00E0C0" />
@@ -39,7 +39,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <GradientStop Color="#7C4DFF" Offset="1" />
         </LinearGradientBrush>
         <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#00B4FF" />
-        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
+        <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#07111E" />
         <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#005A91" />
         <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#00B4FF" />
 
@@ -48,8 +48,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         <SolidColorBrush x:Key="PlayerDetailTextBrush" Color="#CAD7E6" />
         <SolidColorBrush x:Key="PlayerStageBrush" Color="#7DDCFF" />
         <SolidColorBrush x:Key="PlayerErrorBrush" Color="#FFB18A" />
-        <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#F2101527" />
-        <SolidColorBrush x:Key="PlayerInsetSurfaceBrush" Color="#FF1A2238" />
+        <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#F20D1624" />
+        <SolidColorBrush x:Key="PlayerInsetSurfaceBrush" Color="#FF1B293D" />
         <SolidColorBrush x:Key="PlayerSurfaceBorderBrush" Color="#33FFFFFF" />
         <SolidColorBrush x:Key="PlayerControlBrush" Color="#2EFFFFFF" />
         <SolidColorBrush x:Key="PlayerTrackBrush" Color="#4DFFFFFF" />

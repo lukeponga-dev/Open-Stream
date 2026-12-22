@@ -26,7 +26,7 @@ Current timing limits include a 60-second preparation deadline for remote/direct
 
 ## Playback controls
 
-During normal playback, use the custom controller-first transport chrome: play/pause or replay, rewind/forward 10 seconds, seek slider, CC, gear/options and mute. A/Enter or Up/Down reveals hidden controls; LB/RB skips 10 seconds and LT/RT skips 60 seconds while playback is ready. When the chrome is hidden, Left/Right also skips 10 seconds. Y or keyboard C opens subtitle-focused options; the gear opens audio and speed. B/Escape closes options or returns to sources. The options panel has a visible Close button and a two-row speed grid. Available tracks/rates depend on the media and decoder. Watch progress is saved locally by title and episode; it is currently device-wide, not isolated by Stremio account.
+During normal playback, use the custom controller-first transport chrome: play/pause or replay, rewind/forward 10 seconds, seek slider, CC, gear/options and mute. A/Enter or Up/Down reveals hidden controls; LB/RB skips 10 seconds and LT/RT skips 60 seconds while playback is ready. When the chrome is hidden, Left/Right also skips 10 seconds. Y or keyboard C opens subtitle-focused options; the gear opens audio and speed. B/Escape closes options or returns to sources. The options panel has a visible Close button and a two-row speed grid. Available tracks/rates depend on the media and decoder. Watch progress is saved locally by title, episode and selected profile. Existing device-wide progress remains available signed out; it is not automatically merged into any profile.
 
 ## Audio recovery
 

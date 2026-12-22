@@ -9,7 +9,7 @@ Open Stream is an independent Stremio-compatible client. It does not require a s
 3. The app attempts to restore the saved session at startup. Account-session secrets are stored through Windows Credential Locker.
 4. Choose **Sync account** to synchronise account collections. The add-ons page also exposes a sync action.
 
-Account add-ons and library collections are persisted per account. Local viewing progress is separate from the account library.
+To use another profile, open **Profile → Switch Stremio profile**, select an available profile, enter its PIN if required, then choose **Switch and sync**. Open Stream authenticates the selected profile via Stremio; a failed PIN leaves the existing profile active. Add-ons, library and local Continue Watching are isolated by profile ID. Profiles that cannot manage add-ons use download-only add-on sync. Active and main-account credentials are stored in Windows Credential Locker where available; PINs are not saved. Sign-in, profile switching and account sync also import the selected profile's Stremio resume positions. Open Stream merges these with local progress by playback recency and keeps completion markers locally. Playback progress is not uploaded to Stremio yet; pre-existing device-wide history remains available signed out.
 
 ## Provider resources
 

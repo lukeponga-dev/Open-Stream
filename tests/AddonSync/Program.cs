@@ -58,4 +58,12 @@ client.Collection = [new() { TransportUrl = subtitle.AbsoluteUri,
     Manifest = new() { Name = "subtitles", Resources = [Resource("{\"name\":\"subtitles\"}")] } }];
 count = await AccountAddonSync.SyncAsync(client, addonClient, "account", "key", CancellationToken.None);
 Check(count == 1 && PrototypeSettings.Stream.Any(a => a.ManifestUri == subtitle), "Subtitle-only provider was discarded during account sync");
-Console.WriteLine("Account add-on sync regression tests passed");
+// Restricted child profiles download only; local additions cannot be uploaded.
+PrototypeSettings.Stream = [new("local", local)];
+var writesBefore = client.SetCalls;
+count = await AccountAddonSync.SyncAsync(client, addonClient, "restricted-profile", "profile-key",
+    CancellationToken.None, allowWrites: false);
+Check(client.SetCalls == writesBefore, "Restricted profile performed a remote write");
+Check(count == 1 && PrototypeSettings.Stream.All(a => a.ManifestUri == subtitle),
+    "Restricted profile merged a locally configured provider");
+Console.WriteLine("Account add-on sync and restricted profile regression tests passed");

@@ -72,6 +72,9 @@ internal static class AccountLibrarySync
                     Id = item.Id, Name = item.Name, Type = item.Type, Poster = item.Poster
                 }).ToList();
             PrototypeSettings.SaveAccountLibrary(accountId, latest);
+            // Cache remote playback state separately, without uploading or changing server watch history.
+            cancellationToken.ThrowIfCancellationRequested();
+            PrototypeSettings.SaveSyncedWatchHistory(accountId, items.Values);
         }
         finally
         {

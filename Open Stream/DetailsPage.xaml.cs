@@ -30,6 +30,20 @@ namespace Open_Stream;
 /// </summary>
 public sealed partial class DetailsPage : Page
 {
+    // Keep details controls within the available effective pixels, including snapped windows.
+    private void DetailsViewportSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var layout = TvLayout.GetViewportLayout(e.NewSize.Width, e.NewSize.Height);
+        DetailsContent.Margin = new Thickness(layout.HorizontalInset, layout.VerticalInset,
+            layout.HorizontalInset, layout.VerticalInset);
+        var width = Math.Max(1, e.NewSize.Width - layout.HorizontalInset * 2);
+        BreadcrumbText.Visibility = width < 690 ? Visibility.Collapsed : Visibility.Visible;
+        TitleText.FontSize = Math.Clamp(width * 0.045, 26, 38);
+        DetailsActions.Orientation = width < 460 ? Orientation.Vertical : Orientation.Horizontal;
+        LoadStreamsButton.MinWidth = Math.Min(220, width);
+        LibraryButton.MinWidth = Math.Min(190, width);
+    }
+
     // Shared Stremio metadata, stream, and catalog client.
     private readonly StremioAddonClient _client = new();
 
@@ -215,8 +229,7 @@ public sealed partial class DetailsPage : Page
         }
 
         // Restore cached progress for resume actions and episode highlighting.
-        _resume = PrototypeSettings.GetWatchHistory().FirstOrDefault(progress =>
-            progress.Item.Type == _item.Type && progress.Item.Id == _item.Id) ?? _item.WatchProgress;
+        _resume = PrototypeSettings.GetTitleWatchProgress(_item.Type, _item.Id);
         ApplyItem(_item);
         UpdateLibraryButton();
 

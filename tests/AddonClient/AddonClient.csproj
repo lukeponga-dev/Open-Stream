@@ -12,5 +12,6 @@
     <Compile Include="../../Open Stream/Models/StremioJsonContext.cs" Link="StremioJsonContext.cs" />
     <Compile Include="../../Open Stream/Services/StreamFileSize.cs" Link="StreamFileSize.cs" />
     <Compile Include="../../Open Stream/Services/StreamSeederCount.cs" Link="StreamSeederCount.cs" />
+    <Compile Include="../../Open Stream/Services/WatchHistoryMerge.cs" Link="WatchHistoryMerge.cs" />
   </ItemGroup>
 </Project>

@@ -36,6 +36,7 @@ namespace Open_Stream
         private MainViewModel ViewModel => _viewModel;
         private readonly StremioAddonClient _client = new();
         private readonly StremioAccountClient _accountClient = new();
+        private bool _canManageAccountAddons = true;
         private readonly StremioStreamingServiceClient _streamingServiceClient = new();
         private CancellationTokenSource? _request;
         private CancellationTokenSource? _serverRequest;
@@ -609,9 +610,10 @@ namespace Open_Stream
                 Windows.UI.Xaml.Automation.AutomationProperties.SetName(container, item.Name);
             if (args.Phase == 0) args.RegisterUpdateCallback(PosterContainerChanging);
             else if (ReferenceEquals(sender, MovieGrid) || ReferenceEquals(sender, TrendingMoviesGrid) ||
-                     ReferenceEquals(sender, SeriesGrid) || ReferenceEquals(sender, DiscoverGrid) || ReferenceEquals(sender, ContinueWatchingGrid))
+                     ReferenceEquals(sender, SeriesGrid) || ReferenceEquals(sender, DiscoverGrid) ||
+                     ReferenceEquals(sender, LibraryGrid) || ReferenceEquals(sender, ContinueWatchingGrid))
                 FindPosterCard(container)?.SetCardWidth(
-                    ReferenceEquals(sender, DiscoverGrid) ? 180 : TvLayout.GetHomeGridCardWidth(sender.ActualWidth), ReferenceEquals(sender, ContinueWatchingGrid));
+                    TvLayout.GetHomeGridCardWidth(sender.ActualWidth), ReferenceEquals(sender, ContinueWatchingGrid));
 
             // Let the wrap panel handle movement between poster rows. Only the
             // first row returns to its section heading and the last row advances to
@@ -694,6 +696,18 @@ namespace Open_Stream
         /// <summary>
         /// Update home shelf layout.
         /// </summary>
+        // Results grids scroll independently, so resize their cards without forcing a shelf height.
+        private void CatalogSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            var grid = (GridView)sender;
+            if (e.NewSize.Width <= 0) return;
+            UpdateGridColumns(grid, e.NewSize.Width);
+            var cardWidth = TvLayout.GetHomeGridCardWidth(e.NewSize.Width);
+            for (var index = 0; index < grid.Items.Count; index++)
+                if (grid.ContainerFromIndex(index) is DependencyObject container)
+                    FindPosterCard(container)?.SetCardWidth(cardWidth);
+        }
+
         private void UpdateHomeShelfLayout(GridView shelf)
         {
             var width = shelf.ActualWidth;
@@ -786,7 +800,7 @@ namespace Open_Stream
             PageTitle.FontSize = Math.Clamp(width * 0.028, 25, height < 620 ? 32 : 44);
             PageTitle.LineHeight = PageTitle.FontSize * 1.3;
             PageSubtitle.FontSize = width < 1100 ? 14 : width < 1500 ? 16 : 19;
-            FeaturedHero.Height = Math.Clamp(height * 0.32, 250, 320);
+            FeaturedHero.Height = Math.Clamp(height * 0.36, 250, 390);
             FeaturedTitleText.FontSize = Math.Clamp(width * 0.032, 28, 48);
             FeaturedDescriptionText.FontSize = width < 1000 ? 14 : 17;
 
@@ -798,6 +812,42 @@ namespace Open_Stream
                 Grid.SetRow(button, compactSearch ? 1 : 0);
                 button.Margin = new Thickness(compactSearch ? 8 : 10, compactSearch ? 8 : 0, 0, 0);
             }
+            // Reflow category shortcuts into rows instead of shrinking their labels.
+            var categoryColumns = contentWidth >= 960 ? 6 : contentWidth >= 580 ? 3 : 2;
+            DiscoverCategoryGrid.RowSpacing = 10;
+            while (DiscoverCategoryGrid.RowDefinitions.Count < 3)
+                DiscoverCategoryGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var index = 0; index < DiscoverCategoryGrid.ColumnDefinitions.Count; index++)
+                DiscoverCategoryGrid.ColumnDefinitions[index].Width = index < categoryColumns
+                    ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            var categories = new[] { DiscoverAllCategoryButton, DiscoverMoviesCategoryButton, DiscoverSeriesCategoryButton,
+                DiscoverAnimeCategoryButton, DiscoverDocsCategoryButton, DiscoverKidsCategoryButton };
+            for (var index = 0; index < categories.Length; index++)
+            {
+                Grid.SetColumn(categories[index], index % categoryColumns);
+                Grid.SetRow(categories[index], index / categoryColumns);
+            }
+            FeaturedPlayButton.Width = Math.Min(190, Math.Max(1, (contentWidth - 64) / 2));
+            FeaturedDetailsButton.Width = Math.Min(160, Math.Max(1, (contentWidth - 64) / 2));
+            // Stack setting labels and values in compact windows, retaining the same controls and bindings.
+            var compactSettings = contentWidth < 720;
+            StreamingSettingsGrid.ColumnSpacing = compactSettings ? 0 : 24;
+            StreamingSettingsGrid.RowSpacing = compactSettings ? 8 : 18;
+            StreamingSettingsGrid.ColumnDefinitions[0].Width = compactSettings ? new GridLength(1, GridUnitType.Star) : new GridLength(300);
+            StreamingSettingsGrid.ColumnDefinitions[1].Width = compactSettings ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            StreamingSettingsGrid.ColumnDefinitions[2].Width = compactSettings ? new GridLength(0) : GridLength.Auto;
+            var settingRows = compactSettings ? 13 : 6;
+            while (StreamingSettingsGrid.RowDefinitions.Count < settingRows)
+                StreamingSettingsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var index = 0; index < StreamingSettingsGrid.Children.Count; index++)
+            {
+                var child = (FrameworkElement)StreamingSettingsGrid.Children[index];
+                Grid.SetRow(child, compactSettings ? index : Math.Min(5, index / 2));
+                Grid.SetColumn(child, compactSettings ? 0 : index == 12 ? 2 : index % 2);
+                if (child is TextBlock label) label.TextWrapping = TextWrapping.Wrap;
+            }
+            while (StreamingSettingsGrid.RowDefinitions.Count > settingRows)
+                StreamingSettingsGrid.RowDefinitions.RemoveAt(StreamingSettingsGrid.RowDefinitions.Count - 1);
             var stackCollections = contentWidth < 620;
             DiscoverBrowseActions.RowSpacing = stackCollections ? 16 : 0;
             Grid.SetColumnSpan(DiscoverMovieCollectionButton, stackCollections ? 2 : 1);
@@ -807,9 +857,11 @@ namespace Open_Stream
             SearchKeyboardPanel.MaxHeight = Math.Max(90, Math.Min(260, height * 0.34));
 
             // The hero remains prominent without consuming the entire short window.
-            FeaturedHero.Height = Math.Clamp(height * 0.32, 250, 320);
+            FeaturedHero.Height = Math.Clamp(height * 0.36, 250, 390);
             FeaturedTitleText.FontSize = Math.Clamp(width * 0.032, 25, 44);
-            FeaturedDescriptionText.Visibility = height < 620 ? Visibility.Collapsed : Visibility.Visible;
+            FeaturedDescriptionText.Visibility = height < 620 || contentWidth < 520 ? Visibility.Collapsed : Visibility.Visible;
+            // Avoid carousel indicators overlapping the title or actions on small windows.
+            FeaturedIndicators.Visibility = contentWidth < 580 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>
@@ -976,7 +1028,7 @@ namespace Open_Stream
         /// </summary>
         private async void SaveAddons(object sender, RoutedEventArgs e)
         {
-            if (_isSyncing) return;
+            if (_isSyncing || !_canManageAccountAddons) return;
             var accountId = PrototypeSettings.ActiveAccountId;
             var input = AddonUrlsBox.Text.Trim();
             if (input.Length == 0)
@@ -1405,10 +1457,24 @@ namespace Open_Stream
         /// </summary>
         private void ActivateAccount(StremioUser user, string email, int addonCount = 0)
         {
+            // Do not retain provider metadata or resume cards from a different profile.
+            if (PrototypeSettings.ActiveAccountId != user.Id)
+            {
+                _addonMetadataRequest?.Cancel();
+                _addonMetadata.Clear();
+                _addonMetadataFailures.Clear();
+                AddonUrlsBox.Text = "";
+            }
             PrototypeSettings.ActiveAccountId = user.Id;
+            _canManageAccountAddons = user.CanManageAddons;
+            AddProviderButton.IsEnabled = _canManageAccountAddons;
+            if (!_canManageAccountAddons) AddProviderForm.Visibility = Visibility.Collapsed;
+            UpdateProfileDisplayName(user.ProfileName ?? (string.IsNullOrWhiteSpace(user.ParentId) ? "Main profile" : "Stremio profile"));
+            ProfilePermissionText.Text = _canManageAccountAddons ? "Can manage add-ons" : "Add-ons are read-only for this profile";
             AccountEmailBox.Text = email;
             UpdateAccountNavigation(true, email, user.Id, addonCount, user.Avatar);
             RefreshAccountCollections();
+            RefreshContinueWatching();
         }
 
         /// <summary>
@@ -1427,9 +1493,11 @@ namespace Open_Stream
         private async Task SyncAccountAddonsAsync(string authKey, string accountId, CancellationToken cancellationToken)
         {
             await AccountLibrarySync.SyncAsync(_accountClient, accountId, authKey, cancellationToken);
+            if (PrototypeSettings.ActiveAccountId == accountId) RefreshContinueWatching();
             RefreshAccountCollections();
 
-            var addonCount = await AccountAddonSync.SyncAsync(_accountClient, _client, accountId, authKey, cancellationToken);
+            var addonCount = await AccountAddonSync.SyncAsync(_accountClient, _client, accountId, authKey, cancellationToken,
+                allowWrites: _canManageAccountAddons);
 
             AddonUrlsBox.Text = "";
             UpdateAddonSummary();
@@ -1437,6 +1505,181 @@ namespace Open_Stream
             UpdateAccountNavigation(true, AccountEmailBox.Text, accountId, addonCount, profile?.Avatar);
             SetAccountStatus($"Synced {addonCount} media add-on(s) and your library with Stremio.", AccountStatus.Success);
             DiagnosticsService.Current.Info("account", AccountStatusText.Text);
+        }
+
+        /// <summary>Show server-provided profiles and sync only the authenticated selection.</summary>
+        private async void SwitchStremioProfile(object sender, RoutedEventArgs e)
+        {
+            if (_isSyncing) return;
+            _isSyncing = true;
+            SwitchProfileButton.IsEnabled = false;
+            SyncAddonsButton.IsEnabled = false;
+            BeginRequest("Loading Stremio profiles...");
+            var request = _request!;
+            var cancellationToken = request.Token;
+            try
+            {
+                var profiles = await _accountClient.GetProfilesAsync(cancellationToken);
+                var choices = profiles.Where(profile => profile.Id != PrototypeSettings.ActiveAccountId && !profile.Locked).ToList();
+                if (choices.Count == 0)
+                {
+                    SetAccountStatus("No other available Stremio profiles.", AccountStatus.Neutral);
+                    return;
+                }
+
+                // Keep the native modal lifecycle (including Back/Cancel), but use full-width profile cards.
+                var viewportWidth = Math.Max(320, LayoutRoot.ActualWidth);
+                var dialogWidth = Math.Clamp(viewportWidth - 48, 272, 580);
+                var rows = new StackPanel { Spacing = 10, Padding = new Thickness(4) };
+                var pin = new PasswordBox
+                {
+                    Header = "Profile PIN",
+                    PlaceholderText = "Enter your PIN",
+                    Visibility = Visibility.Collapsed,
+                    FontSize = 18
+                };
+                var stack = new StackPanel { Spacing = 16, HorizontalAlignment = HorizontalAlignment.Stretch };
+                stack.Children.Add(new TextBlock
+                {
+                    Text = "Your library and add-ons will sync after switching.",
+                    FontSize = 17,
+                    Foreground = (Brush)Application.Current.Resources["MutedTextBrush"],
+                    TextWrapping = TextWrapping.Wrap
+                });
+                stack.Children.Add(new ScrollViewer
+                {
+                    Content = rows,
+                    MaxHeight = Math.Clamp(LayoutRoot.ActualHeight * 0.36, 100, 340),
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollMode = ScrollMode.Disabled,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch
+                });
+                stack.Children.Add(pin);
+                var dialog = new ContentDialog
+                {
+                    Title = new TextBlock
+                    {
+                        Text = "Switch profile",
+                        FontFamily = (FontFamily)Application.Current.Resources["HeadingFont"],
+                        FontSize = 30,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        TextWrapping = TextWrapping.Wrap
+                    },
+                    // Leave the modal's outer host unconstrained so its native overlay centers the panel.
+                    Content = stack,
+                    Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 15, 24, 38)),
+                    BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 53, 72, 92)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(18),
+                    PrimaryButtonStyle = (Style)Resources["ProfilePickerConfirmStyle"],
+                    CloseButtonStyle = (Style)Resources["ProfilePickerCancelStyle"],
+                    PrimaryButtonText = "Switch and sync",
+                    CloseButtonText = "Cancel",
+                    IsPrimaryButtonEnabled = false
+                };
+                // Scope sizing and palette overrides to this dialog, not every app dialog.
+                dialog.Resources["ContentDialogMinWidth"] = dialogWidth;
+                dialog.Resources["ContentDialogMaxWidth"] = dialogWidth;
+                dialog.Resources["ContentDialogBackground"] = dialog.Background;
+                dialog.Resources["ContentDialogBorderBrush"] = dialog.BorderBrush;
+                StremioProfileChoice? selected = null;
+                RadioButton? firstCard = null;
+                pin.PasswordChanged += (_, _) =>
+                    dialog.IsPrimaryButtonEnabled = selected is not null &&
+                        (!selected.HasPin || !string.IsNullOrWhiteSpace(pin.Password));
+
+                foreach (var profile in choices)
+                {
+                    var labels = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+                    labels.Children.Add(new TextBlock
+                    {
+                        Text = profile.Name,
+                        FontSize = 22,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        TextWrapping = TextWrapping.Wrap
+                    });
+                    if (profile.HasPin)
+                    {
+                        labels.Children.Add(new TextBlock
+                        {
+                            Text = "PIN required",
+                            FontSize = 15,
+                            Foreground = (Brush)Application.Current.Resources["MutedTextBrush"],
+                            TextWrapping = TextWrapping.Wrap
+                        });
+                    }
+
+                    // A generous avatar and a readable name work at TV viewing distances.
+                    var choiceRow = new Grid { ColumnSpacing = 14 };
+                    choiceRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    choiceRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    var initials = new TextBlock
+                    {
+                        Text = GetProfileInitials(profile.Name), FontSize = 23,
+                        FontWeight = Windows.UI.Text.FontWeights.SemiBold,
+                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                        Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 213, 244, 255))
+                    };
+                    choiceRow.Children.Add(new Border
+                    {
+                        Width = 60, Height = 60, CornerRadius = new CornerRadius(30),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 36, 75, 99)),
+                        Child = initials
+                    });
+                    Grid.SetColumn(labels, 1);
+                    choiceRow.Children.Add(labels);
+                    var selector = new RadioButton
+                    {
+                        Content = choiceRow,
+                        Style = (Style)Resources["ProfilePickerCardStyle"],
+                        GroupName = "StremioProfileChoice"
+                    };
+                    firstCard ??= selector;
+                    Windows.UI.Xaml.Automation.AutomationProperties.SetName(selector,
+                        profile.Name + (profile.HasPin ? ", PIN required" : ""));
+                    selector.Checked += (_, _) =>
+                    {
+                        selected = profile;
+                        pin.Password = "";
+                        pin.Visibility = profile.HasPin ? Visibility.Visible : Visibility.Collapsed;
+                        dialog.IsPrimaryButtonEnabled = !profile.HasPin;
+                    };
+                    rows.Children.Add(selector);
+                }
+
+                // A single available profile can be preselected, but switching still requires explicit confirmation.
+                if (choices.Count == 1 && firstCard is not null)
+                    firstCard.IsChecked = true;
+                dialog.Opened += (_, _) => firstCard?.Focus(FocusState.Programmatic);
+
+                var result = await dialog.ShowAsync();
+                var profilePin = pin.Password;
+                pin.Password = "";
+                if (result != ContentDialogResult.Primary || selected is null) return;
+                cancellationToken.ThrowIfCancellationRequested();
+                SetAccountStatus("Authenticating selected profile...", AccountStatus.Neutral);
+                var session = await _accountClient.SwitchProfileAsync(selected.Id, profilePin, cancellationToken);
+                // The service verifies identity before changing credentials; avoid a mixed account UI.
+                ActivateAccount(session.User!, session.Email);
+                UpdateProfileDisplayName(selected.Name);
+                await SyncAccountAddonsAsync(session.AuthKey, session.User!.Id, cancellationToken);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception)
+            {
+                // Do not log PINs, tokens or provider error bodies.
+                SetAccountStatus("Could not switch or sync the profile. Check its PIN and connection, then try again.", AccountStatus.Error);
+            }
+            finally
+            {
+                _isSyncing = false;
+                SwitchProfileButton.IsEnabled = true;
+                SyncAddonsButton.IsEnabled = true;
+                if (AccountPanel.Visibility == Visibility.Visible)
+                    SwitchProfileButton.Focus(FocusState.Programmatic);
+                if (ReferenceEquals(_request, request)) EndRequest();
+            }
         }
 
         /// <summary>
@@ -1463,7 +1706,15 @@ namespace Open_Stream
             AccountPasswordBox.Password = "";
             PrototypeSettings.ActiveAccountId = null;
             PrototypeSettings.ClearProfileCache();
+            _canManageAccountAddons = true;
+            AddProviderButton.IsEnabled = true;
+            UpdateProfileDisplayName("");
+            ProfilePermissionText.Text = "";
+            _addonMetadataRequest?.Cancel();
+            _addonMetadata.Clear();
+            _addonMetadataFailures.Clear();
             RefreshAccountCollections();
+            RefreshContinueWatching();
             _isSyncing = false;
             UpdateAccountNavigation(false);
             SetAccountStatus("Signed out.", AccountStatus.Neutral);
@@ -1653,7 +1904,7 @@ namespace Open_Stream
                 cards.Add(new AddonCardView(displayName,
                     string.IsNullOrWhiteSpace(manifest?.Version) ? "" : "v" + manifest.Version,
                     category, description,
-                    manifestUrl, true, GetAddonLogoUri(addon.ManifestUri), status,
+                    manifestUrl, _canManageAccountAddons, GetAddonLogoUri(addon.ManifestUri), status,
                     statusBackground, statusForeground));
             }
 
@@ -1790,6 +2041,7 @@ namespace Open_Stream
         /// </summary>
         private void ToggleAddProviderForm(object sender, RoutedEventArgs e)
         {
+            if (!_canManageAccountAddons) return;
             AddProviderForm.Visibility = AddProviderForm.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             if (AddProviderForm.Visibility == Visibility.Visible) AddonUrlsBox.Focus(FocusState.Programmatic);
             else AddProviderButton.Focus(FocusState.Programmatic);
@@ -1861,7 +2113,7 @@ namespace Open_Stream
         /// </summary>
         private async void RemoveAddonCard(object sender, RoutedEventArgs e)
         {
-            if (_isSyncing || sender is not Button button || button.Tag is not AddonCardView addon ||
+            if (_isSyncing || !_canManageAccountAddons || sender is not Button button || button.Tag is not AddonCardView addon ||
                 addon.RemoveVisibility != Visibility.Visible) return;
 
             var accountId = PrototypeSettings.ActiveAccountId;
@@ -1951,14 +2203,40 @@ namespace Open_Stream
             _isSignedIn = isSignedIn;
             AccountNavLabel.Text = isSignedIn ? "Profile" : "Login";
             ProfileInitialBadge.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
-            ProfileInitialText.Text = isSignedIn && !string.IsNullOrWhiteSpace(email) ? email[..1].ToUpperInvariant() : "";
+            ProfileInitialText.Text = isSignedIn ? ProfileAvatarInitialText.Text : "";
             SignedOutAccountContent.Visibility = isSignedIn ? Visibility.Collapsed : Visibility.Visible;
             SignedInProfileContent.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
             ProfileEmailText.Text = isSignedIn && !string.IsNullOrWhiteSpace(email) ? email : "";
-            ProfileIdText.Text = isSignedIn && !string.IsNullOrWhiteSpace(id) ? $"Account ID: {id}" : "Account ID: available after verification";
-            ProfileAddonCountText.Text = isSignedIn ? $"Synced media add-ons: {addonCount}" : "";
+            ProfileIdText.Text = isSignedIn && !string.IsNullOrWhiteSpace(id) ? id : "Available after verification";
+            ProfileAddonCountText.Text = isSignedIn ? addonCount.ToString(System.Globalization.CultureInfo.CurrentCulture) : "";
+            AccountStatusBanner.MaxWidth = isSignedIn ? double.PositiveInfinity : 580;
             if (isSignedIn && !string.IsNullOrWhiteSpace(email))
                 PrototypeSettings.SaveProfileCache(new AccountProfileCache(email, id ?? "", avatar, addonCount));
+        }
+
+        /// <summary>Arrange account cards against real available width, keeping narrow layouts vertically navigable.</summary>
+        private void ProfileManagementSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (e.NewSize.Width <= 0) return;
+            var wide = e.NewSize.Width >= 760;
+            ProfileActionsColumn.Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            ProfileManagementGrid.ColumnSpacing = wide ? 16 : 0;
+            ProfileManagementGrid.RowSpacing = wide ? 0 : 16;
+            Grid.SetColumn(ProfileActionsPanel, wide ? 1 : 0);
+            Grid.SetRow(ProfileActionsPanel, wide ? 0 : 1);
+        }
+
+        /// <summary>Keep avatar initials consistent between the account header and profile selector.</summary>
+        private static string GetProfileInitials(string name) =>
+            string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Take(2).Select(word => System.Globalization.StringInfo.GetNextTextElement(word))).ToUpperInvariant();
+
+        private void UpdateProfileDisplayName(string name)
+        {
+            ProfileNameText.Text = name;
+            var initials = GetProfileInitials(name);
+            ProfileAvatarInitialText.Text = initials;
+            ProfileInitialText.Text = initials;
         }
 
         /// <summary>

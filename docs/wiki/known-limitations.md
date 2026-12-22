@@ -9,7 +9,7 @@ Open Stream is actively developed. The following boundaries distinguish implemen
 | Remote playback | The default endpoint is deployment-specific and may require access to the developer's network; it is not a guaranteed public service |
 | Remote source selection | Review found that the prepared-URL cache omits file-selection filters and tracker overrides; different episodes in the same multi-file torrent can reuse a prior URL. Its cache also lacks a size limit. Fix pending |
 | Settings | Cache-size, local-files add-on and remote HTTPS controls currently persist preferences but do not wire them to runtime enforcement. Embedded storage limits are fixed by device |
-| Watch history | Local Continue Watching is device-wide, not isolated by Stremio account; account library and provider data are scoped separately |
+| Watch history | Stremio resume positions are imported into the selected profile and merged with device progress. Uploading playback progress and watched-episode state is not implemented; legacy signed-out history stays separate |
 | Torrent playback | Low peer throughput, unavailable pieces, cache limits or unsupported containers can cause stalls or failure; P2P can expose your IP and upload data |
 | Media compatibility | Not all codecs, containers, audio tracks, subtitle formats or playback rates are supported on every device |
 | Progress | Not all sources report a measurable buffer fraction; the app uses an indeterminate indicator when necessary |

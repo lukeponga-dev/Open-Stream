@@ -70,7 +70,67 @@ Check(multiProviderResults.Count == 2 &&
     multiProviderResults.Any(track => track.Provider == "test") &&
     multiProviderResults.Any(track => track.Provider == "other"), "Installed subtitle providers were not combined or isolated from failure");
 Check(multiProviderResults.Select(track => track.Url).Distinct().Count() == 2, "Expected unique tracks from both providers");
-Console.WriteLine("Add-on client and subtitle regression tests passed");
+// Profile payloads must remain Native AOT compatible and preserve server restrictions.
+var master = System.Text.Json.JsonSerializer.Deserialize("""
+    {"result":{"_id":"master","email":"example@example.test","premiumPrefs":{"userProfiles":{
+      "master":{"name":"Main","hasPin":true,"canManageAddons":true},
+      "child":{"name":"Family","hasPin":true,"canManageAddons":false},
+      "locked":{"name":"Locked","locked":true}}}}}
+    """, StremioJsonContext.Default.StremioUserEnvelope)!.Result!;
+var profiles = master.GetProfileChoices();
+Check(profiles.Count == 3 && profiles.Any(p => p.Id == "child" && p.HasPin) &&
+    profiles.Any(p => p.Id == "locked" && p.Locked), "Profile choices or PIN/lock flags lost");
+Check(master.CanManageAddons && master.ProfileName == "Main", "Main profile data not decoded");
+var child = System.Text.Json.JsonSerializer.Deserialize("""
+    {"result":{"_id":"child","parent_id":"master","premiumPrefs":{"userProfiles":{"child":{"name":"Family","canManageAddons":false}}}}}
+    """, StremioJsonContext.Default.StremioUserEnvelope)!.Result!;
+Check(!child.CanManageAddons && child.ProfileName == "Family", "Restricted child permissions not enforced");
+Check(new StremioUser { Id = "child", ParentId = "master" }.CanManageAddons == false, "Missing child permissions must deny writes");
+Check(new StremioUser { Id = "legacy" }.GetProfileChoices().Single().Id == "legacy", "Legacy account lost main profile");
+var auth = System.Text.Json.JsonSerializer.Serialize(new StremioProfileAuthRequest
+    { AuthKey = "fake", ProfileId = "child", Pin = "1234" }, StremioJsonContext.Default.StremioProfileAuthRequest);
+using var authJson = System.Text.Json.JsonDocument.Parse(auth);
+Check(authJson.RootElement.GetProperty("profileId").GetString() == "child" &&
+    authJson.RootElement.GetProperty("pin").GetString() == "1234" &&
+    authJson.RootElement.GetProperty("authKey").GetString() == "fake", "Profile authentication payload changed");
+Console.WriteLine("Add-on client, subtitle and profile payload regression tests passed");
+// Stremio resume imports keep millisecond conversion, episode identity and completion semantics.
+var remoteWatchedAt = DateTimeOffset.Parse("2026-12-20T10:00:00Z");
+var resumeItem = new StremioLibraryItem
+{
+    Id = "tt123", Name = "Fixture series", Type = "series", Temp = true, Removed = true,
+    ModifiedAt = remoteWatchedAt.AddDays(1),
+    State = new StremioLibraryItemState
+    {
+        VideoId = "tt123:1:2", TimeOffset = 120000, Duration = 2400000,
+        LastWatched = System.Text.Json.JsonSerializer.SerializeToElement(remoteWatchedAt)
+    }
+};
+var importedResume = WatchHistoryMerge.FromRemote(resumeItem)!;
+Check(importedResume.PositionSeconds == 120 && importedResume.DurationSeconds == 2400 &&
+    importedResume.VideoId == "tt123:1:2" && importedResume.UpdatedAt == remoteWatchedAt,
+    "Imported resume must preserve episode ID, convert milliseconds and use playback time");
+Check(WatchHistoryMerge.IsResumable(importedResume), "Valid remote resume must appear on Home");
+var completedResume = importedResume with { PositionSeconds = 0, UpdatedAt = remoteWatchedAt.AddMinutes(1) };
+Check(!WatchHistoryMerge.IsResumable(WatchHistoryMerge.Merge([completedResume], [importedResume]).Single()),
+    "A newer local completion must suppress stale server progress");
+var remoteRestart = importedResume with { UpdatedAt = remoteWatchedAt.AddMinutes(2) };
+Check(WatchHistoryMerge.IsResumable(WatchHistoryMerge.Merge([completedResume], [remoteRestart]).Single()),
+    "A fresh remote playback must replace an older local completion");
+var localNewer = importedResume with { PositionSeconds = 400, UpdatedAt = remoteWatchedAt.AddMinutes(3) };
+Check(WatchHistoryMerge.Merge([localNewer], [remoteRestart]).Single().PositionSeconds == 400,
+    "Newer local resume must survive synchronization");
+resumeItem.State.VideoId = null;
+Check(WatchHistoryMerge.FromRemote(resumeItem) is null, "Series resume must never guess an episode");
+resumeItem.Type = "movie";
+Check(WatchHistoryMerge.FromRemote(resumeItem)?.VideoId == resumeItem.Id, "Movie can use its title ID");
+resumeItem.Temp = false;
+Check(WatchHistoryMerge.FromRemote(resumeItem) is null, "Removed non-temporary records must not be imported");
+resumeItem.Removed = false;
+resumeItem.State.TimeOffset = 2500000;
+Check(WatchHistoryMerge.FromRemote(resumeItem) is null, "Invalid offset must not enter resume cache");
+Console.WriteLine("Stremio resume history merge regression tests passed");
+
 sealed class FakeHandler : HttpMessageHandler
 {
     public ConcurrentQueue<Uri> Requests { get; } = new();

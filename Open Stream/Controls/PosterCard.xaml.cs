@@ -89,10 +89,10 @@ public sealed partial class PosterCard : UserControl
     {
         _isFeatured = featured;
         Width = width;
-        PosterFrame.Width = width - 28;
+        PosterFrame.Width = Math.Max(1, width - 28);
         PosterFrame.Height = PosterFrame.Width * 1.42;
-        TitleText.FontSize = featured ? 21 : 20;
-        MetadataText.FontSize = featured ? 16 : 14;
+        TitleText.FontSize = featured ? 19 : Math.Clamp(width / 10, 14, 19);
+        MetadataText.FontSize = featured ? 15 : Math.Clamp(width / 13, 12, 14);
         TypeText.FontSize = featured ? 15 : 13;
         UpdateCardHeight();
     }
@@ -116,13 +116,12 @@ public sealed partial class PosterCard : UserControl
         // settings while animating the card's scale, glow and metadata together.
         IsPosterFocused = focused;
         var animationsEnabled = PrototypeSettings.GetPosterAnimationsEnabled();
-        var targetScale = focused && animationsEnabled ? 1.10 : 1;
+        var targetScale = focused && animationsEnabled ? 1.04 : 1;
         var targetOpacity = focused ? 1 : 0;
-        FocusDetails.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
-        FocusDetails.Opacity = focused && animationsEnabled ? 0 : targetOpacity;
-        TitleText.MaxLines = 2;
+        // Keep poster information visible and stable; animate only the artwork's focus cue.
+        TitleText.MaxLines = 1;
         TitleText.TextTrimming = TextTrimming.CharacterEllipsis;
-        Artwork.Opacity = focused ? 1 : 0.92;
+        Artwork.Opacity = 1;
         ProgressGlow.Opacity = focused && Item?.WatchProgress is not null ? 1 : 0;
         Canvas.SetZIndex(PosterFrame, focused ? 10 : 0);
 
@@ -131,7 +130,6 @@ public sealed partial class PosterCard : UserControl
         {
             PosterScale.ScaleX = PosterScale.ScaleY = targetScale;
             FocusAura.Opacity = FocusGlow.Opacity = FocusOutline.Opacity = targetOpacity;
-            FocusDetails.Opacity = targetOpacity;
             return;
         }
 
@@ -141,11 +139,8 @@ public sealed partial class PosterCard : UserControl
         AddAnimation(FocusAura, "Opacity", FocusAura.Opacity, targetOpacity);
         AddAnimation(FocusGlow, "Opacity", FocusGlow.Opacity, targetOpacity);
         AddAnimation(FocusOutline, "Opacity", FocusOutline.Opacity, targetOpacity);
-        AddAnimation(Artwork, "Opacity", Artwork.Opacity, focused ? 1 : 0.92);
         AddAnimation(ProgressGlow, "Opacity", ProgressGlow.Opacity,
             focused && Item?.WatchProgress is not null ? 1 : 0);
-        if (focused) AddAnimation(FocusDetails, "Opacity", 0, 1);
-        else FocusDetails.Opacity = 0;
         _animation.Begin();
     }
 

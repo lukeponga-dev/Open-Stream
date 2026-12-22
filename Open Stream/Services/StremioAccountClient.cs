@@ -25,6 +25,10 @@ namespace Open_Stream.Services;
 public sealed class StremioAccountClient
 {
     private const string CredentialResource = "StremioXboxPrototype.Session";
+    private const string MasterCredentialResource = "StremioXboxPrototype.MasterSession";
+    // Shared by pages, including DetailsPage; secrets never enter local settings.
+    private static StremioAccountSession? _activeSession;
+    private static StremioAccountSession? _masterSession;
     private const string AccountEmailKey = "StremioAccountEmail";
     private static readonly Uri ApiRoot = new("https://api.strem.io/api/");
     private static readonly Uri StremioWebRoot = new("https://www.strem.io/");
@@ -109,6 +113,7 @@ public sealed class StremioAccountClient
         ThrowIfApiError(envelope.Error);
         if (envelope.Result is null || string.IsNullOrWhiteSpace(envelope.Result.AuthKey))
             throw new InvalidDataException("Stremio login returned no session.");
+        ClearSession();
         SaveSession(envelope.Result.User?.Email ?? request.Email, envelope.Result.AuthKey);
         return envelope.Result;
     }
@@ -138,16 +143,78 @@ public sealed class StremioAccountClient
         try
         {
             var user = await GetUserAsync(session.AuthKey, cancellationToken);
-            var email = string.IsNullOrWhiteSpace(user.Email) ? session.Email : user.Email;
-            if (!string.Equals(email, session.Email, StringComparison.OrdinalIgnoreCase))
-                SaveSession(email, session.AuthKey);
-            return new StremioAccountSession(email, session.AuthKey, user);
+            // Keep the vault lookup keyed to the login email even when a child has no email.
+            return _activeSession = new StremioAccountSession(session.Email, session.AuthKey, user);
         }
         catch (StremioApiException exception) when (exception.IsAuthenticationFailure)
         {
             ClearSession();
             return null;
         }
+    }
+
+    /// <summary>Read the profile list with the master credential, not a child's auth key.</summary>
+    private async Task<StremioAccountSession> GetMasterSessionAsync(CancellationToken cancellationToken)
+    {
+        var active = TryGetSession() ?? throw new InvalidOperationException("Sign in first.");
+        var master = _masterSession ?? ReadCredential(MasterCredentialResource, active.Email) ?? active;
+        var user = await GetUserAsync(master.AuthKey, cancellationToken);
+        if (!string.IsNullOrWhiteSpace(user.ParentId))
+            throw new InvalidOperationException("Sign in to the main Stremio account to switch profiles.");
+        var activeUser = active.User ?? await GetUserAsync(active.AuthKey, cancellationToken);
+        if (activeUser.Id != user.Id && activeUser.ParentId != user.Id)
+            throw new InvalidOperationException("The saved main session does not match this profile. Sign in again.");
+        return new StremioAccountSession(active.Email, master.AuthKey, user);
+    }
+
+    public async Task<IReadOnlyList<StremioProfileChoice>> GetProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        var master = await GetMasterSessionAsync(cancellationToken);
+        return master.User!.GetProfileChoices();
+    }
+
+    /// <summary>Require Stremio to authenticate every selected profile, including a PIN-protected main profile.</summary>
+    public async Task<StremioAccountSession> SwitchProfileAsync(string profileId, string pin,
+        CancellationToken cancellationToken = default)
+    {
+        var master = await GetMasterSessionAsync(cancellationToken);
+        var choice = master.User!.GetProfileChoices().FirstOrDefault(profile => profile.Id == profileId);
+        if (choice is null || choice.Locked)
+            throw new InvalidOperationException("This Stremio profile is unavailable.");
+        if (choice.HasPin && string.IsNullOrWhiteSpace(pin))
+            throw new InvalidOperationException("Enter the profile PIN.");
+
+        var request = new StremioProfileAuthRequest
+        {
+            AuthKey = master.AuthKey,
+            ProfileId = profileId,
+            Pin = pin
+        };
+        var envelope = await PostAsync("premiumPrefs/authenticateProfile", request,
+            StremioJsonContext.Default.StremioProfileAuthRequest,
+            StremioJsonContext.Default.StremioLoginEnvelope, cancellationToken);
+        ThrowIfApiError(envelope.Error);
+        var result = envelope.Result;
+        if (result?.User is null || result.User.Id != profileId || string.IsNullOrWhiteSpace(result.AuthKey))
+            throw new InvalidDataException("Stremio did not authenticate the selected profile.");
+        if (profileId != master.User.Id && result.User.ParentId != master.User.Id)
+            throw new InvalidDataException("Stremio returned a profile outside the signed-in account.");
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // Only commit the switch after successful authentication and identity checks.
+        // The master credential is retained in the vault solely for future PIN-checked switches.
+        if (profileId != master.User.Id)
+        {
+            _masterSession = master;
+            SaveCredential(MasterCredentialResource, master.Email, master.AuthKey);
+        }
+        else
+        {
+            _masterSession = null;
+            RemoveCredentials(MasterCredentialResource);
+        }
+        SaveSession(master.Email, result.AuthKey);
+        return _activeSession = new StremioAccountSession(master.Email, result.AuthKey, result.User);
     }
 
     /// <summary>
@@ -189,7 +256,7 @@ public sealed class StremioAccountClient
             StremioJsonContext.Default.StremioDatastoreEnvelope, cancellationToken);
         ThrowIfApiError(envelope.Error);
         if (envelope.Result is not JsonElement result || result.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
-            return Array.Empty<StremioLibraryItem>();
+            throw new InvalidOperationException("Stremio returned an incomplete library response.");
 
         JsonElement items = result;
         if (result.ValueKind == JsonValueKind.Object)
@@ -197,9 +264,9 @@ public sealed class StremioAccountClient
             if (result.TryGetProperty("items", out var itemsElement)) items = itemsElement;
             else if (result.TryGetProperty("data", out var dataElement)) items = dataElement;
         }
-        if (items.ValueKind != JsonValueKind.Array) return Array.Empty<StremioLibraryItem>();
+        if (items.ValueKind != JsonValueKind.Array) throw new InvalidOperationException("Stremio returned an incomplete library response.");
         return JsonSerializer.Deserialize(items.GetRawText(), StremioJsonContext.Default.ListStremioLibraryItem)
-            ?? new List<StremioLibraryItem>();
+            ?? throw new InvalidOperationException("Stremio returned an invalid library payload.");
     }
 
     /// <summary>
@@ -243,12 +310,9 @@ public sealed class StremioAccountClient
     {
         try
         {
+            if (_activeSession is not null) return _activeSession;
             var email = ApplicationData.Current.LocalSettings.Values[AccountEmailKey] as string;
-            if (string.IsNullOrWhiteSpace(email)) return null;
-
-            var credential = new PasswordVault().Retrieve(CredentialResource, email);
-            credential.RetrievePassword();
-            return new StremioAccountSession(email, credential.Password);
+            return string.IsNullOrWhiteSpace(email) ? null : _activeSession = ReadCredential(CredentialResource, email);
         }
         catch (Exception exception) when (IsCredentialStorageUnavailable(exception))
         {
@@ -261,7 +325,8 @@ public sealed class StremioAccountClient
     /// </summary>
     private static void SaveSession(string email, string authKey)
     {
-        ClearSession();
+        _activeSession = new StremioAccountSession(email, authKey);
+        RemoveCredentials(CredentialResource);
         try
         {
             new PasswordVault().Add(new PasswordCredential(CredentialResource, email, authKey));
@@ -284,16 +349,43 @@ public sealed class StremioAccountClient
     /// </summary>
     private static void ClearSession()
     {
+        _activeSession = null;
+        _masterSession = null;
+        RemoveCredentials(CredentialResource);
+        RemoveCredentials(MasterCredentialResource);
+        try { ApplicationData.Current.LocalSettings.Values.Remove(AccountEmailKey); }
+        catch (Exception exception) when (IsCredentialStorageUnavailable(exception)) { }
+    }
+
+    private static StremioAccountSession? ReadCredential(string resource, string email)
+    {
+        try
+        {
+            var credential = new PasswordVault().Retrieve(resource, email);
+            credential.RetrievePassword();
+            return new StremioAccountSession(email, credential.Password);
+        }
+        catch (Exception exception) when (IsCredentialStorageUnavailable(exception)) { return null; }
+    }
+
+    private static void RemoveCredentials(string resource)
+    {
         try
         {
             var vault = new PasswordVault();
-            foreach (var credential in vault.FindAllByResource(CredentialResource))
-                vault.Remove(credential);
+            foreach (var credential in vault.FindAllByResource(resource)) vault.Remove(credential);
         }
         catch (Exception exception) when (IsCredentialStorageUnavailable(exception)) { }
+    }
 
-        try { ApplicationData.Current.LocalSettings.Values.Remove(AccountEmailKey); }
-        catch (Exception exception) when (IsCredentialStorageUnavailable(exception)) { }
+    private static void SaveCredential(string resource, string email, string authKey)
+    {
+        RemoveCredentials(resource);
+        try { new PasswordVault().Add(new PasswordCredential(resource, email, authKey)); }
+        catch (Exception exception) when (IsCredentialStorageUnavailable(exception))
+        {
+            DiagnosticsService.Current.Warn("account", "Profile switching will require signing in again after restarting.");
+        }
     }
 
     /// <summary>

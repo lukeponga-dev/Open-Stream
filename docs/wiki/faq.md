@@ -26,7 +26,7 @@ During playback, use Gamepad Y or CC to open subtitle options, or the gear to op
 
 ## Where is my saved library?
 
-Open **My library**. Save titles from their details pages. If signed in, use **Sync account** to refresh library changes. Continue Watching represents device-local saved progress separately and currently is not isolated by signed-in account.
+Open **My library**. Save titles from their details pages. If signed in, use **Sync account** to refresh library changes. Continue Watching combines imported Stremio resume positions with the selected profile's local progress. Playback progress is not yet uploaded. Switch profiles from the Profile page; legacy device history remains available when signed out.
 
 ## Which Xbox versions are supported?
 

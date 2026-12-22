@@ -51,7 +51,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         </Style>
     </Page.Resources>
 
-    <Grid Background="#0B0F14" KeyDown="DetailsPageKeyDown" XYFocusKeyboardNavigation="Enabled">
+    <Grid Background="#0B0F14" SizeChanged="DetailsViewportSizeChanged" KeyDown="DetailsPageKeyDown" XYFocusKeyboardNavigation="Enabled">
         <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity="0.38" />
         <Rectangle IsHitTestVisible="False">
             <Rectangle.Fill>
@@ -108,7 +108,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     <TextBlock x:Name="DescriptionText" Foreground="White" Opacity="0.88"
                                FontSize="15" LineHeight="19" TextWrapping="Wrap"
                                MaxLines="2" TextTrimming="CharacterEllipsis" />
-                    <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,5,0,0">
+                    <StackPanel x:Name="DetailsActions" Orientation="Horizontal" Spacing="14" Margin="0,5,0,0">
                         <Button x:Name="LoadStreamsButton" Content="Play" 
                                 Background="#00B4FF" Foreground="White"
                                 BorderBrush="#65D5FF" BorderThickness="2"

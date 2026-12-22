@@ -40,7 +40,12 @@ namespace Open_Stream.Services
             ct.ThrowIfCancellationRequested();
             return Task.FromResult(Collection);
         }
-        public Task SetAddonCollectionAsync(string key, List<StremioAddonDescriptor> items, CancellationToken ct) => Task.CompletedTask;
+        public int SetCalls { get; private set; }
+        public Task SetAddonCollectionAsync(string key, List<StremioAddonDescriptor> items, CancellationToken ct)
+        {
+            SetCalls++;
+            return Task.CompletedTask;
+        }
     }
     public sealed class StremioAddonClient
     {

@@ -19,12 +19,12 @@ internal static class AccountAddonSync
     /// Synchronize the account collection with the remote service.
     /// </summary>
     public static async Task<int> SyncAsync(StremioAccountClient accountClient,
-        StremioAddonClient addonClient, string accountId, string authKey, CancellationToken cancellationToken)
+        StremioAddonClient addonClient, string accountId, string authKey, CancellationToken cancellationToken, bool allowWrites = true)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var descriptors = (await accountClient.GetAddonCollectionAsync(authKey, cancellationToken)).ToList();
         // Pending removals take precedence over the downloaded account collection.
-        var removedUrls = PrototypeSettings.GetRemovedAddonUrls(accountId);
+        var removedUrls = allowWrites ? PrototypeSettings.GetRemovedAddonUrls(accountId) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var changed = descriptors.RemoveAll(item => removedUrls.Contains(item.TransportUrl.TrimEnd('/'))) > 0;
         var urls = descriptors.Select(item => item.TransportUrl.TrimEnd('/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var priorStream = PrototypeSettings.GetStreamAddons(accountId);
@@ -32,7 +32,7 @@ internal static class AccountAddonSync
         var streamAddons = new List<AddonEndpoint>();
         var metadataAddons = new List<AddonEndpoint>();
         // Upload locally configured providers that are absent from the remote collection.
-        foreach (var addon in priorStream)
+        foreach (var addon in priorStream.Where(_ => allowWrites))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var url = addon.ManifestUri.AbsoluteUri;
@@ -84,11 +84,11 @@ internal static class AccountAddonSync
         PrototypeSettings.SetStreamAddons(streamAddons, accountId);
         PrototypeSettings.SetMetadataAddons(metadataAddons, accountId);
         // Send a remote collection update only when local additions or removals changed it.
-        if (changed)
+        if (allowWrites && changed)
             await accountClient.SetAddonCollectionAsync(authKey, descriptors, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         // Acknowledge removals only after the required remote update succeeds.
-        PrototypeSettings.ClearRemovedAddons(accountId);
+        if (allowWrites) PrototypeSettings.ClearRemovedAddons(accountId);
 
         return streamAddons.Count;
     }

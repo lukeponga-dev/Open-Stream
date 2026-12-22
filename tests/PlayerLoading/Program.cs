@@ -144,4 +144,13 @@ Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(0, -1) is null, "Vi
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(1, -1) == 0, "Late audio track must be selected");
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(2, 9) == 0, "Removed audio track must recover");
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(3, 2) is null, "User-selected audio track must survive buffering");
-Console.WriteLine("Player loading, command interop and UI structure regression tests passed");
+// Exercise window widths in effective pixels; wrapped posters must fit available space.
+foreach (var (width, expectedColumns) in new[] { (280d, 1), (320d, 2), (480d, 3), (720d, 4), (960d, 4), (1280d, 5) })
+{
+    var columns = Open_Stream.Services.TvLayout.GetHomeGridColumnCount(width);
+    var cardWidth = Open_Stream.Services.TvLayout.GetHomeGridCardWidth(width);
+    Check(columns == expectedColumns, $"Unexpected grid column count at {width}px");
+    Check(cardWidth > 0 && columns * cardWidth + (columns - 1) * 28 <= width + 0.01,
+        $"Poster grid overflow at {width}px");
+}
+Console.WriteLine("Player loading, command interop, responsive layout and UI structure regression tests passed");

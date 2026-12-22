@@ -27,6 +27,37 @@ public class StremioAuthenticatedRequest
     public string AuthKey { get; set; } = "";
 }
 
+// The upstream profile-switch endpoint uses the master session, profile ID and PIN.
+public sealed class StremioProfileAuthRequest : StremioAuthenticatedRequest
+{
+    [JsonPropertyName("type")]
+    public string Type { get; set; } = "AuthenticateProfile";
+    [JsonPropertyName("profileId")]
+    public string ProfileId { get; set; } = "";
+    [JsonPropertyName("pin")]
+    public string Pin { get; set; } = "";
+}
+
+public sealed class StremioProfilePreferences
+{
+    [JsonPropertyName("userProfiles")]
+    public Dictionary<string, StremioProfileData>? UserProfiles { get; set; }
+}
+
+public sealed class StremioProfileData
+{
+    [JsonPropertyName("name")]
+    public string? Name { get; set; }
+    [JsonPropertyName("hasPin")]
+    public bool HasPin { get; set; }
+    [JsonPropertyName("canManageAddons")]
+    public bool? CanManageAddons { get; set; }
+    [JsonPropertyName("locked")]
+    public bool Locked { get; set; }
+}
+
+public sealed record StremioProfileChoice(string Id, string Name, bool HasPin, bool Locked);
+
 public sealed class StremioAddonCollectionRequest : StremioAuthenticatedRequest
 {
     [JsonPropertyName("update")]
@@ -89,6 +120,36 @@ public sealed class StremioUser
     public string Email { get; set; } = "";
     [JsonPropertyName("avatar")]
     public string? Avatar { get; set; }
+    [JsonPropertyName("parent_id")]
+    public string? ParentId { get; set; }
+    [JsonPropertyName("premiumPrefs")]
+    public StremioProfilePreferences? PremiumPrefs { get; set; }
+
+    // A child cannot acquire add-on management permission from a missing field.
+    [JsonIgnore]
+    public bool CanManageAddons => string.IsNullOrWhiteSpace(ParentId) ||
+        (PremiumPrefs?.UserProfiles?.GetValueOrDefault(Id)?.CanManageAddons == true);
+
+    [JsonIgnore]
+    public string? ProfileName => PremiumPrefs?.UserProfiles?.GetValueOrDefault(Id)?.Name;
+
+    public IReadOnlyList<StremioProfileChoice> GetProfileChoices()
+    {
+        var result = new List<StremioProfileChoice>();
+        if (PremiumPrefs?.UserProfiles is { } profiles)
+        {
+            foreach (var entry in profiles)
+                if (!string.IsNullOrWhiteSpace(entry.Key) && entry.Value is not null)
+                    result.Add(new StremioProfileChoice(entry.Key,
+                        string.IsNullOrWhiteSpace(entry.Value.Name)
+                            ? (entry.Key == Id ? "Main profile" : "Profile")
+                            : entry.Value.Name, entry.Value.HasPin, entry.Value.Locked));
+        }
+        // Legacy accounts have no userProfiles collection.
+        if (!string.IsNullOrWhiteSpace(Id) && result.All(choice => choice.Id != Id))
+            result.Insert(0, new StremioProfileChoice(Id, "Main profile", false, false));
+        return result;
+    }
 }
 
 public sealed record StremioAccountSession(string Email, string AuthKey, StremioUser? User = null);

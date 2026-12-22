@@ -7,7 +7,7 @@ The following matrix reflects the working tree reviewed on 22 December 2026, bas
 | Discovery | Home catalogues, search, title details and episodes | Source reviewed; provider metadata fallback tested; full UI workflow pending |
 | Add-ons | Import compatible manifests, retrieve streams, filter duplicates, and fall back when metadata is incomplete | Resource URI and fallback regression suite passed |
 | Account | Stremio credentials, browser-based Facebook sign-in, stored session restoration, add-on and library sync | Add-on sync resilience tests passed; live sign-in, Facebook callback and full library sync pending |
-| My library | Save/remove titles, empty-state visibility, locally retained progress and Continue Watching | Empty/populated library and visibility regression suite passed; end-to-end resume pending |
+| My library | Save/remove titles, empty-state visibility, profile-scoped local progress, imported Stremio resume positions and Continue Watching | Empty/populated library and visibility regression suite passed; end-to-end resume pending |
 | Direct playback | Open supported HTTP(S) media with the native player | Implemented; authorised hosted HTTPS playback and seeking confirmed by owner; updated Playback Lab default requires in-app retest |
 | Remote torrent playback | Use a reachable configured Stremio-compatible service | Implemented; current end-to-end server playback pending |
 | On-device torrent playback | Embedded MonoTorrent engine, bounded cache and read-ahead | TorrentBuffer and TorrentDecoder passed; synthetic MP4 loopback playback and seeking verified on Windows; physical Xbox playback confirmed by owner; public swarm coverage remains limited |

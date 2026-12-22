@@ -1,4 +1,4 @@
-﻿# OpenStream TV Privacy Policy
+# OpenStream TV Privacy Policy
 
 Effective date: 9 December 2026
 
@@ -8,7 +8,7 @@ Publisher: Kiwi Cloud, New Zealand
 OpenStream TV is an independent Windows and Xbox media client, not affiliated with or endorsed by Stremio. Depending on the features used, the app may process account email, identifiers, profile information, authentication credentials, session tokens, add-on configurations, searches, content selections, viewing progress, library information, preferences, server addresses and technical diagnostics.
 
 ## Authentication
-Email and password credentials are transmitted to Stremio for authentication. Returned session credentials are stored using Windows Credential Locker where available. Facebook authentication and account registration use external Stremio web pages. Facebook passwords are not entered directly into OpenStream TV. Stremio and Facebook govern their own account processing.
+Email and password credentials are transmitted to Stremio for authentication. Profile PINs are transmitted only to Stremio for profile authentication and are not stored by Open Stream. Returned active-profile and main-account session credentials are stored using Windows Credential Locker where available. Facebook authentication and account registration use external Stremio web pages. Facebook passwords are not entered directly into OpenStream TV. Stremio and Facebook govern their own account processing.
 
 ## Purposes
 Information is used for authentication, session restoration, add-on synchronisation, content discovery, search, playback, viewing progress, preferences, troubleshooting and support.
@@ -20,7 +20,7 @@ Configured add-ons, streaming servers and authentication providers may receive I
 When enabled, voice search may access the microphone through Windows speech recognition. Microsoft may process voice input according to its privacy practices. Microphone permissions can be managed in device settings.
 
 ## Storage and security
-Preferences, cached profile information, viewing progress and diagnostics may be stored locally. Supported operating system credential storage is used for session credentials where available. Kiwi Cloud aims to apply reasonable safeguards; no storage or transmission method guarantees absolute security.
+Preferences, cached profile information, viewing progress and diagnostics may be stored locally. Signed-in account sync downloads Stremio resume positions into a profile-specific local cache; Open Stream does not yet upload device playback progress to Stremio. Supported operating system credential storage is used for session credentials where available. Kiwi Cloud aims to apply reasonable safeguards; no storage or transmission method guarantees absolute security.
 
 ## Retention and deletion
 Local information may remain until removed or replaced. Users can sign out, remove add-ons, clear application data through supported device settings or uninstall the app. Uninstalling does not delete information held by third parties. Stremio account deletion must be managed through Stremio. Kiwi Cloud aims to retain information under its control only as long as reasonably necessary or legally required.

@@ -13,6 +13,7 @@ namespace  Open_Stream.Models;
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(StremioLoginRequest))]
 [JsonSerializable(typeof(StremioAuthenticatedRequest))]
+[JsonSerializable(typeof(StremioProfileAuthRequest))]
 [JsonSerializable(typeof(StremioAddonCollectionRequest))]
 [JsonSerializable(typeof(StremioAddonCollectionSetRequest))]
 [JsonSerializable(typeof(StremioDatastoreRequest))]
@@ -32,5 +33,6 @@ namespace  Open_Stream.Models;
 [JsonSerializable(typeof(List<MetaItem>))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(WatchProgress))]
+[JsonSerializable(typeof(List<WatchProgress>))]
 [JsonSerializable(typeof(AccountLibrary))]
 internal sealed partial class StremioJsonContext : JsonSerializerContext;

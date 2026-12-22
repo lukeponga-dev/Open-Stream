@@ -41,7 +41,36 @@ try
     throw new Exception("Cached manifest ignored cancellation");
 }
 catch (OperationCanceledException) { }
-Console.WriteLine("Add-on client regression tests passed");
+var subtitleAddon = new AddonEndpoint("test", new Uri("https://subtitles.example/config/manifest.json?token=abc"));
+var subtitles = await client.GetSubtitlesAsync(subtitleAddon, "series", "tt123:1:2",
+    new StreamBehaviorHints { Filename = "Episode 2.mkv", VideoSize = 123 });
+Check(subtitles.Count == 1 && subtitles[0].Lang == "eng" && subtitles[0].Provider == "test", "External subtitle response not parsed or invalid URL accepted");
+Check(handler.Requests.Any(u => u.AbsolutePath.Contains("subtitles/series/tt123", StringComparison.Ordinal)
+    && u.AbsoluteUri.Contains("videoSize=123") && u.AbsoluteUri.Contains("filename=Episode%202.mkv")
+    && u.Query == "?token=abc"), "Subtitle request lost episode, video hints or config");
+var fallback = await client.GetSubtitlesAsync(subtitleAddon, "series", "tt123:1:3",
+    new StreamBehaviorHints { Filename = "unmatched.mkv" });
+Check(fallback.Count == 1, "Subtitle lookup did not retry by title ID");
+Check(handler.Requests.Any(u => u.AbsolutePath.Contains("tt123%3A1%3A3.json") || u.AbsolutePath.Contains("tt123:1:3.json")), "Unhinted subtitle fallback request missing");
+var invalidId = await client.GetSubtitlesAsync(subtitleAddon, "movie", "tt123", null);
+Check(invalidId.Count == 0, "Subtitle manifest type restriction ignored");
+
+var srt = SubtitleText.Parse("1\r\n00:00:01,000 --> 00:00:03,000\r\n<i>Hello</i>\r\n\r\n2\r\n00:00:04,000 --> 00:00:05,000\r\nWorld");
+Check(srt.Count == 2 && SubtitleText.At(srt, TimeSpan.FromSeconds(2)) == "Hello", "SRT cue parsing failed");
+Check(SubtitleText.At(srt, TimeSpan.FromSeconds(3)) == "" && SubtitleText.At(srt, TimeSpan.FromSeconds(4.5)) == "World", "Subtitle seeking or boundaries failed");
+var vtt = SubtitleText.Parse("WEBVTT\n\n00:01.000 --> 00:03.000 align:center\nHello &amp; goodbye");
+Check(SubtitleText.At(vtt, TimeSpan.FromSeconds(2)) == "Hello & goodbye", "WebVTT cue parsing failed");
+var multiProviderResults = new List<SubtitleItem>();
+await foreach (var tracks in client.GetInstalledSubtitlesAsync(
+    [subtitleAddon, subtitleAddon, new("other", new Uri("https://other-subtitles.example/manifest.json")),
+        new("offline", new Uri("https://bad.example/manifest.json"))],
+    "series", "tt123:1:2", null))
+    multiProviderResults.AddRange(tracks);
+Check(multiProviderResults.Count == 2 &&
+    multiProviderResults.Any(track => track.Provider == "test") &&
+    multiProviderResults.Any(track => track.Provider == "other"), "Installed subtitle providers were not combined or isolated from failure");
+Check(multiProviderResults.Select(track => track.Url).Distinct().Count() == 2, "Expected unique tracks from both providers");
+Console.WriteLine("Add-on client and subtitle regression tests passed");
 sealed class FakeHandler : HttpMessageHandler
 {
     public ConcurrentQueue<Uri> Requests { get; } = new();
@@ -54,7 +83,15 @@ sealed class FakeHandler : HttpMessageHandler
         const string manifest = """{"id":"test","version":"1.0.0","name":"test","resources":["meta"],"types":["series"],"idPrefixes":["tt"]}""";
         const string empty = """{"meta":{"id":"tt123","type":"series","name":"empty","videos":[]}}""";
         const string episodes = """{"meta":{"id":"tt123","type":"series","name":"good","videos":[{"id":"tt123:1:1","season":1,"episode":1}]}}""";
-        var body = uri.AbsolutePath.EndsWith("manifest.json") ? manifest : uri.Host == "good.example" ? episodes : empty;
+        const string subtitleManifest = """{"id":"test","version":"1.0.0","name":"test","resources":[{"name":"subtitles","types":["series"],"idPrefixes":["tt"]}],"types":["series"]}""";
+        const string subtitleResponse = """{"subtitles":[{"id":"1","url":"https://example.test/test.srt","lang":"eng"},{"id":"2","url":"file:///bad","lang":"eng"}]}""";
+        var body = uri.Host == "other-subtitles.example"
+            ? (uri.AbsolutePath.EndsWith("manifest.json") ? subtitleManifest.Replace("\"name\":\"test\"", "\"name\":\"other\"") :
+                subtitleResponse.Replace("https://example.test/test.srt", "https://example.test/other.srt"))
+            : uri.Host == "subtitles.example"
+            ? (uri.AbsolutePath.EndsWith("manifest.json") ? subtitleManifest :
+                uri.AbsolutePath.Contains("filename=unmatched.mkv") ? """{"subtitles":[]}""" : subtitleResponse)
+            : uri.AbsolutePath.EndsWith("manifest.json") ? manifest : uri.Host == "good.example" ? episodes : empty;
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
     }
 }

@@ -431,6 +431,20 @@ public sealed class VideoItem
     }
 }
 
+public sealed class SubtitleResponse
+{
+    [JsonPropertyName("subtitles")] public List<SubtitleItem> Subtitles { get; set; } = new();
+}
+
+public sealed class SubtitleItem
+{
+    [JsonPropertyName("id")] public string Id { get; set; } = "";
+    [JsonPropertyName("url")] public string Url { get; set; } = "";
+    [JsonPropertyName("lang")] public string Lang { get; set; } = "";
+    [JsonPropertyName("label")] public string? Label { get; set; }
+    [JsonIgnore] public string Provider { get; set; } = "";
+}
+
 public sealed class StreamResponse
 {
     [JsonPropertyName("streams")]
@@ -439,6 +453,8 @@ public sealed class StreamResponse
 
 public sealed class StreamItem
 {
+    [JsonPropertyName("subtitles")] public List<SubtitleItem> Subtitles { get; set; } = new();
+
     [JsonPropertyName("name")]
     public string? Name { get; set; }
 
@@ -723,5 +739,5 @@ public sealed record WatchProgress(MetaItem Item, string VideoId, double Positio
     public string RemainingText => $"{Math.Max(1, (int)Math.Ceiling((DurationSeconds - PositionSeconds) / 60))} min left";
 }
 
-public sealed record PlaybackRequest(Uri Uri, string Title, string Source, MetaItem? Item = null, string? VideoId = null);
+public sealed record PlaybackRequest(Uri Uri, string Title, string Source, MetaItem? Item = null, string? VideoId = null, StreamItem? Stream = null);
 public sealed record StreamPlaybackRequest(StreamItem Stream, Uri? ServiceUri, string Title, MetaItem? Item = null, string? VideoId = null);

@@ -433,7 +433,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <Border x:Name="AddProviderForm" Visibility="Collapsed" Background="#101A28"
                                     BorderBrush="#34465C" BorderThickness="1" CornerRadius="14" Padding="20">
                                     <StackPanel Spacing="12">
-                                        <TextBlock Text="Import stream add-on manifest" FontSize="23" FontWeight="SemiBold" />
+                                        <TextBlock Text="Import stream or subtitle add-on manifest" FontSize="23" FontWeight="SemiBold" />
                                         <TextBlock Text="Paste compatible add-on manifest URLs. Providers are validated before they are saved."
                                                FontSize="16" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
                                         <TextBox x:Name="AddonUrlsBox" Header="Manifest URLs" PlaceholderText="https://example.com/manifest.json"

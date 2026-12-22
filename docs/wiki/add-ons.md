@@ -1,6 +1,6 @@
 # Add-ons and accounts
 
-Add-ons provide catalogue, metadata or stream information. Open Stream is a client and does not host content. The resources available depend on the providers you configure.
+Add-ons provide catalogue, metadata, stream or subtitle information. Open Stream is a client and does not host content. The resources available depend on the providers you configure.
 
 ## Sync from Stremio
 
@@ -16,6 +16,10 @@ The app attempts to restore your saved session. Your library and providers are a
 Open **Add-ons**, choose the import/provider configuration action, and enter a trusted compatible HTTPS manifest address. Select **Import providers** to save it. Use the provider's documented manifest address, including any required path or configuration parameters.
 
 Do not enter passwords into untrusted providers, share private configured URLs, or use providers that distribute media without authorisation.
+
+## Subtitle add-ons
+
+Import a trusted compatible manifest advertising the Stremio `subtitles` resource, or sync subtitle add-ons from your account. Start a video and press Gamepad Y to select a subtitle. External plain-text SRT and WebVTT files are supported; the selected file is downloaded separately from the video. See [Playback](playback.md).
 
 ## When an add-on is not working
 

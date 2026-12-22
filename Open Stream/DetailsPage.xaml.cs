@@ -856,7 +856,7 @@ public sealed partial class DetailsPage : Page
             stream.Resolution.PlaybackUri is not null)
         {
             OpenPlayer(new PlaybackRequest(stream.Resolution.PlaybackUri, _item.Name,
-                stream.Provider, _item, selectedVideoId));
+                stream.Provider, _item, selectedVideoId, stream));
             return;
         }
 

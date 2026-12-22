@@ -26,6 +26,7 @@ namespace Open_Stream.Services;
 public sealed class StremioAddonClient
 {
     public static readonly Uri CinemetaManifest = new("https://v3-cinemeta.strem.io/manifest.json");
+    public static readonly Uri OpenSubtitlesManifest = new("https://opensubtitles-v3.strem.io/manifest.json");
     private static readonly HttpClient DefaultHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
     private readonly HttpClient _http;
 
@@ -144,6 +145,73 @@ public sealed class StremioAddonClient
             stream.Resolution = StreamResolver.Resolve(stream);
         }
         return response.Streams;
+    }
+
+    /// <summary>Requests external subtitles for the exact movie or episode ID.</summary>
+    public async Task<IReadOnlyList<SubtitleItem>> GetSubtitlesAsync(
+        AddonEndpoint addon, string type, string videoId, StreamBehaviorHints? hints,
+        CancellationToken cancellationToken = default)
+    {
+        var manifest = await GetManifestAsync(addon.ManifestUri, cancellationToken);
+        if (!SupportsResource(manifest, "subtitles", type, videoId))
+            return Array.Empty<SubtitleItem>();
+
+        // Only forward actual video hints; never invent a file hash or size.
+        var extras = new List<string>();
+        if (!string.IsNullOrWhiteSpace(hints?.VideoHash))
+            extras.Add("videoHash=" + Uri.EscapeDataString(hints.VideoHash));
+        if (hints?.VideoSize is long size && size > 0)
+            extras.Add("videoSize=" + size.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (!string.IsNullOrWhiteSpace(hints?.Filename))
+            extras.Add("filename=" + Uri.EscapeDataString(hints.Filename));
+        var extra = extras.Count == 0 ? "" : "/" + string.Join("&", extras);
+        var uri = BuildResourceUri(addon.ManifestUri,
+            $"subtitles/{type}/{Uri.EscapeDataString(videoId)}{extra}.json");
+        var response = await GetAsync(uri, StremioJsonContext.Default.SubtitleResponse, "subtitles", cancellationToken);
+        // A provider can return no exact file match despite having subtitles for the title.
+        // Retry once by ID without file-specific hints before reporting an empty result.
+        if ((response.Subtitles?.Count ?? 0) == 0 && extra.Length > 0)
+        {
+            uri = BuildResourceUri(addon.ManifestUri,
+                $"subtitles/{type}/{Uri.EscapeDataString(videoId)}.json");
+            response = await GetAsync(uri, StremioJsonContext.Default.SubtitleResponse, "subtitles", cancellationToken);
+        }
+        var results = (response.Subtitles ?? new()).Where(item => item is not null &&
+            Uri.TryCreate(item.Url, UriKind.Absolute, out var url) &&
+            url.Scheme is "http" or "https").ToList();
+        foreach (var item in results) item.Provider = manifest.Name;
+        return results;
+    }
+
+    /// <summary>Queries installed add-ons independently and yields each completed provider.</summary>
+    public async IAsyncEnumerable<IReadOnlyList<SubtitleItem>> GetInstalledSubtitlesAsync(
+        IEnumerable<AddonEndpoint> addons, string type, string videoId, StreamBehaviorHints? hints,
+        [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        // Do not let a slow or failed add-on hide tracks from healthy providers.
+        var pending = addons.DistinctBy(addon => addon.ManifestUri.AbsoluteUri)
+            .Select(async addon =>
+            {
+                try
+                {
+                    return await GetSubtitlesAsync(addon, type, videoId, hints, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+                catch (Exception exception)
+                {
+                    DiagnosticsService.Current.Warn("subtitles", $"Provider {addon.ManifestUri.Host} failed: {exception.GetType().Name}");
+                    return Array.Empty<SubtitleItem>();
+                }
+            }).ToList();
+        while (pending.Count > 0)
+        {
+            var completed = await Task.WhenAny(pending);
+            pending.Remove(completed);
+            var tracks = await completed;
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return tracks;
+        }
     }
 
     /// <summary>

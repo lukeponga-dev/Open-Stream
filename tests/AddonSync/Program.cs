@@ -52,4 +52,10 @@ try
 catch (OperationCanceledException) { }
 Check(PrototypeSettings.Stream.Count == 0 && ReferenceEquals(PrototypeSettings.Meta, originalMeta), "Cancelled sync modified local collections");
 PrototypeSettings.Stream = originalStreams;
+var subtitle = new Uri("https://subtitles.example/manifest.json");
+PrototypeSettings.Stream = [];
+client.Collection = [new() { TransportUrl = subtitle.AbsoluteUri,
+    Manifest = new() { Name = "subtitles", Resources = [Resource("{\"name\":\"subtitles\"}")] } }];
+count = await AccountAddonSync.SyncAsync(client, addonClient, "account", "key", CancellationToken.None);
+Check(count == 1 && PrototypeSettings.Stream.Any(a => a.ManifestUri == subtitle), "Subtitle-only provider was discarded during account sync");
 Console.WriteLine("Account add-on sync regression tests passed");

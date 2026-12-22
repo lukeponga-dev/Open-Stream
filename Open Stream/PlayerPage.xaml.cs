@@ -81,6 +81,8 @@ public sealed partial class PlayerPage : Page
         ControllerHintText.FontSize = e.NewSize.Width < 760 ? 12 : e.NewSize.Width < 1200 ? 14 : 16;
         BackSourcesButton.Margin = new Thickness(layout.HorizontalInset, layout.VerticalInset, 0, 0);
         BackSourcesButton.FontSize = e.NewSize.Width < 760 ? 14 : 17;
+        SubtitlesButton.Margin = new Thickness(0, insets.Top, insets.Right, 0);
+        SubtitlesButton.FontSize = e.NewSize.Width < 760 ? 14 : 16;
         // Use effective viewport dimensions so compact windows and TV scaling have the same readable hierarchy.
         var compact = e.NewSize.Width < 760 || e.NewSize.Height < 540;
         LoadingTitle.FontSize = compact ? 25 : Math.Clamp(e.NewSize.Width * 0.035, 32, 42);
@@ -109,6 +111,7 @@ public sealed partial class PlayerPage : Page
         _request = e.Parameter as PlaybackRequest;
         var pending = e.Parameter as StreamPlaybackRequest;
         if (_request is null && pending is null) return;
+        ResetSubtitleSession();
         _viewModel.Active = true;
         _viewModel.MediaReady = _viewModel.Completed = false;
         var opening = new CancellationTokenSource();
@@ -166,6 +169,8 @@ public sealed partial class PlayerPage : Page
             _nativeOpenTimer.Restart();
             Player.AutoPlay = true;
             Player.Source = _playbackItem;
+            // Discovery starts after opening the player and never delays playback.
+            _ = DiscoverSubtitlesAsync(pending?.Stream ?? _request.Stream);
         }
         catch (OperationCanceledException) when (opening.IsCancellationRequested) { }
         catch (OperationCanceledException)
@@ -194,6 +199,7 @@ public sealed partial class PlayerPage : Page
         _nativeOpenTimer.Reset();
         _progressTimer.Stop();
         _viewModel.Active = false;
+        ResetSubtitleSession();
         _opening?.Cancel();
         _overlayTimer?.Stop();
         HideLoadingScreen();
@@ -302,6 +308,7 @@ public sealed partial class PlayerPage : Page
         _overlayTimer?.Stop();
         SaveProgress();
         _viewModel.Active = false;
+        ResetSubtitleSession();
         _opening?.Cancel();
         _viewModel.MediaReady = false;
         _nativeOpenTimer.Reset();
@@ -595,10 +602,11 @@ public sealed partial class PlayerPage : Page
         }
 
         SubtitleTrackOptions.Children.Clear();
-        var offButton = CreateOptionButton("Off", _selectedSubtitleTrack < 0);
+        var offButton = CreateOptionButton("Off", _selectedSubtitleTrack < 0 && _selectedExternalSubtitle is null);
         offButton.Click += (_, _) =>
         {
             if (_playbackItem is null) return;
+            ClearExternalSubtitle();
             for (uint index = 0; index < _playbackItem.TimedMetadataTracks.Count; index++)
                 _playbackItem.TimedMetadataTracks.SetPresentationMode(index, TimedMetadataTrackPresentationMode.Disabled);
             _selectedSubtitleTrack = -1;
@@ -622,6 +630,7 @@ public sealed partial class PlayerPage : Page
                 button.Click += (_, _) =>
                 {
                     if (_playbackItem is null) return;
+                    ClearExternalSubtitle();
                     for (uint trackNumber = 0; trackNumber < _playbackItem.TimedMetadataTracks.Count; trackNumber++)
                         _playbackItem.TimedMetadataTracks.SetPresentationMode(trackNumber,
                             trackNumber == trackIndex ? TimedMetadataTrackPresentationMode.PlatformPresented
@@ -633,6 +642,7 @@ public sealed partial class PlayerPage : Page
             }
         }
 
+        AppendExternalSubtitleOptions();
         PlaybackSpeedOptions.Children.Clear();
         var currentRate = Player.MediaPlayer.PlaybackSession.PlaybackRate;
         foreach (var speed in new[] { 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 })
@@ -703,7 +713,7 @@ public sealed partial class PlayerPage : Page
     /// <summary>
     /// Toggle playback options.
     /// </summary>
-    private void TogglePlaybackOptions()
+    private void TogglePlaybackOptions(bool focusSubtitles = false)
     {
         if (!_viewModel.MediaReady || LoadingArtwork.Visibility == Visibility.Visible) return;
         var show = PlaybackOptionsPanel.Visibility != Visibility.Visible;
@@ -715,12 +725,11 @@ public sealed partial class PlayerPage : Page
             BackSourcesButton.Visibility = Visibility.Collapsed;
             _overlayTimer?.Stop();
             BuildPlaybackOptionButtons();
-            var firstOption = AudioTrackOptions.Children.Count > 0
-                ? AudioTrackOptions.Children[0] as Control
-                : null;
-            firstOption ??= SubtitleTrackOptions.Children.Count > 0
-                ? SubtitleTrackOptions.Children[0] as Control
-                : null;
+            // The CC button opens directly on the subtitle selector, including Off.
+            var firstOption = focusSubtitles
+                ? SubtitleTrackOptions.Children.OfType<Control>().FirstOrDefault()
+                : AudioTrackOptions.Children.OfType<Control>().FirstOrDefault();
+            firstOption ??= SubtitleTrackOptions.Children.OfType<Control>().FirstOrDefault();
             firstOption?.Focus(FocusState.Programmatic);
         }
         else
@@ -729,6 +738,11 @@ public sealed partial class PlayerPage : Page
             ShowPlaybackChrome(hideAutomatically: true);
         }
     }
+
+    // Native controls cannot access our external subtitle tracks. Keep this entry point
+    // visible independently of their auto-hide timer.
+    private void SubtitlesButtonClicked(object sender, RoutedEventArgs e) =>
+        TogglePlaybackOptions(focusSubtitles: true);
 
     // A visible Close action also makes the panel usable with mouse and keyboard.
     private void ClosePlaybackOptionsClicked(object sender, RoutedEventArgs e) => CloseOptions();
@@ -770,9 +784,9 @@ public sealed partial class PlayerPage : Page
             return;
         }
 
-        if (e.Key == VirtualKey.GamepadY)
+        if (e.Key == VirtualKey.GamepadY || e.Key == VirtualKey.C)
         {
-            TogglePlaybackOptions();
+            TogglePlaybackOptions(focusSubtitles: true);
             e.Handled = true;
         }
     }
@@ -908,8 +922,11 @@ public sealed partial class PlayerPage : Page
         _overlayTimer?.Stop();
         // Loading owns the screen until video is ready; avoid drawing native transport controls below it.
         Player.AreTransportControlsEnabled = false;
+        SubtitlesButton.Visibility = Visibility.Collapsed;
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
-        LoadingBackdrop.Visibility = rebuffering ? Visibility.Collapsed : Visibility.Visible;
+        RebufferIndicator.Visibility = Visibility.Collapsed;
+        RebufferRing.IsActive = false;
+        LoadingBackdrop.Visibility = Visibility.Visible;
         LoadingArtwork.IsHitTestVisible = false;
         LoadingArtwork.Visibility = Visibility.Visible;
         LoadingProgressSection.Visibility = Visibility.Visible;
@@ -919,8 +936,7 @@ public sealed partial class PlayerPage : Page
         BackSourcesButton.Visibility = Visibility.Visible;
         PlaybackControls.Visibility = Visibility.Collapsed;
         ControllerHintSurface.Visibility = Visibility.Collapsed;
-        // An interruption may remove the focused transport or option; keep Back available to controllers.
-        if (rebuffering) BackSourcesButton.Focus(FocusState.Programmatic);
+        // Only startup and terminal errors own the loading surface.
     }
 
     /// <summary>Stops periodic loading updates and restores the video surface.</summary>
@@ -928,8 +944,11 @@ public sealed partial class PlayerPage : Page
     {
         _loadingTimer.Stop();
         LoadingArtwork.Visibility = Visibility.Collapsed;
+        RebufferIndicator.Visibility = Visibility.Collapsed;
+        RebufferRing.IsActive = false;
         // Restore native controller transport only for an active, playable source.
         Player.AreTransportControlsEnabled = _viewModel.Active && _viewModel.MediaReady;
+        SubtitlesButton.Visibility = Player.AreTransportControlsEnabled ? Visibility.Visible : Visibility.Collapsed;
         if (Player.AreTransportControlsEnabled && BackSourcesButton.FocusState != FocusState.Unfocused)
             Player.Focus(FocusState.Programmatic);
     }
@@ -939,7 +958,9 @@ public sealed partial class PlayerPage : Page
     {
         if (!_viewModel.Active || !_viewModel.MediaReady || _viewModel.Completed || _viewModel.Buffering) return;
         _viewModel.Buffering = true;
-        ShowLoadingScreen(rebuffering: true);
+        // Keep video, controls and the currently focused option visible.
+        RebufferIndicator.Visibility = Visibility.Visible;
+        RebufferRing.IsActive = true;
         SetLoadingStage("Buffering video", "Waiting for enough video data to resume");
         UpdateLoadingStatus();
     }
@@ -949,7 +970,9 @@ public sealed partial class PlayerPage : Page
     {
         if (!_viewModel.Buffering) return;
         _viewModel.Buffering = false;
-        HideLoadingScreen();
+        _loadingTimer.Stop();
+        RebufferIndicator.Visibility = Visibility.Collapsed;
+        RebufferRing.IsActive = false;
         _viewModel.Status = Player.MediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Paused ? "Paused" : "Playing";
         HideOverlaySoon();
     }

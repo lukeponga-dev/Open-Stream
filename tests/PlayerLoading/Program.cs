@@ -89,4 +89,15 @@ Check(speedGrid.Descendants(ui + "RowDefinition").Count() * speedGrid.Descendant
 Check(markup.Descendants(ui + "Button").Any(e => (string?)e.Attribute("Click") == "ClosePlaybackOptionsClicked"),
     "Playback options need a visible close action");
 
+var rebuffer = markup.Descendants(ui + "Border").Single(e => (string?)e.Attribute(xaml + "Name") == "RebufferIndicator");
+Check((string?)rebuffer.Attribute("IsHitTestVisible") == "False" &&
+    (string?)rebuffer.Attribute("Visibility") == "Collapsed" &&
+    rebuffer.Descendants(ui + "ProgressRing").Any(), "Rebuffer indicator must be non-interactive and hidden by default");
+var subtitleSurface = markup.Descendants(ui + "Border").Single(e => (string?)e.Attribute(xaml + "Name") == "ExternalSubtitleSurface");
+Check((string?)subtitleSurface.Attribute("IsHitTestVisible") == "False", "Subtitles must not steal controller focus");
+var cc = markup.Descendants(ui + "Button").Single(e => (string?)e.Attribute(xaml + "Name") == "SubtitlesButton");
+Check((string?)cc.Attribute("Click") == "SubtitlesButtonClicked" &&
+    (string?)cc.Attribute("Visibility") == "Collapsed" &&
+    (string?)cc.Attribute("HorizontalAlignment") == "Right",
+    "Subtitle entry point must be routed and positioned independently of native transport");
 Console.WriteLine("Player loading, command interop and UI structure regression tests passed");

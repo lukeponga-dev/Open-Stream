@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Open Stream/Services/SubtitleText.cs" Link="SubtitleText.cs" />
     <Compile Include="../../Open Stream/Services/StremioAddonClient.cs" Link="StremioAddonClient.cs" />
     <Compile Include="../../Open Stream/Models/StremioModels.cs" Link="StremioModels.cs" />
     <Compile Include="../../Open Stream/Models/StremioJsonContext.cs" Link="StremioJsonContext.cs" />

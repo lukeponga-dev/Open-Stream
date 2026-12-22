@@ -1003,11 +1003,11 @@ namespace Open_Stream
                         var manifest = await _client.GetManifestAsync(candidate.ManifestUri, request.Token);
                         request.Token.ThrowIfCancellationRequested();
                         if (!manifest.Resources.Any(resource =>
-                                resource.ValueKind == System.Text.Json.JsonValueKind.String && resource.GetString() == "stream" ||
+                                resource.ValueKind == System.Text.Json.JsonValueKind.String && (resource.GetString() is "stream" or "subtitles") ||
                                 resource.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                                resource.TryGetProperty("name", out var name) && name.GetString() == "stream"))
+                                resource.TryGetProperty("name", out var name) && (name.GetString() is "stream" or "subtitles")))
                         {
-                            DiagnosticsService.Current.Warn("settings", $"{manifest.Name} has no stream resource");
+                            DiagnosticsService.Current.Warn("settings", $"{manifest.Name} has no stream or subtitle resource");
                             continue;
                         }
                         accepted.Add(new AddonEndpoint(manifest.Name, candidate.ManifestUri));
@@ -1022,7 +1022,7 @@ namespace Open_Stream
                 request.Token.ThrowIfCancellationRequested();
                 if (accepted.Count == 0)
                 {
-                    AddonSaveStatus.Text = "No valid stream add-ons found. Your saved add-ons have been kept. See Diagnostics.";
+                    AddonSaveStatus.Text = "No valid stream or subtitle add-ons found. Your saved add-ons have been kept. See Diagnostics.";
                     return;
                 }
                 if (_isSyncing || accountId != PrototypeSettings.ActiveAccountId) return;
@@ -1435,7 +1435,7 @@ namespace Open_Stream
             UpdateAddonSummary();
             var profile = PrototypeSettings.GetProfileCache();
             UpdateAccountNavigation(true, AccountEmailBox.Text, accountId, addonCount, profile?.Avatar);
-            SetAccountStatus($"Synced {addonCount} stream add-on(s) and your library with Stremio.", AccountStatus.Success);
+            SetAccountStatus($"Synced {addonCount} media add-on(s) and your library with Stremio.", AccountStatus.Success);
             DiagnosticsService.Current.Info("account", AccountStatusText.Text);
         }
 
@@ -1660,7 +1660,7 @@ namespace Open_Stream
             var installedCount = cards.Count(card => card.StatusText == "Installed" || card.StatusText == "Built-in");
             var unavailableCount = cards.Count(card => card.StatusText == "Unavailable");
             AddonSummaryText.Text = cards.Count == 1
-                ? "Your built-in catalogue is ready. Import a manifest or sync your account to add stream providers."
+                ? "Your built-in catalogue is ready. Import a manifest or sync your account to add stream or subtitle providers."
                 : $"{installedCount} ready  ·  {unavailableCount} unavailable  ·  {cards.Count - 1 - installedCount - unavailableCount} checking. Select a provider for details or actions.";
             ReplaceItems(AddonCards, cards);
             AddonEmptyDetail.Visibility = Visibility.Collapsed;
@@ -1703,6 +1703,11 @@ namespace Open_Stream
         private static string GetAddonCategory(AddonManifest? manifest)
         {
             if (manifest is null) return "Stremio add-on";
+            if (manifest.Resources.Any(resource =>
+                resource.ValueKind == System.Text.Json.JsonValueKind.String && resource.GetString() == "subtitles" ||
+                resource.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                resource.TryGetProperty("name", out var name) && name.GetString() == "subtitles"))
+                return "Subtitle provider";
             var types = manifest.Types.Where(type => !string.IsNullOrWhiteSpace(type))
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             if (types.Count > 0) return string.Join(" · ", types.Select(ToDisplayWords));
@@ -1951,7 +1956,7 @@ namespace Open_Stream
             SignedInProfileContent.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
             ProfileEmailText.Text = isSignedIn && !string.IsNullOrWhiteSpace(email) ? email : "";
             ProfileIdText.Text = isSignedIn && !string.IsNullOrWhiteSpace(id) ? $"Account ID: {id}" : "Account ID: available after verification";
-            ProfileAddonCountText.Text = isSignedIn ? $"Synced stream add-ons: {addonCount}" : "";
+            ProfileAddonCountText.Text = isSignedIn ? $"Synced media add-ons: {addonCount}" : "";
             if (isSignedIn && !string.IsNullOrWhiteSpace(email))
                 PrototypeSettings.SaveProfileCache(new AccountProfileCache(email, id ?? "", avatar, addonCount));
         }

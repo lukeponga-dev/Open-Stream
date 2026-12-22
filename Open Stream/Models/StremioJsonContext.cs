@@ -27,6 +27,7 @@ namespace  Open_Stream.Models;
 [JsonSerializable(typeof(CatalogResponse))]
 [JsonSerializable(typeof(MetaResponse))]
 [JsonSerializable(typeof(StreamResponse))]
+[JsonSerializable(typeof(SubtitleResponse))]
 [JsonSerializable(typeof(StremioTorrentCreateRequest))]
 [JsonSerializable(typeof(List<MetaItem>))]
 [JsonSerializable(typeof(List<string>))]

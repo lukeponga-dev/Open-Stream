@@ -65,7 +65,7 @@ internal static class AccountAddonSync
                     resource.ValueKind == System.Text.Json.JsonValueKind.String && resource.GetString() == name ||
                     resource.ValueKind == System.Text.Json.JsonValueKind.Object &&
                     resource.TryGetProperty("name", out var value) && value.GetString() == name);
-                if (HasResource("stream")) streamAddons.Add(new AddonEndpoint(manifest.Name, uri));
+                if (HasResource("stream") || HasResource("subtitles")) streamAddons.Add(new AddonEndpoint(manifest.Name, uri));
                 if (HasResource("meta")) metadataAddons.Add(new AddonEndpoint(manifest.Name, uri));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }

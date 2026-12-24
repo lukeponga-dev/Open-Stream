@@ -129,7 +129,7 @@ See [Testing and release verification](docs/wiki/testing.md) for torrent checks,
 
 ## Publisher and licensing
 
-Developed by Kiwi Cloud, New Zealand.
+Developed by Kiwi Cloud.
 
 Open Stream is not affiliated with, endorsed by, or an official application of Stremio.
 

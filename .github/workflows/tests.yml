@@ -43,3 +43,17 @@ jobs:
           dotnet-version: 10.0.x
       - name: ${{ matrix.command == 'build' && 'Build' || 'Run' }} ${{ matrix.harness }} regression harness
         run: dotnet ${{ matrix.command || 'run --project' }} tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj
+
+  app-build:
+    name: App build (Debug x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: microsoft/setup-msbuild@v2
+      # Compile-check the UWP app itself. Packaging/signing stay local:
+      # CI has no signing certificate and cannot launch the app.
+      - name: Build Open Stream (Debug x64)
+        run: msbuild "Open Stream/Open Stream.csproj" -restore -p:Configuration=Debug -p:Platform=x64 -p:AppxPackageSigningEnabled=false -p:GenerateAppxPackageOnBuild=false

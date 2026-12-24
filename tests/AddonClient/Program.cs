@@ -130,6 +130,18 @@ resumeItem.Removed = false;
 resumeItem.State.TimeOffset = 2500000;
 Check(WatchHistoryMerge.FromRemote(resumeItem) is null, "Invalid offset must not enter resume cache");
 Console.WriteLine("Stremio resume history merge regression tests passed");
+// Prepared torrent URLs must not be reused across episodes or tracker sets.
+var cacheRoot = new Uri("https://server.example/");
+var episodeOneKey = PreparedTorrentCacheKey.Build(cacheRoot, "abc", -1, "S01E01", ["tracker:udp://a.example"]);
+var episodeTwoKey = PreparedTorrentCacheKey.Build(cacheRoot, "abc", -1, "S01E02", ["tracker:udp://a.example"]);
+Check(episodeOneKey != episodeTwoKey, "Episodes distinguished only by fileMustInclude must not share a prepared URL");
+Check(episodeOneKey != PreparedTorrentCacheKey.Build(cacheRoot, "abc", -1, "S01E01", ["tracker:udp://b.example"]),
+    "Different tracker overrides must not share a prepared URL");
+Check(episodeOneKey == PreparedTorrentCacheKey.Build(cacheRoot, "abc", -1, " S01E01 ",
+        ["tracker:udp://a.example", "tracker:udp://a.example"]),
+    "Equivalent inputs (trimmed filter, duplicate sources) must share a prepared URL");
+Console.WriteLine("Prepared torrent cache key regression tests passed");
+
 
 sealed class FakeHandler : HttpMessageHandler
 {

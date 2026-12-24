@@ -4,7 +4,6 @@
 // See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty disclaimer.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -35,8 +34,11 @@ public sealed class StremioStreamingServiceClient
         Timeout = Timeout.InfiniteTimeSpan
     };
     // Preparing a torrent is expensive. Reuse its playback URL briefly, keyed by
-    // server, hash, and selected file, while keeping the cache process-local.
-    private static readonly ConcurrentDictionary<string, (Uri PlaybackUri, DateTimeOffset Expires)> PreparedTorrentCache = new();
+    // every input that affects file selection (see PreparedTorrentCacheKey),
+    // in a bounded, expiring, process-local cache. BoundedCache is not
+    // thread-safe, so all access is serialized through the lock.
+    private static readonly BoundedCache<string, Uri> PreparedTorrentCache = new(32, TimeSpan.FromMinutes(15));
+    private static readonly object PreparedTorrentCacheLock = new();
 
     /// <summary>
     /// Test asynchronously.
@@ -76,19 +78,26 @@ public sealed class StremioStreamingServiceClient
         timeout.CancelAfter(TimeSpan.FromMinutes(2));
         var operationToken = timeout.Token;
         var fileIndex = stream.FileIndex ?? -1;
-        var cacheKey = $"{root.AbsoluteUri}|{infoHash}|{fileIndex}";
-        if (PreparedTorrentCache.TryGetValue(cacheKey, out var cached) && cached.Expires > DateTimeOffset.UtcNow)
-        {
-            DiagnosticsService.Current.Info("streaming-service", "Reusing prepared torrent URL");
-            return cached.PlaybackUri;
-        }
-
         var sources = new List<string>();
         foreach (var encodedSource in stream.Sources.Concat(stream.Announce).Where(value => !string.IsNullOrWhiteSpace(value)))
         {
             AddPeerSource(sources, encodedSource);
         }
         foreach (var tracker in GetMagnetTrackers(GetTorrentUri(stream))) AddPeerSource(sources, tracker);
+
+        // The key must include the file-selection filter and peer sources:
+        // with no selected file index, different episodes of one torrent are
+        // distinguished only by fileMustInclude, and the prepared URL embeds
+        // the tracker overrides.
+        var cacheKey = PreparedTorrentCacheKey.Build(root, infoHash, fileIndex, stream.FileMustInclude, sources);
+        lock (PreparedTorrentCacheLock)
+        {
+            if (PreparedTorrentCache.TryGetValue(cacheKey, out var cached))
+            {
+                DiagnosticsService.Current.Info("streaming-service", "Reusing prepared torrent URL");
+                return cached;
+            }
+        }
 
         // Match Stremio's direct route when the add-on already selected a file
         // and supplied no peer overrides. Let the server use its default discovery.
@@ -143,7 +152,7 @@ public sealed class StremioStreamingServiceClient
         var trackerQuery = sources.Count == 0 ? "" : "?" + string.Join("&",
             sources.Distinct(StringComparer.Ordinal).Select(source => "tr=" + Uri.EscapeDataString(source)));
         var playbackUri = new Uri(root, $"{infoHash}/{selectedFileIndex}{trackerQuery}");
-        PreparedTorrentCache[cacheKey] = (playbackUri, DateTimeOffset.UtcNow.AddMinutes(15));
+        lock (PreparedTorrentCacheLock) PreparedTorrentCache.Set(cacheKey, playbackUri);
         DiagnosticsService.Current.Info("streaming-service", $"Torrent prepared in {timer.ElapsedMilliseconds} ms");
         return playbackUri;
     }

@@ -13,5 +13,6 @@
     <Compile Include="../../Open Stream/Services/StreamFileSize.cs" Link="StreamFileSize.cs" />
     <Compile Include="../../Open Stream/Services/StreamSeederCount.cs" Link="StreamSeederCount.cs" />
     <Compile Include="../../Open Stream/Services/WatchHistoryMerge.cs" Link="WatchHistoryMerge.cs" />
+    <Compile Include="../../Open Stream/Services/PreparedTorrentCacheKey.cs" Link="PreparedTorrentCacheKey.cs" />
   </ItemGroup>
 </Project>

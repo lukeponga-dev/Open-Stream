@@ -10,7 +10,7 @@ Open **Settings > Playback server**.
 | Remote torrent | **Use remote server** | Resolve via the configured compatible service, then probe and open its media URL |
 | Embedded torrent | **Play on this device** | Retrieve authorised media directly using the session-scoped MonoTorrent engine |
 
-Fresh settings use the deployment-specific HTTPS endpoint in `PrototypeSettings.DefaultStreamingServiceUrl`. The current default is a Tailnet hostname; the developer's network configuration determines access. Do not assume a public server or availability for certification. On Xbox the saved remote address is not automatically tested at startup; use the connection action. Windows attempts the saved server check without blocking browsing. **Forget server** clears the saved address; selecting local playback preserves the address for later use. Use a trusted service.
+Fresh settings use Kiwi Cloud's public HTTPS endpoint in `PrototypeSettings.DefaultStreamingServiceUrl`. It is a small self-hosted server in New Zealand (a Raspberry Pi exposed through Tailscale Funnel), provided free for Open Stream users on a best-effort basis: bandwidth is limited and availability is not guaranteed. The privacy policy discloses what the server receives. Users can substitute their own server or use on-device playback instead. On Xbox the saved remote address is not automatically tested at startup; use the connection action. Windows attempts the saved server check without blocking browsing. **Forget server** clears the saved address; selecting local playback preserves the address for later use. Use a trusted service.
 
 ## Loading and buffering
 

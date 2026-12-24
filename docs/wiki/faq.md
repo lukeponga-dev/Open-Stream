@@ -14,7 +14,7 @@ No separate Open Stream account is required. Stremio sign-in is used for account
 
 ## Do I need a playback server?
 
-Not for supported direct HTTP(S) media. Torrent sources can use a reachable compatible remote server or the embedded on-device engine. Open Stream's deployment-specific default server might not be reachable from your network.
+Not for supported direct HTTP(S) media. Torrent sources can use a reachable compatible remote server or the embedded on-device engine. Open Stream's default server is a small public server operated by Kiwi Cloud in New Zealand; it is best-effort and may be slow or unavailable, in which case on-device playback or your own server are the alternatives.
 
 ## Why is my stream buffering?
 

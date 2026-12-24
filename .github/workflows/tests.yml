@@ -30,13 +30,16 @@ jobs:
             os: ubuntu-latest
           - harness: TorrentBuffer
             os: ubuntu-latest
-          # Targets net10.0-windows, so it needs a Windows runner.
+          # Targets net10.0-windows and renders media through WinRT, which
+          # GitHub's Windows runners cannot do; CI compile-checks it only.
+          # Run it locally on a Windows desktop for the full check.
           - harness: TorrentDecoder
             os: windows-latest
+            command: build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Run ${{ matrix.harness }} regression harness
-        run: dotnet run --project tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj
+      - name: ${{ matrix.command == 'build' && 'Build' || 'Run' }} ${{ matrix.harness }} regression harness
+        run: dotnet ${{ matrix.command || 'run' }} --project tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj

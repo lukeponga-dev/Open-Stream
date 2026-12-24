@@ -33,10 +33,10 @@ namespace Open_Stream
         /// <summary>
         /// Play direct url.
         /// </summary>
-        private void PlayDirectUrl(object sender, RoutedEventArgs e)
+        private void PlayDirectUrl()
         {
-            if (!Uri.TryCreate(DirectUrlBox.Text.Trim(), UriKind.Absolute, out var uri) ||
-                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            // Validation lives in the view model; the view owns navigation.
+            if (!_viewModel.Library.TryParseDirectUrl(out var uri) || uri is null)
             {
                 _ = ShowErrorAsync("Invalid media URL", "Enter an absolute HTTP or HTTPS URL.");
                 return;
@@ -47,18 +47,8 @@ namespace Open_Stream
         /// <summary>
         /// Refresh the saved titles and their empty-state visibility from a single snapshot.
         /// </summary>
-        private void RefreshLibrary(bool preserveUnchangedItems = false)
-        {
-            var items = PrototypeSettings.GetLibrary();
-            var unchanged = preserveUnchangedItems && LibraryGrid.Items.Count == items.Count &&
-                LibraryGrid.Items.OfType<MetaItem>().Select(item => (item.Type, item.Id))
-                    .SequenceEqual(items.Select(item => (item.Type, item.Id)));
-            if (!unchanged)
-                ReplaceItems(LibraryGrid, items);
-
-            // The notice reflects the actual populated collection, including account sync and local edits.
-            _viewModel.Library.UpdateItemCount(LibraryGrid.Items.Count);
-        }
+        private void RefreshLibrary(bool preserveUnchangedItems = false) =>
+            _viewModel.Library.Refresh(preserveUnchangedItems);
 
         /// <summary>
         /// Show library.

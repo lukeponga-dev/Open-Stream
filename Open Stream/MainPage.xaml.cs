@@ -72,6 +72,7 @@ namespace Open_Stream
             {
                 InitializeComponent();
                 DataContext = _viewModel;
+                _viewModel.Library.PlayDirectUrlCommand = new Open_Stream.Commands.RelayCommand(PlayDirectUrl);
 
                 AddonUrlsBox.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(AddonUrlsBoxKeyDown), true);
                 AddonSyncAccountButton.XYFocusRight = AddProviderButton;

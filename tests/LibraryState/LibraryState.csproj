@@ -8,6 +8,9 @@
   <ItemGroup>
     <Compile Include="../../Open Stream/ViewModels/ViewModelBase.cs" Link="ViewModelBase.cs" />
     <Compile Include="../../Open Stream/ViewModels/LibraryViewModel.cs" Link="LibraryViewModel.cs" />
+    <Compile Include="../../Open Stream/Models/StremioModels.cs" Link="StremioModels.cs" />
+    <Compile Include="../../Open Stream/Services/StreamFileSize.cs" Link="StreamFileSize.cs" />
+    <Compile Include="../../Open Stream/Services/StreamSeederCount.cs" Link="StreamSeederCount.cs" />
     <EmbeddedResource Include="../../Open Stream/MainPage.xaml" LogicalName="MainPage.xaml" />
   </ItemGroup>
 </Project>

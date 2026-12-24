@@ -1,0 +1,42 @@
+name: Regression tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harnesses:
+    name: ${{ matrix.harness }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - harness: AddonClient
+            os: ubuntu-latest
+          - harness: AddonSync
+            os: ubuntu-latest
+          - harness: LibraryState
+            os: ubuntu-latest
+          - harness: PlayerLoading
+            os: ubuntu-latest
+          - harness: TorrentBuffer
+            os: ubuntu-latest
+          # Targets net10.0-windows, so it needs a Windows runner.
+          - harness: TorrentDecoder
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Run ${{ matrix.harness }} regression harness
+        run: dotnet run --project tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj

@@ -1,14 +1,14 @@
-# OpenStream TV Privacy Policy
+# Open Stream Privacy Policy
 
 Effective date: 25 December 2026
 
 Publisher: Kiwi Cloud
 
 ## Information we process
-OpenStream TV is an independent Windows and Xbox media client, not affiliated with or endorsed by Stremio. Depending on the features used, the app may process account email, identifiers, profile information, authentication credentials, session tokens, add-on configurations, searches, content selections, viewing progress, library information, preferences, server addresses and technical diagnostics.
+Open Stream is an independent Windows and Xbox media client, not affiliated with or endorsed by Stremio. Depending on the features used, the app may process account email, identifiers, profile information, authentication credentials, session tokens, add-on configurations, searches, content selections, viewing progress, library information, preferences, server addresses and technical diagnostics.
 
 ## Authentication
-Email and password credentials are transmitted to Stremio for authentication. Profile PINs are transmitted only to Stremio for profile authentication and are not stored by Open Stream. Returned active-profile and main-account session credentials are stored using Windows Credential Locker where available. Facebook authentication and account registration use external Stremio web pages. Facebook passwords are not entered directly into OpenStream TV. Stremio and Facebook govern their own account processing.
+Email and password credentials are transmitted to Stremio for authentication. Profile PINs are transmitted only to Stremio for profile authentication and are not stored by Open Stream. Returned active-profile and main-account session credentials are stored using Windows Credential Locker where available. Facebook authentication and account registration use external Stremio web pages. Facebook passwords are not entered directly into Open Stream. Stremio and Facebook govern their own account processing.
 
 ## Purposes
 Information is used for authentication, session restoration, add-on synchronisation, content discovery, search, playback, viewing progress, preferences, troubleshooting and support.

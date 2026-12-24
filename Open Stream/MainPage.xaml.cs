@@ -1874,7 +1874,7 @@ namespace Open_Stream
             var cards = new List<AddonCardView>
         {
             new("Cinemeta", "Built-in", "Movies & Series",
-                "Movie and series catalogue available in OpenStream TV.", StremioAddonClient.CinemetaManifest.AbsoluteUri, false,
+                "Movie and series catalogue available in Open Stream.", StremioAddonClient.CinemetaManifest.AbsoluteUri, false,
                 GetAddonLogoUri(StremioAddonClient.CinemetaManifest))
         };
             foreach (var addon in PrototypeSettings.GetStreamAddons())

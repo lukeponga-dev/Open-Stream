@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -21,14 +22,6 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - uses: microsoft/setup-msbuild@v2
-      - name: Stamp package version from tag
-        shell: pwsh
-        run: |
-          $version = "${{ github.ref_name }}".TrimStart('v') + ".0"
-          $manifest = "Open Stream/Package.appxmanifest"
-          (Get-Content $manifest -Raw) -replace 'Version="[0-9.]+"', "Version=`"$version`"" |
-            Set-Content $manifest -NoNewline
-          Write-Host "Package version: $version"
       - name: Create self-signed signing certificate
         shell: pwsh
         run: |

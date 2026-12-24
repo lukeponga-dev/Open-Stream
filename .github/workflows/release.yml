@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           msbuild "Open Stream/Open Stream.csproj" -restore `
-            -p:Configuration=Release -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=${{ matrix.rid }} -p:PublishProfile= `
+            -p:Configuration=Release -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=${{ matrix.rid }} -p:SelfContained=true -p:PublishProfile= `
             -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never `
             -p:AppxPackageSigningEnabled=true `
             -p:PackageCertificateKeyFile="$PWD\signing.pfx" `

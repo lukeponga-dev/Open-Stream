@@ -7,7 +7,6 @@ Open Stream is actively developed. The following boundaries distinguish implemen
 | Xbox release | Physical Xbox playback, live audio/subtitles and signed Release Native AOT package testing were owner-confirmed; certification and complete device/codec coverage remain outstanding |
 | Sources and add-ons | Providers may be unreachable, return incomplete metadata, offer unsupported resources or have no matching streams |
 | Remote playback | The default endpoint is deployment-specific and may require access to the developer's network; it is not a guaranteed public service |
-| Settings | Cache-size, local-files add-on and remote HTTPS controls currently persist preferences but do not wire them to runtime enforcement. Embedded storage limits are fixed by device |
 | Watch history | Stremio resume positions are imported into the selected profile and merged with device progress. Uploading playback progress and watched-episode state is not implemented; legacy signed-out history stays separate |
 | Torrent playback | Low peer throughput, unavailable pieces, cache limits or unsupported containers can cause stalls or failure; P2P can expose your IP and upload data |
 | Media compatibility | Not all codecs, containers, audio tracks, subtitle formats or playback rates are supported on every device |

@@ -141,6 +141,19 @@ Check(episodeOneKey == PreparedTorrentCacheKey.Build(cacheRoot, "abc", -1, " S01
         ["tracker:udp://a.example", "tracker:udp://a.example"]),
     "Equivalent inputs (trimmed filter, duplicate sources) must share a prepared URL");
 Console.WriteLine("Prepared torrent cache key regression tests passed");
+// Require-HTTPS setting: internet servers need HTTPS, LAN servers may use HTTP.
+Check(!RemoteHttpsPolicy.IsAllowed(new Uri("http://server.example.com:11470/"), true),
+    "Remote HTTP server must be rejected when HTTPS is required");
+Check(RemoteHttpsPolicy.IsAllowed(new Uri("https://server.example.com/"), true),
+    "Remote HTTPS server must be allowed");
+Check(RemoteHttpsPolicy.IsAllowed(new Uri("http://192.168.1.20:11470/"), true),
+    "LAN HTTP server must be allowed");
+Check(RemoteHttpsPolicy.IsAllowed(new Uri("http://127.0.0.1:11470/"), true),
+    "Loopback HTTP server must be allowed");
+Check(RemoteHttpsPolicy.IsAllowed(new Uri("http://server.example.com:11470/"), false),
+    "Remote HTTP server must be allowed when the setting is disabled");
+Console.WriteLine("Remote HTTPS policy regression tests passed");
+
 
 
 sealed class FakeHandler : HttpMessageHandler

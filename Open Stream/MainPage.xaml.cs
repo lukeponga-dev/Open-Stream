@@ -137,7 +137,6 @@ namespace Open_Stream
                 StreamingServiceUrlBox.Text = PrototypeSettings.GetStreamingServiceUrlText();
                 _viewModel.Settings.ServerHost = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
                 SelectComboItem(StreamingCacheCombo, PrototypeSettings.GetStreamingCache());
-                LocalFilesAddonToggle.IsOn = PrototypeSettings.GetLocalFilesAddonEnabled();
                 SelectComboItem(RemoteHttpsCombo, PrototypeSettings.GetRemoteHttpsMode());
                 SelectComboItem(TorrentProfileCombo, PrototypeSettings.GetTorrentProfile());
                 PosterAnimationsToggle.IsOn = PrototypeSettings.GetPosterAnimationsEnabled();
@@ -1131,12 +1130,6 @@ namespace Open_Stream
             if (((ComboBox)sender).SelectedItem is ComboBoxItem item)
                 PrototypeSettings.SetStreamingCache(item.Content?.ToString() ?? "2GB");
         }
-
-        /// <summary>
-        /// Local files addon changed.
-        /// </summary>
-        private void LocalFilesAddonChanged(object sender, RoutedEventArgs e) =>
-            PrototypeSettings.SetLocalFilesAddonEnabled(((ToggleSwitch)sender).IsOn);
 
         /// <summary>
         /// Remote https changed.

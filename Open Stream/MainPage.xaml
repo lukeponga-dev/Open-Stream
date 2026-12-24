@@ -640,7 +640,6 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
                                 <TextBlock Text="Caching" FontSize="20" VerticalAlignment="Center" />
@@ -652,37 +651,31 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     <ComboBoxItem Content="4GB" />
                                 </ComboBox>
 
-                                <TextBlock Grid.Row="1" Text="Enable the local files add-on (requires restart)" FontSize="20"
-                                       Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" />
-                                <ToggleSwitch x:Name="LocalFilesAddonToggle" Grid.Row="1" Grid.Column="1"
-                                          HorizontalAlignment="Left" Toggled="LocalFilesAddonChanged"
-                                          AutomationProperties.Name="Enable local files add-on" />
-
-                                <TextBlock Grid.Row="2" Text="Enable remote HTTPS connections" FontSize="20" FontWeight="SemiBold"
+                                <TextBlock Grid.Row="1" Text="Require HTTPS for remote servers" FontSize="20" FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
-                                <ComboBox x:Name="RemoteHttpsCombo" Grid.Row="2" Grid.Column="1" Width="180" HorizontalAlignment="Left"
+                                <ComboBox x:Name="RemoteHttpsCombo" Grid.Row="1" Grid.Column="1" Width="180" HorizontalAlignment="Left"
                                       SelectionChanged="RemoteHttpsChanged" AutomationProperties.Name="Remote HTTPS connections">
                                     <ComboBoxItem Content="Disabled" />
                                     <ComboBoxItem Content="Enabled" />
                                 </ComboBox>
 
-                                <TextBlock Grid.Row="3" Text="Torrent Profile" FontSize="20" FontWeight="SemiBold"
+                                <TextBlock Grid.Row="2" Text="Torrent Profile" FontSize="20" FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
-                                <ComboBox x:Name="TorrentProfileCombo" Grid.Row="3" Grid.Column="1" Width="180" HorizontalAlignment="Left"
+                                <ComboBox x:Name="TorrentProfileCombo" Grid.Row="2" Grid.Column="1" Width="180" HorizontalAlignment="Left"
                                       SelectionChanged="TorrentProfileChanged" AutomationProperties.Name="Torrent profile">
                                     <ComboBoxItem Content="Default" />
                                     <ComboBoxItem Content="Fast start" />
                                     <ComboBoxItem Content="Data saver" />
                                 </ComboBox>
 
-                                <TextBlock Grid.Row="4" Text="Server" FontSize="20" VerticalAlignment="Center" />
-                                <TextBlock x:Name="ServerConnectionState" Grid.Row="4" Grid.Column="1" Text="Checking..." FontSize="20"
+                                <TextBlock Grid.Row="3" Text="Server" FontSize="20" VerticalAlignment="Center" />
+                                <TextBlock x:Name="ServerConnectionState" Grid.Row="3" Grid.Column="1" Text="Checking..." FontSize="20"
                                        FontWeight="SemiBold" VerticalAlignment="Center" />
 
-                                <TextBlock Grid.Row="5" Text="Saved server" FontSize="20" VerticalAlignment="Center" />
-                                <TextBlock x:Name="StreamingServerUrlText" Text="{Binding Settings.ServerHost, Mode=OneWay}" Grid.Row="5" Grid.Column="1" TextTrimming="CharacterEllipsis"
+                                <TextBlock Grid.Row="4" Text="Saved server" FontSize="20" VerticalAlignment="Center" />
+                                <TextBlock x:Name="StreamingServerUrlText" Text="{Binding Settings.ServerHost, Mode=OneWay}" Grid.Row="4" Grid.Column="1" TextTrimming="CharacterEllipsis"
                                        FontSize="18" VerticalAlignment="Center" />
-                                <Button Grid.Row="5" Grid.Column="2" Content="Copy" Style="{StaticResource TvButtonStyle}"
+                                <Button Grid.Row="4" Grid.Column="2" Content="Copy" Style="{StaticResource TvButtonStyle}"
                                     Click="CopyStreamingServerUrl" AutomationProperties.Name="Copy streaming server URL" />
                             </Grid>
 

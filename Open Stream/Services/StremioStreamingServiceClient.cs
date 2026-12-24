@@ -189,6 +189,11 @@ public sealed class StremioStreamingServiceClient
     {
         if (value.Scheme != Uri.UriSchemeHttp && value.Scheme != Uri.UriSchemeHttps)
             throw new ArgumentException("The Stremio Service URL must use HTTP or HTTPS.", nameof(value));
+        if (!RemoteHttpsPolicy.IsAllowed(value,
+                PrototypeSettings.GetRemoteHttpsMode() == "Enabled"))
+            throw new ArgumentException(
+                "This server is on the internet and the HTTPS setting is enabled. Use an https:// address, or disable \"Require HTTPS for remote servers\" in Settings.",
+                nameof(value));
         return new Uri(value.AbsoluteUri.TrimEnd('/') + "/");
     }
 

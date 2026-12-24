@@ -19,7 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [x64, arm64]
+        include:
+          - platform: x64
+              rid: win-x64
+        - platform: arm64
+            rid: win-arm64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           msbuild "Open Stream/Open Stream.csproj" -restore `
-            -p:Configuration=Release -p:Platform=${{ matrix.platform }} `
+            -p:Configuration=Release -p:Platform=${{ matrix.platform }} -p:RuntimeIdentifier=${{ matrix.rid }} -p:PublishProfile= `
             -p:GenerateAppxPackageOnBuild=true -p:AppxBundle=Never `
             -p:AppxPackageSigningEnabled=true `
             -p:PackageCertificateKeyFile="$PWD\signing.pfx" `

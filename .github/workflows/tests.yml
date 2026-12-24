@@ -42,4 +42,4 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: ${{ matrix.command == 'build' && 'Build' || 'Run' }} ${{ matrix.harness }} regression harness
-        run: dotnet ${{ matrix.command || 'run' }} --project tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj
+        run: dotnet ${{ matrix.command || 'run --project' }} tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj

@@ -137,7 +137,6 @@ namespace Open_Stream
                 StreamingServiceUrlBox.Text = PrototypeSettings.GetStreamingServiceUrlText();
                 _viewModel.Settings.ServerHost = Uri.TryCreate(StreamingServiceUrlBox.Text, UriKind.Absolute, out var savedServer) ? savedServer.Host : "None";
                 SelectComboItem(StreamingCacheCombo, PrototypeSettings.GetStreamingCache());
-                LocalFilesAddonToggle.IsOn = PrototypeSettings.GetLocalFilesAddonEnabled();
                 SelectComboItem(RemoteHttpsCombo, PrototypeSettings.GetRemoteHttpsMode());
                 SelectComboItem(TorrentProfileCombo, PrototypeSettings.GetTorrentProfile());
                 PosterAnimationsToggle.IsOn = PrototypeSettings.GetPosterAnimationsEnabled();
@@ -1133,12 +1132,6 @@ namespace Open_Stream
         }
 
         /// <summary>
-        /// Local files addon changed.
-        /// </summary>
-        private void LocalFilesAddonChanged(object sender, RoutedEventArgs e) =>
-            PrototypeSettings.SetLocalFilesAddonEnabled(((ToggleSwitch)sender).IsOn);
-
-        /// <summary>
         /// Remote https changed.
         /// </summary>
         private void RemoteHttpsChanged(object sender, SelectionChangedEventArgs e)
@@ -1881,7 +1874,7 @@ namespace Open_Stream
             var cards = new List<AddonCardView>
         {
             new("Cinemeta", "Built-in", "Movies & Series",
-                "Movie and series catalogue available in OpenStream TV.", StremioAddonClient.CinemetaManifest.AbsoluteUri, false,
+                "Movie and series catalogue available in Open Stream.", StremioAddonClient.CinemetaManifest.AbsoluteUri, false,
                 GetAddonLogoUri(StremioAddonClient.CinemetaManifest))
         };
             foreach (var addon in PrototypeSettings.GetStreamAddons())

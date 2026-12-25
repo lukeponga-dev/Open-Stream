@@ -1,0 +1,59 @@
+name: Regression tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  harnesses:
+    name: ${{ matrix.harness }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - harness: AddonClient
+            os: ubuntu-latest
+          - harness: AddonSync
+            os: ubuntu-latest
+          - harness: LibraryState
+            os: ubuntu-latest
+          - harness: PlayerLoading
+            os: ubuntu-latest
+          - harness: TorrentBuffer
+            os: ubuntu-latest
+          # Targets net10.0-windows and renders media through WinRT, which
+          # GitHub's Windows runners cannot do; CI compile-checks it only.
+          # Run it locally on a Windows desktop for the full check.
+          - harness: TorrentDecoder
+            os: windows-latest
+            command: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: ${{ matrix.command == 'build' && 'Build' || 'Run' }} ${{ matrix.harness }} regression harness
+        run: dotnet ${{ matrix.command || 'run --project' }} tests/${{ matrix.harness }}/${{ matrix.harness }}.csproj
+
+  app-build:
+    name: App build (Debug x64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: microsoft/setup-msbuild@v2
+      # Compile-check the UWP app itself. Packaging/signing stay local:
+      # CI has no signing certificate and cannot launch the app.
+      - name: Build Open Stream (Debug x64)
+        run: msbuild "Open Stream/Open Stream.csproj" -restore -p:Configuration=Debug -p:Platform=x64 -p:AppxPackageSigningEnabled=false -p:GenerateAppxPackageOnBuild=false

@@ -18,10 +18,10 @@ internal sealed class LocalTorrentSession
     private readonly string _directory = Path.Combine(ApplicationData.Current.TemporaryFolder.Path,
         "torrent-playback", Guid.NewGuid().ToString("N"));
     private ClientEngine? _engine;
-    // Xbox temporary storage is constrained; desktop can retain a much larger
-    // verified window without disconnecting peers every 64 MiB.
+    // Xbox temporary storage is constrained, so its cap overrides the
+    // user's cache-size setting; desktop honours the setting.
     private readonly long StorageLimit = Windows.System.Profile.AnalyticsInfo.VersionInfo.DeviceFamily == "Windows.Xbox"
-        ? 128L * 1024 * 1024 : 2L * 1024 * 1024 * 1024;
+        ? 128L * 1024 * 1024 : PrototypeSettings.GetStreamingCacheBytes();
     private BoundedTorrentPieceWriter? _writer;
     private FFmpegInteropX.FFmpegMediaSource? _ffmpeg;
     private TorrentManager? _manager;
@@ -115,7 +115,10 @@ internal sealed class LocalTorrentSession
             await manager.SetFilePriorityAsync(other, Priority.DoNotDownload);
         }
         Container = Path.GetExtension(file.Path).ToLowerInvariant();
-        var windowBytes = StorageLimit > 128L * MiB ? 1792 * MiB : WindowedTorrentStream.DefaultWindowBytes;
+        // Keep headroom for pinned index pieces outside the media window.
+        var windowBytes = StorageLimit > 128L * MiB
+            ? (int)Math.Min(1792L * MiB, StorageLimit - 256L * MiB)
+            : WindowedTorrentStream.DefaultWindowBytes;
         // Keep container index pieces accessible while limiting the active media window.
         var raw = new WindowedTorrentStream(manager, file, _writer, windowBytes, pinIndexes: true);
         var (initial, capacity) = profile switch

@@ -29,7 +29,6 @@ public static class PrototypeSettings
     private const string StreamingServiceUrlKey = "StreamingServiceUrl";
     private const string PosterAnimationsKey = "PosterAnimations";
     private const string StreamingCacheKey = "StreamingCache";
-    private const string LocalFilesAddonKey = "LocalFilesAddon";
     private const string RemoteHttpsKey = "RemoteHttps";
     private const string TorrentProfileKey = "TorrentProfile";
 
@@ -58,16 +57,15 @@ public static class PrototypeSettings
         ApplicationData.Current.LocalSettings.Values[StreamingCacheKey] = value;
 
     /// <summary>
-    /// Get local files addon enabled.
+    /// Get streaming cache limit in bytes. Device caps may lower this further.
     /// </summary>
-    public static bool GetLocalFilesAddonEnabled() =>
-        ApplicationData.Current.LocalSettings.Values[LocalFilesAddonKey] as bool? ?? false;
-
-    /// <summary>
-    /// Set local files addon enabled.
-    /// </summary>
-    public static void SetLocalFilesAddonEnabled(bool enabled) =>
-        ApplicationData.Current.LocalSettings.Values[LocalFilesAddonKey] = enabled;
+    public static long GetStreamingCacheBytes() => GetStreamingCache() switch
+    {
+        "512MB" => 512L * 1024 * 1024,
+        "1GB" => 1024L * 1024 * 1024,
+        "4GB" => 4L * 1024 * 1024 * 1024,
+        _ => 2L * 1024 * 1024 * 1024
+    };
 
     /// <summary>
     /// Get remote https mode.

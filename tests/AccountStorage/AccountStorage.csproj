@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Open Stream/Services/AccountTextStorage.cs" Link="AccountTextStorage.cs" />
+    <Compile Include="../../Open Stream/Services/PrototypeSettings.cs" Link="PrototypeSettings.cs" />
+    <Compile Include="../../Open Stream/Services/WatchHistoryMerge.cs" Link="WatchHistoryMerge.cs" />
+    <Compile Include="../../Open Stream/Services/StreamFileSize.cs" Link="StreamFileSize.cs" />
+    <Compile Include="../../Open Stream/Services/StreamSeederCount.cs" Link="StreamSeederCount.cs" />
+    <Compile Include="../../Open Stream/Models/StremioModels.cs" Link="StremioModels.cs" />
+    <Compile Include="../../Open Stream/Models/StremioJsonContext.cs" Link="StremioJsonContext.cs" />
+  </ItemGroup>
+</Project>

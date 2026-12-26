@@ -102,6 +102,21 @@ public static class PrototypeSettings
     /// </summary>
     public static void SetPosterAnimationsEnabled(bool enabled) =>
         ApplicationData.Current.LocalSettings.Values[PosterAnimationsKey] = enabled;
+    // LocalSettings values are size-limited; keep unbounded account data in the app's private LocalFolder.
+    // Credentials remain in PasswordVault and are never passed to this file store.
+    private static string? ReadAccountText(string key) =>
+        AccountTextStorage.Read(ApplicationData.Current.LocalFolder.Path, key,
+            () => ApplicationData.Current.LocalSettings.Values[key] as string,
+            () => ApplicationData.Current.LocalSettings.Values.Remove(key));
+
+    private static void WriteAccountText(string key, string value) =>
+        AccountTextStorage.Write(ApplicationData.Current.LocalFolder.Path, key, value,
+            () => ApplicationData.Current.LocalSettings.Values.Remove(key));
+
+    private static void RemoveAccountText(string key) =>
+        AccountTextStorage.Remove(ApplicationData.Current.LocalFolder.Path, key,
+            () => ApplicationData.Current.LocalSettings.Values.Remove(key));
+
     private const string ProfileEmailKey = "ProfileEmail";
     private const string ProfileIdKey = "ProfileId";
     private const string ProfileAvatarKey = "ProfileAvatar";
@@ -115,7 +130,7 @@ public static class PrototypeSettings
         var email = ApplicationData.Current.LocalSettings.Values[ProfileEmailKey] as string;
         if (string.IsNullOrWhiteSpace(email)) return null;
         var id = ApplicationData.Current.LocalSettings.Values[ProfileIdKey] as string ?? "";
-        var avatar = ApplicationData.Current.LocalSettings.Values[ProfileAvatarKey] as string;
+        var avatar = ReadAccountText(ProfileAvatarKey);
         var count = ApplicationData.Current.LocalSettings.Values[ProfileAddonCountKey] as int? ?? 0;
         return new AccountProfileCache(email, id, avatar, count);
     }
@@ -127,7 +142,7 @@ public static class PrototypeSettings
     {
         ApplicationData.Current.LocalSettings.Values[ProfileEmailKey] = profile.Email;
         ApplicationData.Current.LocalSettings.Values[ProfileIdKey] = profile.Id;
-        ApplicationData.Current.LocalSettings.Values[ProfileAvatarKey] = profile.Avatar ?? "";
+        WriteAccountText(ProfileAvatarKey, profile.Avatar ?? "");
         ApplicationData.Current.LocalSettings.Values[ProfileAddonCountKey] = profile.AddonCount;
     }
 
@@ -136,8 +151,9 @@ public static class PrototypeSettings
     /// </summary>
     public static void ClearProfileCache()
     {
-        foreach (var key in new[] { ProfileEmailKey, ProfileIdKey, ProfileAvatarKey, ProfileAddonCountKey })
+        foreach (var key in new[] { ProfileEmailKey, ProfileIdKey, ProfileAddonCountKey })
             ApplicationData.Current.LocalSettings.Values.Remove(key);
+        RemoveAccountText(ProfileAvatarKey);
     }
 
     /// <summary>
@@ -158,7 +174,7 @@ public static class PrototypeSettings
     /// </summary>
     public static IReadOnlyList<AddonEndpoint> GetStreamAddons(string? accountId = null)
     {
-        var raw = ApplicationData.Current.LocalSettings.Values[AccountKey(StreamAddonsKey, accountId)] as string;
+        var raw = ReadAccountText(AccountKey(StreamAddonsKey, accountId));
         return ParseStreamAddons(raw);
     }
 
@@ -181,13 +197,13 @@ public static class PrototypeSettings
     /// Get stream addon text.
     /// </summary>
     public static string GetStreamAddonText(string? accountId = null) =>
-        ApplicationData.Current.LocalSettings.Values[AccountKey(StreamAddonsKey, accountId)] as string ?? "";
+        ReadAccountText(AccountKey(StreamAddonsKey, accountId)) ?? "";
 
     /// <summary>
     /// Set stream addon text.
     /// </summary>
     public static void SetStreamAddonText(string value, string? accountId = null) =>
-        ApplicationData.Current.LocalSettings.Values[AccountKey(StreamAddonsKey, accountId)] = value.Trim();
+        WriteAccountText(AccountKey(StreamAddonsKey, accountId), value.Trim());
 
     /// <summary>
     /// Set stream addons.
@@ -197,18 +213,18 @@ public static class PrototypeSettings
 
     /// <summary>Get synchronized add-on endpoints for metadata fallback.</summary>
     public static IReadOnlyList<AddonEndpoint> GetMetadataAddons(string? accountId = null) =>
-        ParseStreamAddons(ApplicationData.Current.LocalSettings.Values[AccountKey("metadataAddons", accountId)] as string);
+        ParseStreamAddons(ReadAccountText(AccountKey("metadataAddons", accountId)));
 
     /// <summary>Save synchronized add-on endpoints for metadata fallback.</summary>
     public static void SetMetadataAddons(IEnumerable<AddonEndpoint> addons, string? accountId = null) =>
-        ApplicationData.Current.LocalSettings.Values[AccountKey("metadataAddons", accountId)] =
-            string.Join(Environment.NewLine, addons.Select(addon => addon.ManifestUri.AbsoluteUri));
+        WriteAccountText(AccountKey("metadataAddons", accountId),
+            string.Join(Environment.NewLine, addons.Select(addon => addon.ManifestUri.AbsoluteUri)));
     /// <summary>
     /// Get removed addon urls.
     /// </summary>
     public static HashSet<string> GetRemovedAddonUrls(string? accountId = null)
     {
-        var raw = ApplicationData.Current.LocalSettings.Values[AccountKey(RemovedAddonUrlsKey, accountId)] as string;
+        var raw = ReadAccountText(AccountKey(RemovedAddonUrlsKey, accountId));
         if (string.IsNullOrWhiteSpace(raw)) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
@@ -225,8 +241,8 @@ public static class PrototypeSettings
     {
         var removed = GetRemovedAddonUrls(accountId);
         removed.Add(url.TrimEnd('/'));
-        ApplicationData.Current.LocalSettings.Values[AccountKey(RemovedAddonUrlsKey, accountId)] =
-            JsonSerializer.Serialize(removed.ToList(), StremioJsonContext.Default.ListString);
+        WriteAccountText(AccountKey(RemovedAddonUrlsKey, accountId),
+            JsonSerializer.Serialize(removed.ToList(), StremioJsonContext.Default.ListString));
     }
 
     /// <summary>
@@ -236,15 +252,15 @@ public static class PrototypeSettings
     {
         var removed = GetRemovedAddonUrls(accountId);
         removed.Remove(url.TrimEnd('/'));
-        ApplicationData.Current.LocalSettings.Values[AccountKey(RemovedAddonUrlsKey, accountId)] =
-            JsonSerializer.Serialize(removed.ToList(), StremioJsonContext.Default.ListString);
+        WriteAccountText(AccountKey(RemovedAddonUrlsKey, accountId),
+            JsonSerializer.Serialize(removed.ToList(), StremioJsonContext.Default.ListString));
     }
 
     /// <summary>
     /// Clear removed addons.
     /// </summary>
     public static void ClearRemovedAddons(string accountId) =>
-        ApplicationData.Current.LocalSettings.Values.Remove(AccountKey(RemovedAddonUrlsKey, accountId));
+        RemoveAccountText(AccountKey(RemovedAddonUrlsKey, accountId));
 
     /// <summary>
     /// Get streaming service url text.

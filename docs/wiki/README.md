@@ -8,7 +8,7 @@ Welcome to Open Stream, an independent media discovery and playback app by Kiwi 
 
 New here? Follow [Getting started](getting-started.md) after installation.
 
-**Current verification (22 December 2026):** Windows x64 Debug compiled before the logo-only splash restoration; all six regression harnesses passed, including bounded torrent buffering and Windows loopback MP4 decoding/seeking. The project owner subsequently confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. A fresh build and in-app check of the updated Playback Lab URL remain due. Store certification is pending. [View the full testing record](testing.md).
+**Current verification (27 December 2026):** The Windows x64 Debug project built successfully. AddonClient, AddonSync, LibraryState, PlayerLoading and TorrentDecoder passed; TorrentBuffer exposed an open cleanup-time `CancellationTokenSource` disposal exception after its bounded-writer checks. The project owner previously confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. A fresh in-app check of the updated Playback Lab URL remains due. Store certification is pending. [View the full testing record](testing.md).
 
 ![Open Stream home screen reference](../screenshots/homepage.png)
 

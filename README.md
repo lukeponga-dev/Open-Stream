@@ -10,7 +10,7 @@ Open Stream is an independent native media discovery and playback client for Win
 
 [Installation guide](docs/wiki/installation.md) | [Check Microsoft Store availability](https://apps.microsoft.com/detail/9MTFZRW9BB6L) | [GitHub Releases](https://github.com/lukeponga-dev/Open-Stream/releases) | [Screenshots](docs/wiki/screenshots.md)
 
-The Windows x64 Debug build passed during the branding/cleanup work, and all six regression harnesses passed on 22 December 2026, including loopback P2P playback and seeking. The logo-only splash restoration was checked at asset level. The project owner subsequently confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. The latest Playback Lab URL change still needs a fresh build and in-app check; Store certification remains pending. See the [feature validation matrix](docs/wiki/features.md).
+On 27 December 2026, the Windows x64 Debug project built successfully. Four portable regression harnesses and the Windows loopback P2P decoder harness passed; the TorrentBuffer harness exposed a cleanup-time `CancellationTokenSource` disposal exception that remains open. The project owner previously confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. The latest Playback Lab URL change still needs a fresh in-app check; Store certification remains pending. See the [feature validation matrix](docs/wiki/features.md).
 
 ## Features
 
@@ -93,7 +93,7 @@ The MVVM migration is incremental: core playback state and section presentation 
 
 ## Verification and project status
 
-On 22 December 2026, all six regression harnesses passed: AddonClient, AddonSync, LibraryState, PlayerLoading, TorrentBuffer and TorrentDecoder. The Windows decoder harness opened, played, sought and finished a synthetic MP4 transferred over loopback P2P. These automated results do not establish all codec or device compatibility. The project owner separately confirmed physical Xbox playback, live audio and subtitles, and signed Release Native AOT package testing. The updated Playback Lab default URL still requires a fresh build and in-app test.
+On 27 December 2026, the Windows x64 Debug project built and AddonClient, AddonSync, LibraryState, PlayerLoading and TorrentDecoder completed successfully. The TorrentBuffer harness reached its bounded-writer checks but then threw a cleanup-time `ObjectDisposedException` in MonoTorrent `StoppingMode`, so its latest rerun is marked open. The Windows decoder harness opened, played, sought and finished a synthetic MP4 transferred over loopback P2P. These automated results do not establish all codec or device compatibility. The project owner separately confirmed physical Xbox playback, live audio and subtitles, and signed Release Native AOT package testing. The updated Playback Lab default URL still requires a fresh in-app test.
 
 Run the portable checks from the repository root:
 

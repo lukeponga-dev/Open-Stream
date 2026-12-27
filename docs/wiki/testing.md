@@ -53,12 +53,13 @@ Capture the device, OS, app version, configuration, source/container, actual res
 
 ## Verification record
 
-| Check | Latest recorded status (23 December 2026) |
+| Check | Latest recorded status (27 December 2026) |
 | --- | --- |
-| Windows x64 Debug compile-only build | Passed before the subsequent logo-only splash restoration; rebuild pending |
-| AddonClient, AddonSync, LibraryState and PlayerLoading | All passed on 22 December; exit code 0 for each |
-| TorrentBuffer | Passed; bounded writer, loopback transfer, rolling window, seeking, retries and cancellation |
-| TorrentDecoder (Windows MP4) | Passed; 2 MiB primed, media opened, playback and seek completed over loopback P2P |
+| Windows x64 Debug project build | Passed on 27 December 2026 |
+| Windows x64 Debug compile-only build | Previously passed before logo-only splash restoration; 27 December project build also passed |
+| AddonClient, AddonSync, LibraryState and PlayerLoading | Passed again on 27 December; exit code 0 for each |
+| TorrentBuffer | Open on 27 December: bounded-writer checks passed, then cleanup threw `ObjectDisposedException` from disposed MonoTorrent `StoppingMode` cancellation state; prior pass remains unconfirmed |
+| TorrentDecoder (Windows MP4) | Passed again on 27 December; media opened, playback and seek completed over loopback P2P |
 | Restored splash resources | Verified all five scale dimensions; scale-100 PNG matches the supplied logo-only source byte-for-byte; no fullscreen overlay |
 | Visual Windows smoke test for the current UI | Not fully verified |
 | Physical Xbox and live source playback | Passed (owner-reported; live audio and subtitles confirmed) |

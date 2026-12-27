@@ -124,6 +124,20 @@ namespace Open_Stream
             }
         }
 
+        // Assign a typed ImageSource to avoid runtime conversion of URL strings in XAML.
+        private void ContinuePosterChanged(FrameworkElement sender, DataContextChangedEventArgs e) => SetContinuePoster(sender as Image, e.NewValue as MetaItem);
+
+        private void ContinuePosterLoaded(object sender, RoutedEventArgs e) => SetContinuePoster(sender as Image, (sender as Image)?.DataContext as MetaItem);
+
+        private static void SetContinuePoster(Image? image, MetaItem? item)
+        {
+            if (image is null) return;
+            image.Source = null;
+            if (item != null &&
+                Uri.TryCreate(item.Poster, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                image.Source = new BitmapImage(uri) { DecodePixelWidth = 240 };
+        }
         private readonly BoundedCache<string, MetaItem> _metadataCache = new(100, TimeSpan.FromMinutes(30));
         private bool _startupCompleted;
         private Button? _firstKeyboardKey;

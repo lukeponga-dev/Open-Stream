@@ -162,7 +162,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Border Width="94" Height="106" CornerRadius="8" Background="#202A38">
-                            <Image Source="{x:Bind Poster}" Stretch="UniformToFill" />
+                            <Image Loaded="ContinuePosterLoaded" DataContextChanged="ContinuePosterChanged" Stretch="UniformToFill" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
                             <TextBlock Text="{x:Bind Name}" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxLines="1" />
@@ -412,7 +412,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox x:Name="SearchBox" Text="{Binding Search.Query, Mode=TwoWay}" PlaceholderText="Search movies and series" KeyDown="SearchBoxKeyDown" AutomationProperties.Name="Search movies and series" InputScope="Search" />
+                            <TextBox x:Name="SearchBox" Text="{x:Bind ViewModel.Search.Query, Mode=TwoWay}" PlaceholderText="Search movies and series" KeyDown="SearchBoxKeyDown" AutomationProperties.Name="Search movies and series" InputScope="Search" />
                             <Button x:Name="SearchSubmitButton" Grid.Column="1" Content="Search" Margin="12,0,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="Search" />
                             <Button x:Name="KeyboardButton" Visibility="Collapsed" Grid.Column="2" Width="60" Margin="12,0,0,0" Style="{StaticResource SearchToolButtonStyle}" Click="ToggleSearchKeyboard" AutomationProperties.Name="On-screen keyboard" ToolTipService.ToolTip="On-screen keyboard">
                                 <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE765;" FontSize="23" />
@@ -706,7 +706,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                        FontWeight="SemiBold" VerticalAlignment="Center" />
 
                                 <TextBlock Grid.Row="4" Text="Saved server" FontSize="20" VerticalAlignment="Center" />
-                                <TextBlock x:Name="StreamingServerUrlText" Text="{Binding Settings.ServerHost, Mode=OneWay}" Grid.Row="4" Grid.Column="1" TextTrimming="CharacterEllipsis"
+                                <TextBlock x:Name="StreamingServerUrlText" Text="{x:Bind ViewModel.Settings.ServerHost, Mode=OneWay}" Grid.Row="4" Grid.Column="1" TextTrimming="CharacterEllipsis"
                                        FontSize="18" VerticalAlignment="Center" />
                                 <Button Grid.Row="4" Grid.Column="2" Content="Copy" Style="{StaticResource TvButtonStyle}"
                                     Click="CopyStreamingServerUrl" AutomationProperties.Name="Copy streaming server URL" />

@@ -83,6 +83,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <TextBlock Text="Profile" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
+                        <Button Tag="Downloads" AutomationProperties.Name="Downloads" ToolTipService.ToolTip="Downloads" Click="OpenSection" Style="{StaticResource RailButton}">
+                            <StackPanel Orientation="Horizontal" Spacing="18">
+                                <FontIcon Glyph="&#xE896;" Width="30" FontSize="21"/>
+                                <TextBlock Text="Downloads" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                         <Button Tag="Settings" AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings" Click="OpenSection" Style="{StaticResource RailButton}">
                             <StackPanel Orientation="Horizontal" Spacing="18">
                                 <FontIcon Glyph="&#xE713;" Width="30" FontSize="21" />

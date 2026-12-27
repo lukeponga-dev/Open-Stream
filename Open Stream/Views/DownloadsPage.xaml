@@ -1,0 +1,31 @@
+﻿<Page x:Class="Open_Stream.Views.DownloadsPage"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#091421">
+ <Grid Padding="32" RowSpacing="12">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <TextBlock Text="Downloads" FontSize="34" FontWeight="SemiBold" Foreground="White"/>
+  <RelativePanel Grid.Row="1">
+   <Button x:Name="Save" Content="Connect" RelativePanel.AlignRightWithPanel="True" Click="Connect"/>
+   <PasswordBox x:Name="Token" Width="210" PlaceholderText="Server token" RelativePanel.LeftOf="Save" Margin="10,0"/>
+   <TextBox x:Name="Address" PlaceholderText="https://downloads.example.org" RelativePanel.LeftOf="Token" RelativePanel.AlignLeftWithPanel="True"/>
+  </RelativePanel>
+  <StackPanel Grid.Row="2" Spacing="8">
+   <TextBlock x:Name="Notice" Foreground="#7EDFFF" TextWrapping="Wrap"/>
+   <Button x:Name="Add" Visibility="Collapsed" Click="Enqueue"/>
+  </StackPanel>
+  <ListView x:Name="Jobs" Grid.Row="3" Foreground="White" SelectionChanged="Selected"/>
+  <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="12">
+   <Button Content="Refresh" Click="Refresh"/>
+   <Button x:Name="Run" Content="Pause" IsEnabled="False" Click="Execute"/>
+   <Button x:Name="CancelJob" Content="Cancel download" IsEnabled="False" Click="Cancel"/>
+  </StackPanel>
+  <!-- Playback stays in this page so temporary URLs never enter watch history. -->
+  <Grid x:Name="Overlay" Grid.RowSpan="5" Background="Black" Visibility="Collapsed">
+   <MediaPlayerElement x:Name="Video" AreTransportControlsEnabled="True" AutoPlay="True"/>
+   <Button Content="Close" VerticalAlignment="Top" Click="CloseVideo"/>
+  </Grid>
+ </Grid>
+</Page>

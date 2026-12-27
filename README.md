@@ -10,6 +10,8 @@ Open Stream is an independent native media discovery and playback client for Win
 
 [Installation guide](docs/wiki/installation.md) | [Check Microsoft Store availability](https://apps.microsoft.com/detail/9MTFZRW9BB6L) | [GitHub Releases](https://github.com/lukeponga-dev/Open-Stream/releases) | [Screenshots](docs/wiki/screenshots.md)
 
+Use the [release checklist](RELEASE_CHECKLIST.md) to record candidate validation before Store submission.
+
 On 27 December 2026, the Windows x64 Debug project built successfully. Four portable regression harnesses and the Windows loopback P2P decoder harness passed; the TorrentBuffer harness exposed a cleanup-time `CancellationTokenSource` disposal exception that remains open. The project owner previously confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. The latest Playback Lab URL change still needs a fresh in-app check; Store certification remains pending. See the [feature validation matrix](docs/wiki/features.md).
 
 ## Features

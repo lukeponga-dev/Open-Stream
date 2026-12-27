@@ -63,7 +63,15 @@ public sealed partial class PlayerPage : Page
         _progressTimer.Tick += (_, _) =>
         {
             SaveProgress();
-            UpdatePlaybackProgress();
+            // A queued tick can run after the platform closes a playback session.
+            if (!_viewModel.Active || !_viewModel.MediaReady) return;
+            try { UpdatePlaybackProgress(); }
+            catch (Exception ex) when (ex is ObjectDisposedException or System.Runtime.InteropServices.COMException)
+            {
+                _progressTimer.Stop();
+                DiagnosticsService.Current.Warn("player", "Playback session unavailable: " + ex.Message);
+                if (_viewModel.Active) ShowFailure("Playback was interrupted. Please reopen the stream.");
+            }
         };
         _loadingTimer.Tick += (_, _) => UpdateLoadingStatus();
     }
@@ -134,27 +142,28 @@ public sealed partial class PlayerPage : Page
         deadline.CancelAfter(_viewModel.PreparationLimit);
         _opening = opening;
 
-        var title = pending?.Title ?? _request!.Title;
-        _viewModel.Title = string.IsNullOrWhiteSpace(title) ? "Video" : title;
-        var artwork = pending?.Item?.Background ?? _request?.Item?.Background;
-        LoadingBackdrop.Source = Uri.TryCreate(artwork, UriKind.Absolute, out var artworkUri)
-            ? new BitmapImage(artworkUri) : null;
-        // Start with an indeterminate indicator; the provider may not expose measurable progress.
-        _openTimer.Restart();
-        ShowLoadingScreen(rebuffering: false);
-        SetLoadingStage("Connecting to source", $"Provider: {pending?.Stream.Provider ?? _request?.Source ?? "Unknown source"}");
-        Player.MediaPlayer.MediaOpened += MediaOpened;
-        Player.MediaPlayer.MediaFailed += MediaFailed;
-        Player.MediaPlayer.MediaEnded += MediaEnded;
-        Player.MediaPlayer.PlaybackSession.BufferingStarted += BufferingStarted;
-        Player.MediaPlayer.PlaybackSession.BufferingEnded += BufferingEnded;
-        Player.MediaPlayer.PlaybackSession.PlaybackStateChanged += PlaybackStateChanged;
-        Player.MediaPlayer.IsMuted = false;
-        Player.MediaPlayer.Volume = 1;
-        // Back remains reachable while native transport controls are hidden during preparation.
-        BackSourcesButton.Focus(FocusState.Programmatic);
+        // Native player setup can fail before the first await on Xbox.
         try
         {
+            var title = pending?.Title ?? _request!.Title;
+            _viewModel.Title = string.IsNullOrWhiteSpace(title) ? "Video" : title;
+            var artwork = pending?.Item?.Background ?? _request?.Item?.Background;
+            LoadingBackdrop.Source = Uri.TryCreate(artwork, UriKind.Absolute, out var artworkUri)
+                ? new BitmapImage(artworkUri) : null;
+            // Start with an indeterminate indicator; the provider may not expose measurable progress.
+            _openTimer.Restart();
+            ShowLoadingScreen(rebuffering: false);
+            SetLoadingStage("Connecting to source", $"Provider: {pending?.Stream.Provider ?? _request?.Source ?? "Unknown source"}");
+            Player.MediaPlayer.MediaOpened += MediaOpened;
+            Player.MediaPlayer.MediaFailed += MediaFailed;
+            Player.MediaPlayer.MediaEnded += MediaEnded;
+            Player.MediaPlayer.PlaybackSession.BufferingStarted += BufferingStarted;
+            Player.MediaPlayer.PlaybackSession.BufferingEnded += BufferingEnded;
+            Player.MediaPlayer.PlaybackSession.PlaybackStateChanged += PlaybackStateChanged;
+            Player.MediaPlayer.IsMuted = false;
+            Player.MediaPlayer.Volume = 1;
+            // Back remains reachable while native transport controls are hidden during preparation.
+            BackSourcesButton.Focus(FocusState.Programmatic);
             // Yield to the UI before preparing the source so the player can appear immediately.
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, () => { });
             deadline.Token.ThrowIfCancellationRequested();
@@ -209,6 +218,7 @@ public sealed partial class PlayerPage : Page
     {
         // Capture the final position before clearing the media source resets it.
         SaveProgress();
+        _viewModel.MediaReady = false;
         _nativeOpenTimer.Reset();
         _progressTimer.Stop();
         _viewModel.Active = false;
@@ -216,13 +226,21 @@ public sealed partial class PlayerPage : Page
         _opening?.Cancel();
         _overlayTimer?.Stop();
         HideLoadingScreen();
-        Player.MediaPlayer.MediaOpened -= MediaOpened;
-        Player.MediaPlayer.MediaFailed -= MediaFailed;
-        Player.MediaPlayer.MediaEnded -= MediaEnded;
-        Player.MediaPlayer.PlaybackSession.BufferingStarted -= BufferingStarted;
-        Player.MediaPlayer.PlaybackSession.BufferingEnded -= BufferingEnded;
-        Player.MediaPlayer.PlaybackSession.PlaybackStateChanged -= PlaybackStateChanged;
-        Player.MediaPlayer.Pause();
+        // Continue releasing the source if the native session has already closed.
+        try
+        {
+            Player.MediaPlayer.MediaOpened -= MediaOpened;
+            Player.MediaPlayer.MediaFailed -= MediaFailed;
+            Player.MediaPlayer.MediaEnded -= MediaEnded;
+            Player.MediaPlayer.PlaybackSession.BufferingStarted -= BufferingStarted;
+            Player.MediaPlayer.PlaybackSession.BufferingEnded -= BufferingEnded;
+            Player.MediaPlayer.PlaybackSession.PlaybackStateChanged -= PlaybackStateChanged;
+            Player.MediaPlayer.Pause();
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsService.Current.Warn("player", "Player shutdown failed: " + ex.Message);
+        }
         if (_playbackItem is not null)
         {
             _playbackItem.AudioTracksChanged -= AudioTracksChanged;
@@ -230,15 +248,30 @@ public sealed partial class PlayerPage : Page
             _playbackItem = null;
         }
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
-        Player.Source = null;
+        ClearPlayerSource();
         ReleaseCompatibilityAudio();
         ReleaseTorrent();
         base.OnNavigatedFrom(e);
     }
 
+    private void ClearPlayerSource()
+    {
+        // A failed native player must not prevent the error screen or Back navigation.
+        try { Player.Source = null; }
+        catch (Exception ex) { DiagnosticsService.Current.Warn("player", "Source reset failed: " + ex.Message); }
+    }
+
     private async void ReleaseTorrent()
     {
-        await _playback.Local.CloseAsync();
+        // A late shutdown failure must not escape an async void callback.
+        try
+        {
+            await _playback.Local.CloseAsync();
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsService.Current.Warn("player", "Torrent shutdown failed: " + ex.Message);
+        }
     }
 
     /// <summary>
@@ -332,7 +365,7 @@ public sealed partial class PlayerPage : Page
         _opening?.Cancel();
         _viewModel.MediaReady = false;
         _nativeOpenTimer.Reset();
-        Player.Source = null;
+        ClearPlayerSource();
         ReleaseCompatibilityAudio();
         ReleaseTorrent();
         _viewModel.Buffering = false;
@@ -380,9 +413,17 @@ public sealed partial class PlayerPage : Page
         // Manual playback-lab URLs have no catalog item and stay out of history.
         // Failed opens must not overwrite a previously saved resume position.
         if (!_viewModel.MediaReady || _request?.Item is not MetaItem item) return;
-        var session = Player.MediaPlayer.PlaybackSession;
-        PrototypeSettings.SaveWatchProgress(item, _request.VideoId ?? item.Id,
-            session.Position.TotalSeconds, session.NaturalDuration.TotalSeconds, _viewModel.Completed);
+        // The native session or history store can become unavailable during teardown.
+        try
+        {
+            var session = Player.MediaPlayer.PlaybackSession;
+            PrototypeSettings.SaveWatchProgress(item, _request.VideoId ?? item.Id,
+                session.Position.TotalSeconds, session.NaturalDuration.TotalSeconds, _viewModel.Completed);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsService.Current.Warn("player", "Could not save progress: " + ex.Message);
+        }
     }
 
     /// <summary>

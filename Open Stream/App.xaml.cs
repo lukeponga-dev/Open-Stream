@@ -29,6 +29,9 @@ namespace Open_Stream
         /// </summary>
         public App()
         {
+            // Background thread failures can bypass the XAML exception event.
+            AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+                WriteStartupCrash("Background", args.ExceptionObject as Exception);
             InitializeComponent();
 
             if (IsXbox)
@@ -132,6 +135,9 @@ namespace Open_Stream
             }
         }
 
+        // Cache only the page name so background failures never inspect the XAML tree.
+        internal static volatile string ActivePage = "Startup";
+
         /// <summary>
         /// Persist startup failures to local application storage for diagnosis outside the debugger.
         /// </summary>
@@ -140,7 +146,7 @@ namespace Open_Stream
             try
             {
                 var path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "startup_crash.log");
-                var text = $"[{DateTime.UtcNow:O}] [{stage}]\n{ex}\n====================================\n";
+                var text = $"[{DateTime.UtcNow:O}] [{stage}] [{ActivePage}]\n{ex}\n====================================\n";
                 File.AppendAllText(path, text);
             }
             catch

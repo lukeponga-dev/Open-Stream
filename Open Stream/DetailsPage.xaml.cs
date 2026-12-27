@@ -833,6 +833,20 @@ public sealed partial class DetailsPage : Page
     /// <summary>
     /// Play stream.
     /// </summary>
+    private void DownloadSource(object sender, RoutedEventArgs e)
+    {
+        // Bind the request to the current episode and confirm the host before sending.
+        if (_item == null || sender is not Button { DataContext: StreamItem source } ||
+            GetSelectedVideoId() != _resultsVideoId || !StreamList.Items.Contains(source)) return;
+        if (source.Resolution.Kind != StreamResolutionKind.NativeDirect ||
+            source.Resolution.PlaybackUri is not Uri uri || uri.Scheme != "https" || uri.UserInfo.Length != 0)
+        {
+            StreamStatusText.Text = "Downloads support direct HTTPS video files only.";
+            return;
+        }
+        Frame.Navigate(typeof(Views.DownloadsPage), new Views.PendingDownload(uri, _item.Name + " " + _resultsVideoId));
+    }
+
     private async void PlayStream(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is StreamItem stream)

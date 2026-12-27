@@ -30,6 +30,7 @@ namespace Open_Stream
     /// </summary>
     public sealed partial class ShellPage : Page
     {
+        private string _beforeDownloads = "Home";
         private string _section = "Home";
         private readonly SolidColorBrush _active = new(Color.FromArgb(255, 21, 53, 72));
         private readonly SolidColorBrush _inactive = new(Colors.Transparent);
@@ -101,6 +102,16 @@ namespace Open_Stream
         private void OpenSection(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: string section }) return;
+            // Downloads can be opened from a details card or from the rail.
+            if (section == "Downloads")
+            {
+                if (ContentFrame.Content is not Views.DownloadsPage)
+                    ContentFrame.Navigate(typeof(Views.DownloadsPage));
+                FocusContent();
+                return;
+            }
+            if (ContentFrame.Content is Views.DownloadsPage && ContentFrame.CanGoBack)
+                ContentFrame.GoBack();
             if (ContentFrame.Content is not MainPage && ContentFrame.CanGoBack)
                 ContentFrame.GoBack();
             if (ContentFrame.Content is MainPage main)
@@ -115,6 +126,14 @@ namespace Open_Stream
         /// </summary>
         private void ContentNavigated(object sender, NavigationEventArgs e)
         {
+            // Keep crash reports independent of private navigation parameters.
+            App.ActivePage = e.SourcePageType?.Name ?? "Shell";
+            if (e.SourcePageType == typeof(Views.DownloadsPage))
+            {
+                _beforeDownloads = _section;
+                SelectSection("Downloads");
+            }
+            else if (_section == "Downloads") SelectSection(_beforeDownloads);
             bool player = e.SourcePageType == typeof(PlayerPage);
             Rail.Visibility = player ? Visibility.Collapsed : Visibility.Visible;
             ContentFrame.Margin = new Thickness(player ? 0 : 76, 0, 0, 0);

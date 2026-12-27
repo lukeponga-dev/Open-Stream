@@ -266,6 +266,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Spacing="4">
+                                            <Button Content="Download" Click="DownloadSource" FontSize="13" Padding="8,2"/>
                                             <TextBlock Text="{x:Bind CardProvider}" Foreground="White"
                                                        FontSize="13" FontWeight="Bold" />
                                             <TextBlock Text="{x:Bind CardTitle}" Foreground="White"

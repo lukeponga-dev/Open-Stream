@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-only
+using Open_Stream.Models;
+using Open_Stream.Services;
+using Open_Stream.ViewModels;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Navigation;
+using Windows.Media.Core;
+
+namespace Open_Stream.Views;
+
+internal sealed record PendingDownload(Uri Source, string Title);
+
+public sealed partial class DownloadsPage : Page
+{
+    private readonly DownloadsViewModel model = new();
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private CancellationTokenSource life = new();
+    private PendingDownload? pending;
+    private bool busy, allowed;
+    private DownloadItem? Current => model.Items.ElementAtOrDefault(Jobs.SelectedIndex);
+
+    public DownloadsPage()
+    {
+        InitializeComponent();
+        timer.Tick += Refresh;
+    }
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        life = new();
+        var ct = life.Token;
+        pending = e.Parameter as PendingDownload;
+        Address.Text = DownloadService.Server.Address;
+        Save.IsEnabled = false;
+        try
+        {
+            var access = await DownloadService.HasAccess();
+            if (ct.IsCancellationRequested) return;
+            allowed = Save.IsEnabled = access;
+            if (!access) { Notice.Text = "Downloads require Open Stream Premium."; return; }
+            if (pending != null)
+            {
+                Add.Content = "Download " + pending.Title + " from " + pending.Source.Host;
+                Add.Visibility = Visibility.Visible;
+            }
+            await Update();
+        }
+        catch { Notice.Text = "Could not check the Store licence."; }
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        timer.Stop();
+        life.Cancel();
+        Video.Source = null;
+        Overlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void Selected(object sender, SelectionChangedEventArgs e)
+    {
+        var command = Current == null ? null : DownloadsViewModel.Command(Current.Status);
+        Run.Content = command ?? "Select a download";
+        Run.IsEnabled = command != null;
+        CancelJob.IsEnabled = command is "pause" or "resume";
+    }
+
+    private async void Connect(object sender, RoutedEventArgs e)
+    {
+        if (!allowed || busy) return;
+        try { DownloadService.Server.Save(Address.Text, Token.Password); Token.Password = ""; }
+        catch { Notice.Text = "Check the HTTPS address and server token."; return; }
+        Jobs.Items.Clear();
+        await Update();
+    }
+
+    private async void Refresh(object? sender, object e) => await Update();
+    private async void Enqueue(object sender, RoutedEventArgs e) => await Update("add");
+    private async void Execute(object sender, RoutedEventArgs e) => await Update(Run.Content as string);
+    private async void Cancel(object sender, RoutedEventArgs e) => await Update("cancel");
+    private void CloseVideo(object sender, RoutedEventArgs e)
+    {
+        Video.Source = null;
+        Overlay.Visibility = Visibility.Collapsed;
+        Run.Focus(FocusState.Keyboard);
+    }
+
+    // Ignore overlapping polls and never automatically retry a mutation.
+    private async Task Update(string? action = null)
+    {
+        var ct = life.Token;
+        if (!allowed || busy || ct.IsCancellationRequested) return;
+        if (DownloadService.Server.Address == "") { Notice.Text = "Connect your download server first."; return; }
+        busy = true;
+        timer.Stop();
+        try
+        {
+            if (action == "add" && pending != null)
+            {
+                await DownloadService.Queue.Add(pending.Source, pending.Title, ct);
+                pending = null;
+                Add.Visibility = Visibility.Collapsed;
+            }
+            else if (action != null && Current is { } job)
+            {
+                var result = await DownloadService.Queue.Action(job, action, ct);
+                if (action == "play" && !ct.IsCancellationRequested)
+                {
+                    var ticket = result.GetProperty("ticket").GetGuid();
+                    Video.Source = MediaSource.CreateFromUri(new Uri(DownloadService.Server.Address + "/media/" + ticket));
+                    Overlay.Visibility = Visibility.Visible;
+                }
+            }
+            var id = Current?.Id;
+            await model.Refresh(ct);
+            if (ct.IsCancellationRequested) return;
+            while (Jobs.Items.Count > model.Items.Length) Jobs.Items.RemoveAt(Jobs.Items.Count - 1);
+            for (int i = 0; i < model.Items.Length; i++)
+            {
+                var label = DownloadsViewModel.Label(model.Items[i]);
+                if (i == Jobs.Items.Count) Jobs.Items.Add(label);
+                else if (!Equals(Jobs.Items[i], label)) Jobs.Items[i] = label;
+            }
+            Jobs.SelectedIndex = model.Items.Length == 0 ? -1 : Math.Max(0, Array.FindIndex(model.Items, j => j.Id == id));
+            Selected(Jobs, null!);
+            Notice.Text = model.Items.Length == 0 ? "No downloads yet. Choose Download on a direct stream." : "Server queue";
+            timer.Start();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (System.Net.Http.HttpRequestException ex) { Notice.Text = $"Request failed {ex.StatusCode}. Check connection, token and allowed sources."; }
+        catch { Notice.Text = "Could not update downloads. Check the server settings and refresh."; }
+        finally { busy = false; }
+    }
+}

@@ -56,7 +56,12 @@ internal static class AccountTextStorage
             }
             finally
             {
-                File.Delete(temporaryPath);
+                // Cleanup must not hide the original storage failure.
+                try { File.Delete(temporaryPath); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    DiagnosticsService.Current.Warn("Settings", "Could not clean up temporary account setting.");
+                }
             }
             removeLegacy();
         }

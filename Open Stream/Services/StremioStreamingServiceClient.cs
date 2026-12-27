@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -41,24 +42,36 @@ public sealed class StremioStreamingServiceClient
     private static readonly object PreparedTorrentCacheLock = new();
 
     /// <summary>
-    /// Test asynchronously.
+    /// Checks the server settings, allowing time for a gateway to recover during a restart.
     /// </summary>
     public async Task<string> TestAsync(Uri serviceUrl, CancellationToken cancellationToken = default)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
-        using var response = await Http.GetAsync(new Uri(Normalize(serviceUrl), "settings"), timeout.Token);
-        if (!response.IsSuccessStatusCode)
-            throw new HttpRequestException($"Stremio Service returned HTTP {(int)response.StatusCode}.");
-        using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var settings = await JsonDocument.ParseAsync(body, cancellationToken: cancellationToken);
-        var values = settings.RootElement;
-        if (values.ValueKind == JsonValueKind.Object && values.TryGetProperty("values", out var nested)) values = nested;
-        if (values.ValueKind != JsonValueKind.Object ||
-            !values.TryGetProperty("serverVersion", out var version) ||
-            version.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(version.GetString()))
-            throw new InvalidDataException("This address did not return Stremio server settings. Check the address and port.");
-        return version.GetString()!;
+        var settingsUri = new Uri(Normalize(serviceUrl), "settings");
+        const int maxRetries = 4;
+        for (var attempt = 0; ; attempt++)
+        {
+            using var response = await Http.GetAsync(settingsUri, timeout.Token);
+            if (response.StatusCode == HttpStatusCode.BadGateway && attempt < maxRetries)
+            {
+                response.Dispose();
+                await Task.Delay(TimeSpan.FromSeconds(1 << attempt), timeout.Token);
+                continue;
+            }
+
+            if (!response.IsSuccessStatusCode)
+                throw new HttpRequestException($"Stremio Service returned HTTP {(int)response.StatusCode}.");
+            using var body = await response.Content.ReadAsStreamAsync(timeout.Token);
+            using var settings = await JsonDocument.ParseAsync(body, cancellationToken: timeout.Token);
+            var values = settings.RootElement;
+            if (values.ValueKind == JsonValueKind.Object && values.TryGetProperty("values", out var nested)) values = nested;
+            if (values.ValueKind != JsonValueKind.Object ||
+                !values.TryGetProperty("serverVersion", out var version) ||
+                version.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(version.GetString()))
+                throw new InvalidDataException("This address did not return Stremio server settings. Check the address and port.");
+            return version.GetString()!;
+        }
     }
 
     /// <summary>

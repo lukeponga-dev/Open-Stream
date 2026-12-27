@@ -269,25 +269,58 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                             <Rectangle>
                                                 <Rectangle.Fill>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#F5070B10" Offset="0" />
-                                                        <GradientStop Color="#EC070B10" Offset="0.40" />
-                                                        <GradientStop Color="#66070B10" Offset="0.74" />
-                                                        <GradientStop Color="#08070B10" Offset="1" />
+                                                        <GradientStop Color="#F20B111C" Offset="0" />
+                                                        <GradientStop Color="#D90B111C" Offset="0.32" />
+                                                        <GradientStop Color="#400B111C" Offset="0.66" />
+                                                        <GradientStop Color="#100B111C" Offset="1" />
                                                     </LinearGradientBrush>
                                                 </Rectangle.Fill>
                                             </Rectangle>
-                                            <StackPanel Margin="24,16,16,16" HorizontalAlignment="Left" VerticalAlignment="Center" MaxWidth="610" Spacing="7">
-                                                <TextBlock Text="Featured" FontSize="14" Foreground="{StaticResource AccentTextBrush}" FontWeight="SemiBold" />
-                                                <TextBlock x:Name="FeaturedTitleText" Text="{Binding Home.Title, Mode=OneWay}" FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="Bold" Foreground="#F5F8FC" TextWrapping="Wrap" MaxLines="2" />
-                                                <TextBlock x:Name="FeaturedMetadataText" Text="{Binding Home.Metadata, Mode=OneWay}" FontSize="17" Foreground="#D0DDED" TextWrapping="Wrap" />
-                                                <TextBlock x:Name="FeaturedDescriptionText" Text="{Binding Home.Description, Mode=OneWay}" FontSize="17" Foreground="#D0DDED" TextWrapping="Wrap" MaxLines="2" />
-                                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
-                                                    <Button x:Name="FeaturedPlayButton" Content="Play" Style="{StaticResource FeaturedPlayButtonStyle}" Width="190" Click="OpenFeaturedItem" />
-                                                    <Button x:Name="FeaturedDetailsButton" Content="More info" Style="{StaticResource HeaderButtonStyle}" Width="160" Click="OpenFeaturedItem" />
+                                            <Grid Margin="24,16,16,16" VerticalAlignment="Center" RowSpacing="16">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+                                                <StackPanel HorizontalAlignment="Left" MaxWidth="610" Spacing="6">
+                                                    <TextBlock x:Name="FeaturedLabel" Text="Featured" FontSize="14" Foreground="{StaticResource AccentTextBrush}" FontWeight="SemiBold" />
+                                                    <TextBlock x:Name="FeaturedTitleText" Text="{x:Bind ViewModel.Home.Title, Mode=OneWay}"
+                                                               FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="Bold" Foreground="#F5F8FC"
+                                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
+                                                    <TextBlock x:Name="FeaturedMetadataText" Text="{x:Bind ViewModel.Home.Metadata, Mode=OneWay}"
+                                                               FontSize="16" Foreground="#D0DDED" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                                    <TextBlock x:Name="FeaturedDescriptionText" Text="{x:Bind ViewModel.Home.Description, Mode=OneWay}"
+                                                               FontSize="17" Foreground="#D0DDED" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxLines="2" />
                                                 </StackPanel>
-                                            </StackPanel>
-                                            <!-- Indicators are populated only for actual featured titles. -->
-                                            <StackPanel x:Name="FeaturedIndicators" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,18" Spacing="8" />
+                                                <Grid Grid.Row="1" ColumnSpacing="12">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid HorizontalAlignment="Left" MaxWidth="362" ColumnSpacing="12">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="1.19*" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button x:Name="FeaturedPlayButton" Content="Play" Style="{StaticResource FeaturedPlayButtonStyle}"
+                                                                HorizontalAlignment="Stretch" Click="OpenFeaturedItem" />
+                                                        <Button x:Name="FeaturedDetailsButton" Grid.Column="1" Content="More info" Style="{StaticResource HeaderButtonStyle}"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenFeaturedItem" />
+                                                    </Grid>
+                                                    <StackPanel x:Name="FeaturedNavigation" Grid.Column="1" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
+                                                        <Button x:Name="PreviousFeaturedButton" Style="{StaticResource HeaderButtonStyle}" Width="48" Padding="0"
+                                                                HorizontalContentAlignment="Center" Click="PreviousFeatured" AutomationProperties.Name="Previous featured title"
+                                                                ToolTipService.ToolTip="Previous featured title">
+                                                            <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE76B;" FontSize="18" />
+                                                        </Button>
+                                                        <StackPanel x:Name="FeaturedIndicators" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8" />
+                                                        <Button x:Name="NextFeaturedButton" Style="{StaticResource HeaderButtonStyle}" Width="48" Padding="0"
+                                                                HorizontalContentAlignment="Center" Click="NextFeatured" AutomationProperties.Name="Next featured title"
+                                                                ToolTipService.ToolTip="Next featured title">
+                                                            <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE76C;" FontSize="18" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Grid>
                                         </Grid>
                                     </Border>
                                     <StackPanel x:Name="ContinueWatchingShelf" Visibility="Collapsed" Margin="0,0,0,10">

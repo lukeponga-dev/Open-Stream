@@ -51,6 +51,7 @@ namespace Open_Stream
 
         private void AddFeaturedItems(IEnumerable<MetaItem> items)
         {
+            var previousCount = _featuredItems.Count;
             foreach (var item in items.Where(i => !string.IsNullOrWhiteSpace(i.Background)).Take(4))
                 if (!_featuredItems.Any(i => i.Id == item.Id && i.Type == item.Type))
                     _featuredItems.Add(item);
@@ -58,6 +59,8 @@ namespace Open_Stream
                 _featuredItems.Add(fallback);
             if (_featuredItem is null && _featuredItems.Count > 0)
                 ShowFeatured(0, false);
+            else if (_featuredItems.Count != previousCount)
+                UpdateFeaturedNavigation();
         }
 
         private void RotateFeatured(object? sender, object e)
@@ -68,7 +71,33 @@ namespace Open_Stream
                 if (ReferenceEquals(element, FeaturedHero)) return;
             for (DependencyObject element = HomeShelves; element != null; element = VisualTreeHelper.GetParent(element))
                 if (element is UIElement ui && ui.Visibility != Visibility.Visible) return;
-            ShowFeatured((_featuredIndex + 1) % _featuredItems.Count, true);
+            MoveFeatured(1);
+        }
+
+        private void PreviousFeatured(object sender, RoutedEventArgs e) => MoveFeatured(-1);
+
+        private void NextFeatured(object sender, RoutedEventArgs e) => MoveFeatured(1);
+
+        private void MoveFeatured(int direction)
+        {
+            var count = _featuredItems.Count;
+            if (count < 2) return;
+
+            ShowFeatured((_featuredIndex + direction + count) % count, true);
+            // Give the new title a full interval before automatic rotation resumes.
+            if (_featuredActive)
+            {
+                _featuredTimer.Stop();
+                _featuredTimer.Start();
+            }
+        }
+
+        private void UpdateFeaturedNavigation()
+        {
+            FeaturedNavigation.Visibility = _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            FeaturedIndicators.Children.Clear();
+            for (int i = 0; i < _featuredItems.Count; i++)
+                FeaturedIndicators.Children.Add(new Windows.UI.Xaml.Shapes.Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(i == _featuredIndex ? Windows.UI.Colors.White : Windows.UI.Colors.SlateGray) });
         }
 
         private void ShowFeatured(int index, bool animate)
@@ -83,9 +112,7 @@ namespace Open_Stream
             if (Uri.TryCreate(featured.Background ?? featured.Poster, UriKind.Absolute, out var artworkUri) &&
                 (artworkUri.Scheme == Uri.UriSchemeHttp || artworkUri.Scheme == Uri.UriSchemeHttps))
                 FeaturedArtwork.Source = new BitmapImage(artworkUri) { DecodePixelWidth = 1600 };
-            FeaturedIndicators.Children.Clear();
-            for (int i = 0; i < _featuredItems.Count; i++)
-                FeaturedIndicators.Children.Add(new Windows.UI.Xaml.Shapes.Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(i == index ? Windows.UI.Colors.White : Windows.UI.Colors.SlateGray) });
+            UpdateFeaturedNavigation();
             if (animate)
             {
                 var fade = new Windows.UI.Xaml.Media.Animation.DoubleAnimation { From = 0.25, To = 0.96, Duration = new Duration(TimeSpan.FromMilliseconds(350)), EnableDependentAnimation = true };
@@ -357,6 +384,15 @@ namespace Open_Stream
         /// </summary>
         private void MainPageKeyDown(object sender, KeyRoutedEventArgs e)
         {
+            if (e.Key is VirtualKey.GamepadLeftShoulder or VirtualKey.GamepadRightShoulder &&
+                HomePanel.Visibility == Visibility.Visible && HomeShelves.Visibility == Visibility.Visible &&
+                _featuredItems.Count > 1)
+            {
+                MoveFeatured(e.Key == VirtualKey.GamepadLeftShoulder ? -1 : 1);
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key != VirtualKey.GamepadY) return;
             e.Handled = true;
             OpenSection("Search");
@@ -643,6 +679,8 @@ namespace Open_Stream
                     ? ContinueWatchingHeader : RecommendedHeader;
                 FeaturedPlayButton.XYFocusDown = firstSection;
                 FeaturedDetailsButton.XYFocusDown = firstSection;
+                PreviousFeaturedButton.XYFocusDown = firstSection;
+                NextFeaturedButton.XYFocusDown = firstSection;
             }
 
             if (args.Phase > 0)
@@ -799,10 +837,6 @@ namespace Open_Stream
             PageTitle.FontSize = Math.Clamp(width * 0.028, 25, height < 620 ? 32 : 44);
             PageTitle.LineHeight = PageTitle.FontSize * 1.3;
             PageSubtitle.FontSize = width < 1100 ? 14 : width < 1500 ? 16 : 19;
-            FeaturedHero.Height = Math.Clamp(height * 0.36, 250, 390);
-            FeaturedTitleText.FontSize = Math.Clamp(width * 0.032, 28, 48);
-            FeaturedDescriptionText.FontSize = width < 1000 ? 14 : 17;
-
             var contentWidth = Math.Max(1, width - horizontalInset * 2);
             var compactSearch = contentWidth < 620;
             Grid.SetColumnSpan(SearchBox, compactSearch ? 4 : 1);
@@ -826,8 +860,6 @@ namespace Open_Stream
                 Grid.SetColumn(categories[index], index % categoryColumns);
                 Grid.SetRow(categories[index], index / categoryColumns);
             }
-            FeaturedPlayButton.Width = Math.Min(190, Math.Max(1, (contentWidth - 64) / 2));
-            FeaturedDetailsButton.Width = Math.Min(160, Math.Max(1, (contentWidth - 64) / 2));
             // Stack setting labels and values in compact windows, retaining the same controls and bindings.
             var compactSettings = contentWidth < 720;
             StreamingSettingsGrid.ColumnSpacing = compactSettings ? 0 : 24;
@@ -857,8 +889,11 @@ namespace Open_Stream
 
             // The hero remains prominent without consuming the entire short window.
             FeaturedHero.Height = Math.Clamp(height * 0.36, 250, 390);
-            FeaturedTitleText.FontSize = Math.Clamp(width * 0.032, 25, 44);
-            FeaturedDescriptionText.Visibility = height < 620 || contentWidth < 520 ? Visibility.Collapsed : Visibility.Visible;
+            var compactHero = FeaturedHero.Height < 300 || contentWidth < 520;
+            FeaturedTitleText.FontSize = Math.Clamp(width * 0.032, 25, compactHero ? 34 : 44);
+            FeaturedLabel.Visibility = compactHero ? Visibility.Collapsed : Visibility.Visible;
+            FeaturedDescriptionText.FontSize = width < 1000 ? 14 : 17;
+            FeaturedDescriptionText.Visibility = compactHero ? Visibility.Collapsed : Visibility.Visible;
             // Avoid carousel indicators overlapping the title or actions on small windows.
             FeaturedIndicators.Visibility = contentWidth < 580 ? Visibility.Collapsed : Visibility.Visible;
         }

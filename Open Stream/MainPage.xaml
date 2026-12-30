@@ -949,7 +949,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     <Grid x:Name="SettingsPanel" Visibility="Collapsed" SizeChanged="PreferencesSizeChanged" XYFocusKeyboardNavigation="Enabled">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
                         <!-- Keep category controls separate from the scrolling preferences on TV. -->
-                        <ScrollViewer x:Name="PrefsRail" Width="216" IsTabStop="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="PrefsRail" Width="0" Visibility="Collapsed" IsTabStop="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="5" Padding="6,6,14,12">
                                 <Button Click="ShowAccount" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Open profile"><TextBlock x:Name="SettingsProfileName" Text="Profile" TextTrimming="CharacterEllipsis"/></Button>
                                     <TextBox PlaceholderText="Search settings" CornerRadius="18" Margin="4,4,4,10" Padding="12,8" TextChanged="FilterSettings" AutomationProperties.Name="Search settings"/>

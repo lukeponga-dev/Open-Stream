@@ -42,7 +42,8 @@ public sealed partial class MainPage
         for (int i = 0; i < tabs.Length; i++)
         {
             bool active = i == index;
-            pages[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            // Keep essential settings together in a single scrolling view.
+            pages[i].Visibility = i is 0 or 1 or 5 or 6 or 7 or 9 ? Visibility.Visible : Visibility.Collapsed;
             // Keep the selected category visible while focus is in the right pane.
             var clear = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.Transparent);
             tabs[i].Background = active ? ThemePalette.Brush("AccentSoftBrush", ActualTheme) : clear;
@@ -65,11 +66,11 @@ public sealed partial class MainPage
     {
         if (e.NewSize.Width <= 0 || PrefsRow4 is null) return;
         bool compact = e.NewSize.Width < 710;
-        bool stack = e.NewSize.Width - (compact ? 0 : 216) < 470;
+        bool stack = e.NewSize.Width < 470;
         var focus = FocusManager.GetFocusedElement();
         var tabs = new[] { PrefsTab0, PrefsTab1, PrefsTab2, PrefsTab3, PrefsTab4, PrefsTab5, PrefsTab6, PrefsTab7, PrefsTab8, PrefsTab9 };
-        PrefsRail.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        PrefsCompact.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        PrefsRail.Visibility = Visibility.Collapsed; PrefsRail.Width = 0;
+        PrefsCompact.Visibility = Visibility.Collapsed;
         foreach (var row in new[] { PrefsRow0, PrefsRow1, PrefsRow2, PrefsRow3, PrefsRow4 })
         {
             var value = (FrameworkElement)row.Children[1];
@@ -88,7 +89,7 @@ public sealed partial class MainPage
     // Loading controls on launch/profile switch must not write preferences back.
     private void LoadInterfaceSettings()
     {
-        BuildExperiencePreferences();
+        // Do not generate the additional experimental preference controls.
         _loadingInterfaceSettings = true;
         try
         {

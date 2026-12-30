@@ -32,6 +32,27 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F4EDFF" />
             <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#49345F" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#AD8CFF" />
+            <!-- Keep native ComboBox popups and their focus/selection states in the violet palette. -->
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#30223F" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerPressed" Color="#49345F" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#C5B5D9" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#C5B5D9" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#49345F" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#49345F" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#573D73" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#573D73" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#49345F" />
             <Color x:Key="HomeStartColor">#251832</Color>
             <Color x:Key="HomeEndColor">#17111F</Color>
             <Color x:Key="PosterStartColor">#2A1D39</Color>
@@ -78,6 +99,27 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#281936" />
             <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#DCCAEF" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#6934B8" />
+            <!-- Keep native ComboBox popups and their focus/selection states in the violet palette. -->
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F1EAFB" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#E6D9F7" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerPressed" Color="#DCCAEF" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#281936" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#625273" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#625273" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#E6D9F7" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#DCCAEF" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#DCCAEF" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#CFB8E7" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#CFB8E7" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#DCCAEF" />
             <Color x:Key="HomeStartColor">#EEE4FC</Color>
             <Color x:Key="HomeEndColor">#F8F5FF</Color>
             <Color x:Key="PosterStartColor">#E8DCF7</Color>

@@ -55,6 +55,8 @@ namespace Open_Stream
         private int _browseOffset;
         private DiscoverCatalogOption? _activeBrowse;
         private string? _activeGenre;
+        private List<DiscoverCatalogOption> _visibleCatalogs = new();
+        private DiscoverCatalogOption? SelectedCatalog => _visibleCatalogs.ElementAtOrDefault(DiscoverCatalogPicker.SelectedIndex);
         private IReadOnlyList<DiscoverCatalogOption> _browseCatalogs = Array.Empty<DiscoverCatalogOption>();
 
         private void AddFeaturedItems(IEnumerable<MetaItem> items)
@@ -459,7 +461,7 @@ namespace Open_Stream
                 c.Catalog.Type == option.Catalog.Type && c.Catalog.Id == option.Catalog.Id);
             if (match is null) return;
             DiscoverTypePicker.SelectedItem = match.Catalog.Type;
-            DiscoverCatalogPicker.SelectedItem = match;
+            DiscoverCatalogPicker.SelectedIndex = _visibleCatalogs.IndexOf(match);
             await BrowseCatalogAsync(false);
         }
 
@@ -944,25 +946,35 @@ namespace Open_Stream
             PageTitle.LineHeight = PageTitle.FontSize * 1.3;
             PageSubtitle.FontSize = width < 1100 ? 14 : width < 1500 ? 16 : 19;
             var contentWidth = Math.Max(1, width - horizontalInset * 2);
+            // Keep the results visible while allowing filters to scroll on shorter displays.
+            DiscoverHeaderScroll.MaxHeight = Math.Max(130, height * 0.56);
             var compactSearch = contentWidth < 620;
             Grid.SetColumnSpan(SearchBox, compactSearch ? 4 : 1);
+            Grid.SetColumn(SearchSubmitButton, compactSearch ? 0 : 1);
+            Grid.SetColumn(KeyboardButton, compactSearch ? 1 : 2);
+            Grid.SetColumn(VoiceSearchButton, compactSearch ? 2 : 3);
             foreach (var button in new[] { SearchSubmitButton, KeyboardButton, VoiceSearchButton })
             {
                 Grid.SetRow(button, compactSearch ? 1 : 0);
-                button.Margin = new Thickness(compactSearch ? 8 : 10, compactSearch ? 8 : 0, 0, 0);
+                button.Margin = new Thickness(0);
             }
-            // Stack catalogue filters on narrow screens for readable controller targets.
-            var compactFilters = contentWidth < 680;
-            DiscoverFilterGrid.ColumnSpacing = compactFilters ? 0 : 12;
-            Grid.SetColumn(DiscoverCatalogPicker, compactFilters ? 0 : 1);
-            Grid.SetRow(DiscoverCatalogPicker, compactFilters ? 1 : 0);
-            Grid.SetColumn(DiscoverGenrePicker, compactFilters ? 0 : 2);
-            Grid.SetRow(DiscoverGenrePicker, compactFilters ? 2 : 0);
-            Grid.SetRow(BrowseCatalogButton, compactFilters ? 3 : 1);
-            Grid.SetRow(DiscoverAddonsButton, compactFilters ? 4 : 1);
-            Grid.SetColumn(DiscoverAddonsButton, compactFilters ? 0 : 1);
-            while (DiscoverFilterGrid.RowDefinitions.Count < 5)
-                DiscoverFilterGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            SearchInputGrid.ColumnSpacing = 8;
+            SearchInputGrid.RowSpacing = compactSearch ? 8 : 0;
+
+            // Arrange labelled filters in columns that fit the available width.
+            var filterColumns = contentWidth >= 760 ? 3 : contentWidth >= 480 ? 2 : 1;
+            DiscoverFilterGrid.ColumnSpacing = filterColumns == 1 ? 0 : 12;
+            DiscoverFilterGrid.RowSpacing = 10;
+            for (int i = 0; i < DiscoverFilterGrid.ColumnDefinitions.Count; i++)
+                DiscoverFilterGrid.ColumnDefinitions[i].Width = i < filterColumns
+                    ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            var fields = new[] { DiscoverTypeField, DiscoverCatalogField, DiscoverGenreField };
+            for (int i = 0; i < fields.Length; i++)
+            {
+                Grid.SetColumn(fields[i], i % filterColumns);
+                Grid.SetRow(fields[i], i / filterColumns);
+            }
+            DiscoverFilterActions.Orientation = contentWidth < 440 ? Orientation.Vertical : Orientation.Horizontal;
             // Stack setting labels and values in compact windows, retaining the same controls and bindings.
             var compactSettings = contentWidth < 720;
             StreamingSettingsGrid.ColumnSpacing = compactSettings ? 0 : 24;
@@ -1941,14 +1953,14 @@ namespace Open_Stream
         private void UpdateCatalogPicker()
         {
             var type = DiscoverTypePicker.SelectedItem as string;
-            var options = _browseCatalogs.Where(o => o.Catalog.Type == type).ToList();
-            DiscoverCatalogPicker.ItemsSource = options;
-            DiscoverCatalogPicker.SelectedIndex = options.Count > 0 ? 0 : -1;
+            _visibleCatalogs = _browseCatalogs.Where(o => o.Catalog.Type == type).ToList();
+            DiscoverCatalogPicker.ItemsSource = _visibleCatalogs.Select(option => option.Label).ToList();
+            DiscoverCatalogPicker.SelectedIndex = _visibleCatalogs.Count > 0 ? 0 : -1;
         }
 
         private void UpdateGenrePicker()
         {
-            var option = DiscoverCatalogPicker.SelectedItem as DiscoverCatalogOption;
+            var option = SelectedCatalog;
             var extra = option?.Catalog.Extra.FirstOrDefault(e => e.Name == "genre");
             var genres = extra?.Options.Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>();
             if (extra?.IsRequired != true) genres.Insert(0, "All genres");
@@ -1987,7 +1999,7 @@ namespace Open_Stream
 
         private async Task BrowseCatalogAsync(bool append)
         {
-            var option = append ? _activeBrowse : DiscoverCatalogPicker.SelectedItem as DiscoverCatalogOption;
+            var option = append ? _activeBrowse : SelectedCatalog;
             if (option is null) return;
             var genre = append ? _activeGenre : DiscoverGenrePicker.SelectedItem as string;
             var extra = option.Catalog.Extra.FirstOrDefault(e => e.Name == "genre");

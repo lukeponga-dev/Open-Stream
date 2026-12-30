@@ -170,4 +170,19 @@ foreach (var (width, expectedColumns) in new[] { (280d, 1), (320d, 2), (480d, 3)
     Check(cardWidth > 0 && columns * cardWidth + (columns - 1) * 28 <= width + 0.01,
         $"Poster grid overflow at {width}px");
 }
+// Interface zoom must reflow the viewport instead of resizing content outside the screen.
+foreach (var zoom in new[] { 75, 100, 125, 150, 175 })
+{
+    var (width, height) = Open_Stream.Services.InterfacePreferences.LayoutViewport(1920, 1080, zoom);
+    Check(Math.Abs(width * zoom / 100 - 1920) < 0.01 && Math.Abs(height * zoom / 100 - 1080) < 0.01,
+        $"Zoom {zoom}% should fit the physical viewport");
+}
+Check(Open_Stream.Services.InterfacePreferences.NormalizeZoom(999) == 100, "Invalid stored zoom must reset");
+Check(Open_Stream.Services.InterfacePreferences.NormalizeTheme("Unknown") == "System", "Invalid stored theme must reset");
+Check(Open_Stream.Services.InterfacePreferences.NormalizeTheme("Light") == "Light", "Light theme should survive");
+Check(Open_Stream.Services.InterfacePreferences.IncludesCatalog(null, "movies"), "Automatic Spotlight includes all");
+Check(!Open_Stream.Services.InterfacePreferences.IncludesCatalog(new HashSet<string>(), "movies"), "Empty Spotlight excludes all");
+Check(Open_Stream.Services.InterfacePreferences.IncludesCatalog(new HashSet<string> { "series" }, "series"), "Selected catalogue included");
+Check(!Open_Stream.Services.InterfacePreferences.IncludesCatalog(new HashSet<string> { "series" }, "movies"), "Unselected catalogue excluded");
+
 Console.WriteLine("Player loading, command interop, responsive layout and UI structure regression tests passed");

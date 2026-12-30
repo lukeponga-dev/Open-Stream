@@ -31,6 +31,45 @@ public static class PrototypeSettings
         get => ApplicationData.Current.LocalSettings.Values[AccountKey("DiscoverSelection", null)] as string;
         set => ApplicationData.Current.LocalSettings.Values[AccountKey("DiscoverSelection", null)] = value ?? "";
     }
+    // Interface preferences are private to the active profile on this device.
+    public static string GetInterfaceTheme() =>
+        InterfacePreferences.NormalizeTheme(ApplicationData.Current.LocalSettings.Values[AccountKey("InterfaceTheme", null)] as string);
+
+    public static void SetInterfaceTheme(string theme) =>
+        ApplicationData.Current.LocalSettings.Values[AccountKey("InterfaceTheme", null)] = InterfacePreferences.NormalizeTheme(theme);
+
+    public static int GetInterfaceZoom() =>
+        InterfacePreferences.NormalizeZoom(ApplicationData.Current.LocalSettings.Values[AccountKey("InterfaceZoom", null)] as int? ?? 100);
+
+    public static void SetInterfaceZoom(int percent) =>
+        ApplicationData.Current.LocalSettings.Values[AccountKey("InterfaceZoom", null)] = InterfacePreferences.NormalizeZoom(percent);
+
+    public static bool GetSpotlightEnabled() =>
+        ApplicationData.Current.LocalSettings.Values[AccountKey("SpotlightEnabled", null)] as bool? ?? true;
+
+    public static void SetSpotlightEnabled(bool enabled) =>
+        ApplicationData.Current.LocalSettings.Values[AccountKey("SpotlightEnabled", null)] = enabled;
+
+    // Null means automatically include every installed catalogue; an empty set means none.
+    public static HashSet<string>? GetSpotlightCatalogs()
+    {
+        var raw = ReadAccountText(AccountKey("SpotlightCatalogs", null));
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize(raw, StremioJsonContext.Default.ListString)?
+                .ToHashSet(StringComparer.Ordinal);
+        }
+        catch (JsonException) { return null; }
+    }
+
+    public static void SetSpotlightCatalogs(IEnumerable<string>? keys)
+    {
+        var key = AccountKey("SpotlightCatalogs", null);
+        if (keys is null) RemoveAccountText(key);
+        else WriteAccountText(key, JsonSerializer.Serialize(keys.Distinct(StringComparer.Ordinal).ToList(), StremioJsonContext.Default.ListString));
+    }
+
     private const string RemovedAddonUrlsKey = "RemovedAddonUrls";
     private const string StreamingServiceUrlKey = "StreamingServiceUrl";
     private const string PosterAnimationsKey = "PosterAnimations";

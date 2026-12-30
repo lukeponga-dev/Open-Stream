@@ -42,6 +42,7 @@ namespace Open_Stream
         {
             InitializeComponent();
             ContentFrame.Tag = this;
+            ApplyInterfacePreferences();
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
             ActualThemeChanged += (_, _) => SelectSection(_section);
@@ -51,6 +52,32 @@ namespace Open_Stream
         /// <summary>
         /// On loaded.
         /// </summary>
+        internal void ApplyInterfacePreferences()
+        {
+            RequestedTheme = Services.PrototypeSettings.GetInterfaceTheme() switch
+            {
+                "Light" => ElementTheme.Light,
+                "Dark" => ElementTheme.Dark,
+                _ => ElementTheme.Default
+            };
+            UpdateInterfaceViewport();
+        }
+
+        private void ZoomViewportSizeChanged(object sender, SizeChangedEventArgs e) => UpdateInterfaceViewport();
+
+        private void UpdateInterfaceViewport()
+        {
+            if (ZoomViewport is null || ShellSurface is null || ContentFrame is null ||
+                ZoomViewport.ActualWidth <= 0 || ZoomViewport.ActualHeight <= 0) return;
+
+            // Keep native video presentation at its normal dimensions during playback.
+            var zoom = ContentFrame.Content is PlayerPage ? 100 : Services.PrototypeSettings.GetInterfaceZoom();
+            var (width, height) = Services.InterfacePreferences.LayoutViewport(
+                ZoomViewport.ActualWidth, ZoomViewport.ActualHeight, zoom);
+            ShellSurface.Width = width;
+            ShellSurface.Height = height;
+        }
+
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             SystemNavigationManager.GetForCurrentView().BackRequested += OnBack;
@@ -139,6 +166,7 @@ namespace Open_Stream
             bool player = e.SourcePageType == typeof(PlayerPage);
             Rail.Visibility = player ? Visibility.Collapsed : Visibility.Visible;
             if (player) _pointerInRail = false;
+            UpdateInterfaceViewport();
             ContentFrame.Margin = new Thickness(player ? 0 : 76, 0, 0, 0);
             UpdateRailExpansion();
         }

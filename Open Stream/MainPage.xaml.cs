@@ -77,7 +77,7 @@ namespace Open_Stream
 
         private void RotateFeatured(object? sender, object e)
         {
-            if (!_featuredActive || _featuredItems.Count < 2 || HomeShelves.Visibility != Visibility.Visible)
+            if (!_featuredActive || _featuredItems.Count < 2 || FeaturedHero.Visibility != Visibility.Visible || HomePanel.Visibility != Visibility.Visible || HomeShelves.Visibility != Visibility.Visible)
                 return;
             for (var element = FocusManager.GetFocusedElement() as DependencyObject; element != null; element = VisualTreeHelper.GetParent(element))
                 if (ReferenceEquals(element, FeaturedHero)) return;
@@ -193,6 +193,7 @@ namespace Open_Stream
                 SelectComboItem(RemoteHttpsCombo, PrototypeSettings.GetRemoteHttpsMode());
                 SelectComboItem(TorrentProfileCombo, PrototypeSettings.GetTorrentProfile());
                 PosterAnimationsToggle.IsOn = PrototypeSettings.GetPosterAnimationsEnabled();
+                LoadInterfaceSettings();
 
                 BuildSearchKeyboard();
                 for (int i = 0; i < 8; i++)
@@ -383,14 +384,18 @@ namespace Open_Stream
                 var rows = await Task.WhenAll(tasks);
                 request.Token.ThrowIfCancellationRequested();
                 if (key != CatalogConfigurationKey()) return;
+                // Spotlight preferences filter featured artwork, not the regular Home catalogues.
+                var spotlightCatalogs = PrototypeSettings.GetSpotlightCatalogs();
+                var spotlightEnabled = PrototypeSettings.GetSpotlightEnabled();
                 foreach (var row in rows.Where(r => r.Items.Count > 0))
                 {
                     AddHomeCatalogShelf(row.Option, row.Items);
-                    AddFeaturedItems(row.Items);
+                    if (spotlightEnabled && InterfacePreferences.IncludesCatalog(spotlightCatalogs, row.Option.SelectionKey))
+                        AddFeaturedItems(row.Items);
                 }
                 var hasRows = InstalledHomeShelves.Children.Count > 0;
                 var hasHistory = ContinueWatchingGrid.Items.Count > 0;
-                FeaturedHero.Visibility = hasRows ? Visibility.Visible : Visibility.Collapsed;
+                FeaturedHero.Visibility = _featuredItems.Count > 0 && spotlightEnabled ? Visibility.Visible : Visibility.Collapsed;
                 HomeShelves.Visibility = hasRows || hasHistory ? Visibility.Visible : Visibility.Collapsed;
                 HomeUnavailablePanel.Visibility = hasRows || hasHistory ? Visibility.Collapsed : Visibility.Visible;
                 HomeStateTitle.Text = catalogs.Count == 0 ? "No browseable catalogues" : "No titles available";
@@ -1209,6 +1214,7 @@ namespace Open_Stream
         private void ShowSettings(object sender, RoutedEventArgs e)
         {
             Shell?.SelectSection("Settings");
+            LoadInterfaceSettings();
             ShowPanel(SettingsPanel, "Settings", "Make the TV experience comfortable for you");
         }
 
@@ -1683,7 +1689,9 @@ namespace Open_Stream
                 _addonMetadataFailures.Clear();
                 AddonUrlsBox.Text = "";
             }
+            if (PrototypeSettings.ActiveAccountId != user.Id) InvalidateSpotlight();
             PrototypeSettings.ActiveAccountId = user.Id;
+            LoadInterfaceSettings();
             _canManageAccountAddons = user.CanManageAddons;
             AddProviderButton.IsEnabled = _canManageAccountAddons;
             if (!_canManageAccountAddons) AddProviderForm.Visibility = Visibility.Collapsed;
@@ -1933,7 +1941,9 @@ namespace Open_Stream
                 catch (Exception exception) { DiagnosticsService.Current.Warn("account", "Remote logout failed: " + exception.Message); }
             }
             AccountPasswordBox.Password = "";
+            InvalidateSpotlight();
             PrototypeSettings.ActiveAccountId = null;
+            LoadInterfaceSettings();
             PrototypeSettings.ClearProfileCache();
             _canManageAccountAddons = true;
             AddProviderButton.IsEnabled = true;

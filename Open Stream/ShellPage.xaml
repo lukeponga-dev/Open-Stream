@@ -31,7 +31,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Setter Property="UseSystemFocusVisuals" Value="True" />
         </Style>
     </Page.Resources>
-    <Grid Background="{ThemeResource AppBackgroundBrush}">
+    <!-- Zoom changes the available layout dimensions, not merely the render transform. -->
+    <Grid x:Name="ZoomViewport" Background="{ThemeResource AppBackgroundBrush}" SizeChanged="ZoomViewportSizeChanged">
+        <Viewbox Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <Grid x:Name="ShellSurface" Background="{ThemeResource AppBackgroundBrush}">
         <Frame x:Name="ContentFrame" Margin="76,0,0,0" Navigated="ContentNavigated"
                NoFocusCandidateFound="ContentFocusBoundary" />
         <Border x:Name="Rail" Width="76" HorizontalAlignment="Left" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,0,1,0"
@@ -99,5 +102,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 </ScrollViewer>
             </Grid>
         </Border>
+            </Grid>
+        </Viewbox>
     </Grid>
 </Page>

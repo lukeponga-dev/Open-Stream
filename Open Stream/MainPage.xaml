@@ -905,17 +905,57 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         </Grid>
                     </ScrollViewer>
 
-                    <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed">
-                        <StackPanel Spacing="14">
-                            <TextBlock Text="Display and accessibility" Style="{StaticResource SectionTitleStyle}" />
-                            <ToggleSwitch x:Name="PosterAnimationsToggle" Header="Animate focused posters" OnContent="4% focus zoom" OffContent="Border only" Toggled="PosterAnimationsChanged" FontSize="20" />
-                            <TextBlock Text="Turn off zoom animations if you prefer less motion. The bright focus border remains visible." FontSize="20" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
-                            <Button Content="Manage Stremio account" Style="{StaticResource TvButtonStyle}" Click="ShowAccount" />
-                            <TextBlock Text="Advanced" Style="{StaticResource SectionTitleStyle}" Margin="0,12,0,0" />
-                            <TextBlock Text="Manage your playback server and troubleshooting tools." FontSize="20" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
-                            <Button x:Name="ServerButton" Content="Playback server" Style="{StaticResource TvButtonStyle}" Click="ShowServer" />
-                            <Button x:Name="PlaybackLabButton" Content="Playback Lab" Style="{StaticResource TvButtonStyle}" Click="ShowPlaybackLab" />
-                            <Button x:Name="DiagnosticsButton" Content="Diagnostics" Style="{StaticResource TvButtonStyle}" Click="ShowDiagnostics" />
+                    <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" XYFocusKeyboardNavigation="Enabled">
+                        <StackPanel Spacing="20" MaxWidth="940" HorizontalAlignment="Left" Padding="4,4,12,24">
+                            <TextBlock Text="Theme, zoom and Spotlight are saved for this profile on this device." FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
+                            <TextBlock Text="Language and display" Style="{StaticResource SectionTitleStyle}" />
+                            <Border Style="{StaticResource SurfaceBorderStyle}" Padding="20">
+                                <StackPanel Spacing="14">
+                                    <!-- English is the only translation currently shipped; don't offer unsupported locales. -->
+                                    <TextBlock Text="UI language" FontSize="20" FontWeight="SemiBold" />
+                                    <TextBlock Text="English" FontSize="18" />
+                                    <TextBlock Text="Additional translations are not installed." FontSize="15" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                    <TextBlock Text="Theme" FontSize="20" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="InterfaceThemePicker" Style="{StaticResource DiscoverPickerStyle}" HorizontalAlignment="Stretch" AutomationProperties.Name="Interface theme" SelectionChanged="InterfaceThemeChanged">
+                                        <ComboBoxItem Content="System" />
+                                        <ComboBoxItem Content="Dark" />
+                                        <ComboBoxItem Content="Light" />
+                                    </ComboBox>
+                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                    <TextBlock Text="Interface zoom" FontSize="20" FontWeight="SemiBold" />
+                                    <ComboBox x:Name="InterfaceZoomPicker" Style="{StaticResource DiscoverPickerStyle}" HorizontalAlignment="Stretch" AutomationProperties.Name="Interface zoom" SelectionChanged="InterfaceZoomChanged">
+                                        <ComboBoxItem Content="75%" />
+                                        <ComboBoxItem Content="100%" />
+                                        <ComboBoxItem Content="125%" />
+                                        <ComboBoxItem Content="150%" />
+                                        <ComboBoxItem Content="175%" />
+                                    </ComboBox>
+                                    <TextBlock Text="Increase or decrease the size of navigation, posters and controls. Video playback is unaffected." FontSize="15" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                    <ToggleSwitch x:Name="PosterAnimationsToggle" Header="Animate focused posters" OnContent="4% focus zoom" OffContent="Border only" Toggled="PosterAnimationsChanged" FontSize="20" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Home and Spotlight" Style="{StaticResource SectionTitleStyle}" />
+                            <Border Style="{StaticResource SurfaceBorderStyle}" Padding="20">
+                                <StackPanel Spacing="14">
+                                    <ToggleSwitch x:Name="SpotlightToggle" Header="Show Spotlight" OnContent="On" OffContent="Off" Toggled="SpotlightChanged" FontSize="20" />
+                                    <TextBlock Text="Show a rotating selection of featured titles on Home." FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                    <TextBlock Text="Spotlight catalogues" FontSize="20" FontWeight="SemiBold" />
+                                    <Button x:Name="SpotlightCatalogButton" Content="All installed catalogues" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="ChooseSpotlightCatalogs" AutomationProperties.Name="Choose Spotlight catalogues" />
+                                    <TextBlock Text="Choose which installed add-ons supply featured titles. Your regular Home shelves remain unchanged." FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="SpotlightSettingsStatus" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Account" Style="{StaticResource SectionTitleStyle}" />
+                            <Button Content="Manage Stremio account" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowAccount" />
+                            <TextBlock Text="Playback and troubleshooting" Style="{StaticResource SectionTitleStyle}" />
+                            <StackPanel Spacing="10">
+                                <Button x:Name="ServerButton" Content="Playback server" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowServer" />
+                                <Button x:Name="PlaybackLabButton" Content="Playback Lab" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowPlaybackLab" />
+                                <Button x:Name="DiagnosticsButton" Content="Diagnostics" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowDiagnostics" />
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                     <Grid x:Name="DiagnosticsPanel" Visibility="Collapsed">

@@ -11,5 +11,6 @@
     <Compile Include="../../Open Stream/ViewModels/PlayerViewModel.cs" Link="PlayerViewModel.cs" />
     <Compile Include="../../Open Stream/Services/AudioTrackSelection.cs" Link="AudioTrackSelection.cs" />
     <Compile Include="../../Open Stream/Services/TvLayout.cs" Link="TvLayout.cs" />
+    <Compile Include="../../Open Stream/Services/InterfacePreferences.cs" Link="InterfacePreferences.cs" />
   </ItemGroup>
 </Project>

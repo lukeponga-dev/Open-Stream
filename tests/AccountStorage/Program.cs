@@ -15,6 +15,18 @@ try
 {
     ApplicationData.Current.LocalFolder.Path = folder.FullName;
     var legacy = ApplicationData.Current.LocalSettings.Values;
+    // Isolation is essential for autoplay, language and hidden shelves.
+    PrototypeSettings.ActiveAccountId = "ux-first";
+    Experience.Set("Autoplay","On");
+    Experience.Set("Hidden","only-first");
+    Experience.Set("Audio","English");
+    Check(Experience.Match("en-NZ",Experience.Get("Audio")), "Regional audio language");
+    Check(Experience.Match("spa","Spanish") && !Experience.Match("fra","Spanish"), "Subtitle language");
+    PrototypeSettings.ActiveAccountId = "ux-second";
+    Check(!Experience.On("Autoplay") && Experience.Get("Hidden") == "", "Preferences leaked across profiles");
+    Check(Experience.On("Resume",true) && !Experience.On("Recovery"), "Playback defaults");
+    PrototypeSettings.ActiveAccountId = "ux-first";
+    Check(Experience.On("Autoplay") && Experience.Get("Hidden") == "only-first", "Profile settings did not persist");
     PrototypeSettings.ActiveAccountId = "discover-first";
     PrototypeSettings.DiscoverSelection = "catalogue-a\n2026";
     PrototypeSettings.ActiveAccountId = "discover-second";

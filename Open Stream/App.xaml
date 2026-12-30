@@ -38,7 +38,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="14" />
+                <Setter Property="CornerRadius" Value="11" />
                 <Setter Property="FontSize" Value="17" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="MinHeight" Value="56" />
@@ -48,7 +48,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource AccentBrush}" />
                 <Setter Property="FocusVisualPrimaryThickness" Value="3" />
                 <Setter Property="FocusVisualSecondaryThickness" Value="2" />
-                <Setter Property="FocusVisualMargin" Value="3" />
+                <Setter Property="FocusVisualMargin" Value="2" />
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
             </Style>
             <Style TargetType="Button" BasedOn="{StaticResource TvButtonStyle}" />

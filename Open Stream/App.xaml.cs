@@ -1,4 +1,4 @@
-﻿// Open Stream - Native media discovery and playback for Windows and Xbox.
+// Open Stream - Native media discovery and playback for Windows and Xbox.
 // Copyright (C) 2026 Kiwi Cloud
 // SPDX-License-Identifier: GPL-3.0-only
 // See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty disclaimer.
@@ -146,7 +146,10 @@ namespace Open_Stream
             try
             {
                 var path = Path.Combine(ApplicationData.Current.LocalFolder.Path, "startup_crash.log");
-                var text = $"[{DateTime.UtcNow:O}] [{stage}] [{ActivePage}]\n{ex}\n====================================\n";
+                // Keep one previous log and avoid writing exception messages containing provider URLs.
+                if (File.Exists(path) && new FileInfo(path).Length > 512 * 1024)
+                    File.Move(path, path + ".previous", true);
+                var text = $"[{DateTime.UtcNow:O}] [{stage}] [{ActivePage}] {ex?.GetType().Name} 0x{ex?.HResult:X8}{Environment.NewLine}{ex?.StackTrace}{Environment.NewLine}";
                 File.AppendAllText(path, text);
             }
             catch

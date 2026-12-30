@@ -81,6 +81,9 @@ public sealed partial class PlayerPage
             _subtitleDiscoveryStatus = _externalSubtitles.Count == 0
                 ? "No matching installed add-on subtitles found"
                 : "";
+            if (!_manualCaptions && _selectedExternalSubtitle is null && _subtitleDownload is null &&
+                _externalSubtitles.Find(s => Services.Experience.Match(s.Lang, Services.Experience.Get("Captions"))) is { } match)
+                await SelectExternalSubtitleAsync(match);
             BuildPlaybackOptionButtons();
         }
         catch (OperationCanceledException) { }
@@ -190,7 +193,7 @@ public sealed partial class PlayerPage
             languageCounts[key] = ++number;
             var label = $"{candidate.Label ?? language} - {candidate.Provider} ({number})";
             var button = CreateOptionButton(label, ReferenceEquals(candidate, _selectedExternalSubtitle));
-            button.Click += async (_, _) => await SelectExternalSubtitleAsync(candidate);
+            button.Click += async (_, _) => { _manualCaptions = true; await SelectExternalSubtitleAsync(candidate); };
             SubtitleTrackOptions.Children.Add(button);
         }
     }
@@ -248,7 +251,7 @@ public sealed partial class PlayerPage
             ExternalSubtitleSurface.Visibility = Visibility.Collapsed;
             return;
         }
-        var text = SubtitleText.At(_subtitleCues, Player.MediaPlayer.PlaybackSession.Position);
+        var text = SubtitleText.At(_subtitleCues, Player.MediaPlayer.PlaybackSession.Position - _captionDelay);
         if (ExternalSubtitleText.Text != text) ExternalSubtitleText.Text = text;
         ExternalSubtitleSurface.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

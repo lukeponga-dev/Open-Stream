@@ -14,18 +14,90 @@ namespace Open_Stream;
 
 public sealed partial class MainPage
 {
+    private int _preferencesIndex;
+    private bool _syncingCategory;
+
+    // Preserve the selected section across zoom changes and return from diagnostics.
+    private void SelectPreferenceTab(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && int.TryParse(tag, out int index))
+            DisplayPreferences(index, true);
+    }
+
+    private void SelectCompactPreference(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_syncingCategory && sender is ComboBox { SelectedIndex: >= 0 } picker)
+            DisplayPreferences(picker.SelectedIndex, true);
+    }
+
+    private void DisplayPreferences(int index, bool enter)
+    {
+        var pages = new[] { PrefsPage0, PrefsPage1, PrefsPage2, PrefsPage3, PrefsPage4, PrefsPage5, PrefsPage6, PrefsPage7, PrefsPage8, PrefsPage9 };
+        var tabs = new[] { PrefsTab0, PrefsTab1, PrefsTab2, PrefsTab3, PrefsTab4, PrefsTab5, PrefsTab6, PrefsTab7, PrefsTab8, PrefsTab9 };
+        if (index < 0 || index >= pages.Length) return;
+        _preferencesIndex = index;
+        _syncingCategory = true;
+        try { PrefsCompact.SelectedIndex = index; }
+        finally { _syncingCategory = false; }
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            bool active = i == index;
+            pages[i].Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            // Keep the selected category visible while focus is in the right pane.
+            var clear = new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.Transparent);
+            tabs[i].Background = active ? ThemePalette.Brush("AccentSoftBrush", ActualTheme) : clear;
+            tabs[i].BorderBrush = active ? ThemePalette.Brush("AccentBrush", ActualTheme) : clear;
+            if (tabs[i].Content is StackPanel content)
+            {
+                var ink = ThemePalette.Brush(active ? "AccentTextBrush" : "MutedTextBrush", ActualTheme);
+                foreach (var icon in content.Children.OfType<FontIcon>()) icon.Foreground = ink;
+                foreach (var label in content.Children.OfType<TextBlock>()) label.Foreground = ink;
+            }
+        }
+        if (!enter) return;
+        PrefsScroll.ChangeView(null, 0, null, true);
+        if (FocusManager.FindFirstFocusableElement(pages[index]) is Control first)
+            first.Focus(FocusState.Keyboard);
+    }
+
+    // Measure effective pixels after zoom, including the space used by the app rail.
+    private void PreferencesSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width <= 0 || PrefsRow4 is null) return;
+        bool compact = e.NewSize.Width < 710;
+        bool stack = e.NewSize.Width - (compact ? 0 : 216) < 470;
+        var focus = FocusManager.GetFocusedElement();
+        var tabs = new[] { PrefsTab0, PrefsTab1, PrefsTab2, PrefsTab3, PrefsTab4, PrefsTab5, PrefsTab6, PrefsTab7, PrefsTab8, PrefsTab9 };
+        PrefsRail.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        PrefsCompact.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var row in new[] { PrefsRow0, PrefsRow1, PrefsRow2, PrefsRow3, PrefsRow4 })
+        {
+            var value = (FrameworkElement)row.Children[1];
+            Grid.SetRow(value, stack ? 1 : 0);
+            Grid.SetColumn(value, stack ? 0 : 1);
+            row.ColumnSpacing = stack ? 0 : 12;
+            if (value is ComboBox) value.Width = stack ? double.NaN : 194;
+        }
+        DisplayPreferences(_preferencesIndex, false);
+        if (compact && tabs.Any(tab => ReferenceEquals(tab, focus))) PrefsCompact.Focus(FocusState.Keyboard);
+        else if (!compact && ReferenceEquals(focus, PrefsCompact)) tabs[_preferencesIndex].Focus(FocusState.Keyboard);
+    }
+
     private bool _loadingInterfaceSettings;
 
     // Loading controls on launch/profile switch must not write preferences back.
     private void LoadInterfaceSettings()
     {
+        BuildExperiencePreferences();
         _loadingInterfaceSettings = true;
         try
         {
+            LanguagePicker.SelectedIndex = Experience.Get("Language") == "es" ? 1 : 0;
             SelectComboItem(InterfaceThemePicker, PrototypeSettings.GetInterfaceTheme());
             SelectComboItem(InterfaceZoomPicker, PrototypeSettings.GetInterfaceZoom() + "%");
             SpotlightToggle.IsOn = PrototypeSettings.GetSpotlightEnabled();
             UpdateSpotlightSettingsLabel();
+            ApplyLanguage();
             Shell?.ApplyInterfacePreferences();
             if (!SpotlightToggle.IsOn) FeaturedHero.Visibility = Visibility.Collapsed;
         }
@@ -37,6 +109,7 @@ public sealed partial class MainPage
         if (_loadingInterfaceSettings || InterfaceThemePicker?.SelectedItem is not ComboBoxItem item) return;
         PrototypeSettings.SetInterfaceTheme(item.Content?.ToString() ?? "System");
         Shell?.ApplyInterfacePreferences();
+        DisplayPreferences(_preferencesIndex, false);
         // Rebuild generated Home controls with the newly selected palette on the next visit.
         _homeCatalogKey = null;
     }
@@ -63,6 +136,7 @@ public sealed partial class MainPage
         _homeCatalogRequest?.Cancel();
         _homeCatalogKey = null;
         _featuredItems.Clear();
+        SettingsArtwork.Visibility = Visibility.Collapsed;
         _featuredItem = null;
         FeaturedHero.Visibility = Visibility.Collapsed;
         UpdateFeaturedNavigation();

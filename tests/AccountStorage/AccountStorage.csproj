@@ -13,5 +13,7 @@
     <Compile Include="../../Open Stream/Services/StreamSeederCount.cs" Link="StreamSeederCount.cs" />
     <Compile Include="../../Open Stream/Models/StremioModels.cs" Link="StremioModels.cs" />
     <Compile Include="../../Open Stream/Models/StremioJsonContext.cs" Link="StremioJsonContext.cs" />
+    <Compile Include="../../Open Stream/Services/InterfacePreferences.cs" Link="InterfacePreferences.cs" />
+    <Compile Include="../../Open Stream/Services/Experience.cs" Link="Experience.cs" />
   </ItemGroup>
 </Project>

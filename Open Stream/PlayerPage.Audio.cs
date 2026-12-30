@@ -25,6 +25,11 @@ public sealed partial class PlayerPage
             if (tracks.Count != _lastAudioTrackCount)
             {
                 _lastAudioTrackCount = tracks.Count;
+                // A manual selection always wins over a late-arriving language match.
+                if (!_manualAudio)
+                    for (int n = 0; n < tracks.Count; n++)
+                        if (Services.Experience.Match(tracks[n].Language, Services.Experience.Get("Audio")))
+                        { tracks.SelectedIndex = n; break; }
                 DiagnosticsService.Current.Info("audio", $"Audio tracks: {tracks.Count}; selected: {tracks.SelectedIndex}");
             }
             var fallback = AudioTrackSelection.FallbackIndex(tracks.Count, tracks.SelectedIndex);

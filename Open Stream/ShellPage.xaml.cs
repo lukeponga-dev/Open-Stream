@@ -54,6 +54,7 @@ namespace Open_Stream
         /// </summary>
         internal void ApplyInterfacePreferences()
         {
+            Services.ThemePalette.SetContrast(Services.Experience.On("Contrast"));
             RequestedTheme = Services.PrototypeSettings.GetInterfaceTheme() switch
             {
                 "Light" => ElementTheme.Light,
@@ -64,6 +65,18 @@ namespace Open_Stream
         }
 
         private void ZoomViewportSizeChanged(object sender, SizeChangedEventArgs e) => UpdateInterfaceViewport();
+
+        internal void TranslateRail()
+        {
+            foreach (var button in Destinations.Children.OfType<Button>())
+            {
+                if (button.Tag is not string key || button.Content is not StackPanel panel) continue;
+                string text = MainPage.Caption(key);
+                foreach (var label in panel.Children.OfType<TextBlock>()) label.Text = text;
+                Windows.UI.Xaml.Automation.AutomationProperties.SetName(button,text);
+                ToolTipService.SetToolTip(button,text);
+            }
+        }
 
         private void UpdateInterfaceViewport()
         {

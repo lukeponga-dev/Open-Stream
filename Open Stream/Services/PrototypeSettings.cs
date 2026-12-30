@@ -211,6 +211,7 @@ public static class PrototypeSettings
     /// <summary>
     /// Account key.
     /// </summary>
+    internal static string PreferenceKey(string key) => AccountKey(key, null);
     private static string AccountKey(string key, string? accountId) =>
         AccountPrefix(accountId ?? ActiveAccountId) + key;
 
@@ -514,6 +515,9 @@ public static class PrototypeSettings
     }
 
     /// <summary>Display the newest unfinished titles from this device and the active Stremio profile.</summary>
+    internal static IReadOnlyList<WatchProgress> LibraryHistory() => GetMergedWatchHistory();
+
+    internal static IReadOnlyList<WatchProgress> RecentTitles() => GetMergedWatchHistory().OrderByDescending(p => p.UpdatedAt).Take(24).ToList();
     public static IReadOnlyList<WatchProgress> GetWatchHistory() =>
         GetMergedWatchHistory().Where(WatchHistoryMerge.IsResumable).Take(12).ToList();
 

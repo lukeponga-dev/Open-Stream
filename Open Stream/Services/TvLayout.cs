@@ -10,6 +10,10 @@ namespace Open_Stream.Services;
 /// <remarks>Values are based on XAML effective pixels, not the physical resolution of the connected display.</remarks>
 public static class TvLayout
 {
+    // Reserve enough space for the results grid alongside the 306px preview.
+    public static bool FitsDiscoverPreview(double width, double height) =>
+        double.IsFinite(width) && double.IsFinite(height) && width >= 1020 && height >= 490;
+
     /// <summary>
     /// Get viewport layout.
     /// </summary>

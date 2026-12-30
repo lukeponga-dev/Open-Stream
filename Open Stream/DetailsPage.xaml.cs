@@ -807,6 +807,7 @@ public sealed partial class DetailsPage : Page
     /// </summary>
     private static List<StreamItem> OrderAndDeduplicateStreams(IEnumerable<StreamItem> streams) =>
         StreamPlaybackOrder.Order(streams)
+            .OrderByDescending(Experience.Preferred)
             .GroupBy(StreamIdentity, StringComparer.Ordinal)
             .Select(group => group.First())
             .ToList();
@@ -917,7 +918,11 @@ public sealed partial class DetailsPage : Page
     {
         try
         {
-            if (Frame.Navigate(typeof(PlayerPage), request)) return;
+            // Freeze only playable results belonging to this exact episode.
+            var queue = new PlayerQueue(request, StreamList.Items.OfType<StreamItem>().Where(IsPlayable).ToArray(),
+                _seriesVideos.Where(v => GetSeasonNumber(v) > 0 && GetEpisodeNumber(v) > 0 && GetEpisodeNumber(v) != int.MaxValue)
+                    .Select(v => EpisodeIdentity.Resolve(_item!.Id, v)).OfType<string>().Distinct().ToArray());
+            if (Frame.Navigate(typeof(PlayerPage), queue)) return;
             throw new InvalidOperationException("The player page could not be opened.");
         }
         catch (Exception exception)

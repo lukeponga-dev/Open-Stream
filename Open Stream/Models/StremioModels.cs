@@ -380,6 +380,10 @@ public sealed class MetaItem
     [JsonIgnore]
     public WatchProgress? WatchProgress { get; set; }
 
+    // Library display state is derived from the current profile.
+    [JsonIgnore]
+    public bool IsWatched { get; set; }
+
     [JsonIgnore]
     public string Subtitle => string.IsNullOrWhiteSpace(ReleaseInfo) ? Type : $"{Type} · {ReleaseInfo}";
 

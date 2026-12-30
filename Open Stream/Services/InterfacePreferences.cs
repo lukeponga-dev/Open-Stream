@@ -10,6 +10,20 @@ namespace Open_Stream.Services;
 /// <summary>Validates saved interface options and computes a reflowable zoom viewport.</summary>
 public static class InterfacePreferences
 {
+    // Shared rules for navigation, track matching and sorting provider metadata.
+    public static string? NextEpisode(string[] episodes, string id)
+    {
+        int current = Array.IndexOf(episodes,id);
+        return current >= 0 && current + 1 < episodes.Length ? episodes[current + 1] : null;
+    }
+
+    public static double Rating(string? value) =>
+        double.TryParse(value,System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out var score)
+        && score is >= 0 and <= 10 ? score : -1;
+
+    public static int Year(string? value) =>
+        value is { Length: >= 4 } && int.TryParse(value.Substring(0,4),out var year) ? year : 0;
+
     public static string NormalizeTheme(string? theme) =>
         theme is "Light" or "Dark" ? theme : "System";
 

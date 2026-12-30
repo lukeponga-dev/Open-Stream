@@ -33,7 +33,9 @@ public sealed partial class PosterCard : UserControl
     public PosterCard()
     {
         InitializeComponent();
-        Unloaded += (_, _) => SetFocused(false);
+        // Delay image allocation until the virtualized card is actually displayed.
+        Loaded += (_, _) => RefreshArtwork(this);
+        Unloaded += (_, _) => { SetFocused(false); Artwork.Background = null; };
         ActualThemeChanged += (_, _) =>
         {
             // Preserve provider artwork when refreshing the fallback palette.
@@ -55,21 +57,10 @@ public sealed partial class PosterCard : UserControl
         card.FallbackTitle.Visibility = Visibility.Visible;
         card.Artwork.Background = ThemePalette.Brush(
             item?.WatchProgress is not null ? "PosterFallbackBrush" : "PanelBrush", card.ActualTheme);
-        if (Uri.TryCreate(item?.Poster, UriKind.Absolute, out var uri) &&
-            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-        {
-            // Bound decoding so larger TV cards do not retain full source posters.
-            var image = new BitmapImage(uri) { DecodePixelWidth = 540 };
-            var brush = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill };
-            image.ImageFailed += (_, _) =>
-            {
-                if (ReferenceEquals(card.Artwork.Background, brush)) card.FallbackTitle.Visibility = Visibility.Visible;
-            };
-            card.Artwork.Background = brush;
-            card.FallbackTitle.Visibility = Visibility.Collapsed;
-        }
+        if (card.IsLoaded) RefreshArtwork(card);
         card.SetDetails(item);
         card.WatchProgressBar.Visibility = item?.WatchProgress is null ? Visibility.Collapsed : Visibility.Visible;
+        card.WatchedBadge.Visibility = item?.IsWatched == true ? Visibility.Visible : Visibility.Collapsed;
         card.ResumingBadge.Visibility = item?.WatchProgress is null ? Visibility.Collapsed : Visibility.Visible;
         card.WatchProgressBar.Value = item?.WatchProgress?.Percent ?? 0;
         card.SetFocused(false);
@@ -79,6 +70,17 @@ public sealed partial class PosterCard : UserControl
     /// <summary>
     /// Set details.
     /// </summary>
+    private static void RefreshArtwork(PosterCard card)
+    {
+        if (!Uri.TryCreate(card.Item?.Poster, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) return;
+        var image = new BitmapImage { DecodePixelWidth = 360 };
+        var brush = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill };
+        image.ImageFailed += (_,_) => { if (ReferenceEquals(card.Artwork.Background,brush)) card.FallbackTitle.Visibility = Visibility.Visible; };
+        card.Artwork.Background = brush;
+        card.FallbackTitle.Visibility = Visibility.Collapsed;
+        image.UriSource = uri;
+    }
+
     public void SetDetails(MetaItem? details)
     {
         MetadataText.Text = Item?.WatchProgress is { } progress
@@ -121,7 +123,7 @@ public sealed partial class PosterCard : UserControl
         // Keep a strong, non-animated focus cue available for TV accessibility
         // settings while animating the card's scale, glow and metadata together.
         IsPosterFocused = focused;
-        var animationsEnabled = PrototypeSettings.GetPosterAnimationsEnabled();
+        var animationsEnabled = PrototypeSettings.GetPosterAnimationsEnabled() && !Experience.On("Motion");
         var targetScale = focused && animationsEnabled ? 1.04 : 1;
         var targetOpacity = focused ? 1 : 0;
         // Keep poster information visible and stable; animate only the artwork's focus cue.

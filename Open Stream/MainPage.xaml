@@ -41,7 +41,24 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="Foreground" Value="{ThemeResource MutedTextBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
+            <!-- TV controls share a quiet surface and a distinct two-tone focus ring. -->
+            <Style x:Key="PreferenceHeading" TargetType="TextBlock" BasedOn="{StaticResource DiscoverHeadingStyle}">
+                <Setter Property="FontSize" Value="24" />
+                <Setter Property="Margin" Value="2,0,0,2" />
+                <Setter Property="CharacterSpacing" Value="-10" />
+            </Style>
+            <Style x:Key="PreferenceTab" TargetType="Button" BasedOn="{StaticResource TvButtonStyle}">
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="Padding" Value="12,7" />
+                <Setter Property="MinHeight" Value="50" />
+                <Setter Property="CornerRadius" Value="12" />
+            </Style>
             <Style x:Key="DiscoverPickerStyle" TargetType="ComboBox">
+                <Setter Property="CornerRadius" Value="10" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="12,6,34,6" />
+                <Setter Property="VerticalContentAlignment" Value="Center" />
                 <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
                 <Setter Property="FontSize" Value="18" />
                 <Setter Property="MinHeight" Value="48" />
@@ -190,26 +207,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="Padding" Value="0" />
                 <Setter Property="Margin" Value="0" />
             </Style>
-            <DataTemplate x:Key="ContinueWatchingTemplate" x:DataType="models:MetaItem">
-                <Border Width="380" Height="126" Margin="0,6,18,10" Padding="10" CornerRadius="12"
-                Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="94" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Width="94" Height="106" CornerRadius="8" Background="{ThemeResource ElevatedPanelBrush}">
-                            <Image Loaded="ContinuePosterLoaded" DataContextChanged="ContinuePosterChanged" Stretch="UniformToFill" />
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
-                            <TextBlock Text="{x:Bind Name}" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                            <TextBlock Text="{x:Bind WatchProgress.RemainingText}" FontSize="15" Foreground="{ThemeResource MutedTextBrush}" />
-                            <ProgressBar Height="7" Minimum="0" Maximum="100" Value="{x:Bind WatchProgress.Percent}" Foreground="{ThemeResource AccentBrush}" Background="#667080" />
-                            <TextBlock Text="Resume watching" FontSize="14" Foreground="{ThemeResource AccentTextBrush}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </DataTemplate>
+
             <DataTemplate x:Key="SkeletonTemplate">
                 <StackPanel Width="240" Padding="12,14,12,0" Spacing="18" Height="446" AutomationProperties.Name="Loading title">
                     <Border Height="324" CornerRadius="14" Background="{ThemeResource PanelHoverBrush}" />
@@ -300,33 +298,46 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         <Grid Grid.Row="1">
                             <ScrollViewer x:Name="HomeShelves" XYFocusKeyboardNavigation="Enabled" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" Visibility="Collapsed">
                                 <StackPanel Spacing="14">
-                                    <Border x:Name="FeaturedHero" Height="285" CornerRadius="20" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
+                                    <Border x:Name="FeaturedHero" Height="285" CornerRadius="16" SizeChanged="HeroSizeChanged" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
                                         <Grid>
                                             <Image x:Name="FeaturedArtwork" Stretch="UniformToFill" Opacity="0.96" />
                                             <Rectangle>
                                                 <Rectangle.Fill>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#F21C102B" Offset="0" />
-                                                        <GradientStop Color="#D91C102B" Offset="0.32" />
-                                                        <GradientStop Color="#401C102B" Offset="0.66" />
-                                                        <GradientStop Color="#101C102B" Offset="1" />
+                                                        <GradientStop Color="#FA100C19" Offset="0" />
+                                                        <GradientStop Color="#E8150F21" Offset="0.32" />
+                                                        <GradientStop Color="#73150F21" Offset="0.66" />
+                                                        <GradientStop Color="#10150F21" Offset="1" />
                                                     </LinearGradientBrush>
                                                 </Rectangle.Fill>
                                             </Rectangle>
-                                            <Grid Margin="24,16,16,16" VerticalAlignment="Center" RowSpacing="16">
+                                            <!-- Fade artwork into the Home shelves without tinting the title or controls. -->
+                                            <Rectangle IsHitTestVisible="False">
+                                                <Rectangle.Fill>
+                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                        <GradientStop Color="#00100919" Offset="0.46" />
+                                                        <GradientStop Color="#D8100919" Offset="1" />
+                                                    </LinearGradientBrush>
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                            <StackPanel x:Name="HeroActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Spacing="10" Margin="16">
+                                                <Button Content="Search" Click="ShowDiscover" CornerRadius="24" Padding="18,8" Foreground="White" Background="#CA191423" />
+                                                <Button Content="Profile" Click="ShowAccount" CornerRadius="24" Padding="18,8" Foreground="White" Background="#CA191423" />
+                                            </StackPanel>
+                                            <Grid x:Name="SpotlightContent" Margin="24,16,16,16" VerticalAlignment="Center" RowSpacing="14">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
-                                                <StackPanel HorizontalAlignment="Left" MaxWidth="610" Spacing="6">
-                                                    <TextBlock x:Name="FeaturedLabel" Text="Featured" FontSize="14" Foreground="#D7C5FF" FontWeight="SemiBold" />
+                                                <StackPanel x:Name="SpotlightCopy" HorizontalAlignment="Left" MaxWidth="610" Spacing="6">
+                                                    <TextBlock x:Name="FeaturedLabel" Text="SPOTLIGHT" FontSize="14" CharacterSpacing="120" Foreground="#D7C5FF" FontWeight="SemiBold" />
                                                     <TextBlock x:Name="FeaturedTitleText" Text="{x:Bind ViewModel.Home.Title, Mode=OneWay}"
                                                                FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="Bold" Foreground="#F5F8FC"
                                                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
                                                     <TextBlock x:Name="FeaturedMetadataText" Text="{x:Bind ViewModel.Home.Metadata, Mode=OneWay}"
-                                                               FontSize="16" Foreground="#D0DDED" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                                               FontSize="16" Foreground="#E4DBF4" TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                     <TextBlock x:Name="FeaturedDescriptionText" Text="{x:Bind ViewModel.Home.Description, Mode=OneWay}"
-                                                               FontSize="17" Foreground="#D0DDED" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxLines="2" />
+                                                               FontSize="17" Foreground="#E4DBF4" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxLines="2" />
                                                 </StackPanel>
                                                 <Grid Grid.Row="1" ColumnSpacing="12">
                                                     <Grid.ColumnDefinitions>
@@ -349,7 +360,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                                 ToolTipService.ToolTip="Previous featured title">
                                                             <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE76B;" FontSize="18" />
                                                         </Button>
-                                                        <StackPanel x:Name="FeaturedIndicators" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8" />
+                                                        <StackPanel x:Name="FeaturedIndicators" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5" />
                                                         <Button x:Name="NextFeaturedButton" Style="{StaticResource HeaderButtonStyle}" Width="48" Padding="0"
                                                                 HorizontalContentAlignment="Center" Click="NextFeatured" AutomationProperties.Name="Next featured title"
                                                                 ToolTipService.ToolTip="Next featured title">
@@ -362,9 +373,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     </Border>
                                     <StackPanel x:Name="ContinueWatchingShelf" Visibility="Collapsed" Margin="0,0,0,10">
                                         <Button x:Name="ContinueWatchingHeader" Content="Continue Watching" Style="{StaticResource HomeSectionHeaderButtonStyle}" Click="ShowLibrary" HorizontalAlignment="Left" />
-                                        <GridView x:Name="ContinueWatchingGrid" Height="160" XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
+                                        <GridView x:Name="ContinueWatchingGrid" Height="290" XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
                                               IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
-                                              ItemsPanel="{StaticResource ContinueItemsPanel}" ItemTemplate="{StaticResource ContinueWatchingTemplate}"
+                                              ItemsPanel="{StaticResource ContinueItemsPanel}" ItemTemplate="{StaticResource PosterTemplate}"
                                               ItemContainerStyle="{StaticResource ContinueWatchingItemStyle}"
                                               ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollMode="Enabled"
                                               ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" />
@@ -496,14 +507,15 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
-                        <TextBlock x:Name="DiscoverStatusText" Grid.Row="1" Text="Choose a catalogue to browse."
-                                   Style="{StaticResource DiscoverCaptionStyle}" Margin="6,4,6,4" AutomationProperties.LiveSetting="Polite" />
+                        <StackPanel Grid.Row="1" Spacing="3"><ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" IsTabStop="False"><StackPanel x:Name="DiscoverChips" Orientation="Horizontal" Spacing="8" Padding="6,4" /></ScrollViewer><TextBlock x:Name="DiscoverStatusText" Grid.Row="1" Text="Choose a catalogue to browse."
+                                   Style="{StaticResource DiscoverCaptionStyle}" Margin="6,2,6,2" AutomationProperties.LiveSetting="Polite" /></StackPanel>
                         <StackPanel x:Name="DiscoverSuggestions" Grid.Row="2" Spacing="8" VerticalAlignment="Top" Margin="0,8,0,0">
                             <TextBlock Text="Search across installed add-ons" Style="{StaticResource DiscoverHeadingStyle}" />
                             <TextBlock Text="Enter a movie or series title above." Style="{StaticResource DiscoverCaptionStyle}" />
                         </StackPanel>
                         <!-- The results and load-more action share one vertical scroll surface. -->
-                        <GridView x:Name="DiscoverGrid" Grid.Row="2" SizeChanged="CatalogSizeChanged"
+                        <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <GridView x:Name="DiscoverGrid" SizeChanged="CatalogSizeChanged"
                                   ItemsPanel="{StaticResource HomeGridItemsPanel}" Visibility="Collapsed"
                                   ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                   ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -515,17 +527,46 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                         Style="{StaticResource TvButtonStyle}" Click="BrowseMoreCatalog" />
                             </GridView.Footer>
                         </GridView>
-
+                        <!-- The preview shares the focused poster's metadata request. -->
+                        <Border Grid.Column="1" x:Name="TitlePreview" Visibility="Collapsed" Width="306" Margin="16,0,0,10"
+                                CornerRadius="18" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <ScrollViewer IsTabStop="False" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                        <Image x:Name="PreviewArt" Stretch="UniformToFill" Height="158"/>
+                                        <StackPanel Padding="18" Spacing="12">
+                                            <TextBlock x:Name="PreviewName" FontFamily="{StaticResource HeadingFont}" FontWeight="Bold" FontSize="25" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="PreviewMeta" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="PreviewGenres" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" FontSize="16"/>
+                                            <TextBlock x:Name="PreviewStory" TextWrapping="Wrap" MaxLines="6" TextTrimming="WordEllipsis" FontSize="17"/>
+                                            <TextBlock x:Name="PreviewCast" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" FontSize="15"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                                <Button Grid.Row="1" Click="OpenPreview" Style="{StaticResource FeaturedPlayButtonStyle}" Margin="16" HorizontalAlignment="Stretch" Content="View details"/>
+                            </Grid>
+                        </Border>
+                        </Grid>
                     </Grid>
-                    <Grid x:Name="LibraryPanel" Visibility="Collapsed">
-                        <StackPanel VerticalAlignment="Top" Margin="0,0,0,16">
-                            <TextBlock Text="Local library" FontSize="20" FontWeight="SemiBold" />
-                            <TextBlock Text="Your saved movies and series"
-                                   Foreground="{ThemeResource MutedTextBrush}" FontSize="18" />
-                        </StackPanel>
-                        <GridView x:Name="LibraryGrid" SizeChanged="CatalogSizeChanged" ItemsPanel="{StaticResource HomeGridItemsPanel}" ContainerContentChanging="PosterContainerChanging" Margin="0,58,0,0" IsItemClickEnabled="True" ItemClick="OpenItem"
+                    <Grid x:Name="LibraryPanel" Visibility="Collapsed" RowSpacing="12">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <ScrollViewer VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="12" Padding="6">
+                                <ComboBox x:Name="LibraryType" Width="156" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Title type" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
+                                    <ComboBoxItem Content="All titles"/><ComboBoxItem Content="Movies"/><ComboBoxItem Content="Series"/>
+                                </ComboBox>
+                                <ComboBox x:Name="LibraryOrder" Width="202" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Library order" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
+                                    <ComboBoxItem Content="Last watched"/><ComboBoxItem Content="A to Z"/><ComboBoxItem Content="Z to A"/><ComboBoxItem Content="Saved order"/>
+                                </ComboBox>
+                                <ComboBox x:Name="LibraryStateFilter" Width="200" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Viewing history" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
+                                    <ComboBoxItem Content="All activity"/><ComboBoxItem Content="In progress"/><ComboBoxItem Content="Watched"/><ComboBoxItem Content="Not watched"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </ScrollViewer>
+                        <GridView Grid.Row="1" x:Name="LibraryGrid" SizeChanged="CatalogSizeChanged" ItemsPanel="{StaticResource HomeGridItemsPanel}" ContainerContentChanging="PosterContainerChanging" IsItemClickEnabled="True" ItemClick="OpenItem"
                               SelectionMode="None" ItemTemplate="{StaticResource PosterTemplate}" />
-                        <TextBlock x:Name="EmptyLibraryText" Text="Your library is empty. Open a title and choose Add to library." TextWrapping="Wrap" Visibility="{x:Bind ViewModel.Library.EmptyVisibility, Mode=OneWay}"
+                        <TextBlock Grid.Row="1" x:Name="EmptyLibraryText" Text="Your library is empty. Open a title and choose Add to library." TextWrapping="Wrap" Visibility="{x:Bind ViewModel.Library.EmptyVisibility, Mode=OneWay}"
                                FontSize="22" Foreground="{ThemeResource MutedTextBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
@@ -905,59 +946,143 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         </Grid>
                     </ScrollViewer>
 
-                    <ScrollViewer x:Name="SettingsPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" XYFocusKeyboardNavigation="Enabled">
-                        <StackPanel Spacing="20" MaxWidth="940" HorizontalAlignment="Left" Padding="4,4,12,24">
-                            <TextBlock Text="Theme, zoom and Spotlight are saved for this profile on this device." FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
-                            <TextBlock Text="Language and display" Style="{StaticResource SectionTitleStyle}" />
-                            <Border Style="{StaticResource SurfaceBorderStyle}" Padding="20">
-                                <StackPanel Spacing="14">
-                                    <!-- English is the only translation currently shipped; don't offer unsupported locales. -->
-                                    <TextBlock Text="UI language" FontSize="20" FontWeight="SemiBold" />
-                                    <TextBlock Text="English" FontSize="18" />
-                                    <TextBlock Text="Additional translations are not installed." FontSize="15" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
-                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
-                                    <TextBlock Text="Theme" FontSize="20" FontWeight="SemiBold" />
-                                    <ComboBox x:Name="InterfaceThemePicker" Style="{StaticResource DiscoverPickerStyle}" HorizontalAlignment="Stretch" AutomationProperties.Name="Interface theme" SelectionChanged="InterfaceThemeChanged">
-                                        <ComboBoxItem Content="System" />
-                                        <ComboBoxItem Content="Dark" />
-                                        <ComboBoxItem Content="Light" />
-                                    </ComboBox>
-                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
-                                    <TextBlock Text="Interface zoom" FontSize="20" FontWeight="SemiBold" />
-                                    <ComboBox x:Name="InterfaceZoomPicker" Style="{StaticResource DiscoverPickerStyle}" HorizontalAlignment="Stretch" AutomationProperties.Name="Interface zoom" SelectionChanged="InterfaceZoomChanged">
-                                        <ComboBoxItem Content="75%" />
-                                        <ComboBoxItem Content="100%" />
-                                        <ComboBoxItem Content="125%" />
-                                        <ComboBoxItem Content="150%" />
-                                        <ComboBoxItem Content="175%" />
-                                    </ComboBox>
-                                    <TextBlock Text="Increase or decrease the size of navigation, posters and controls. Video playback is unaffected." FontSize="15" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
-                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
-                                    <ToggleSwitch x:Name="PosterAnimationsToggle" Header="Animate focused posters" OnContent="4% focus zoom" OffContent="Border only" Toggled="PosterAnimationsChanged" FontSize="20" />
-                                </StackPanel>
-                            </Border>
-                            <TextBlock Text="Home and Spotlight" Style="{StaticResource SectionTitleStyle}" />
-                            <Border Style="{StaticResource SurfaceBorderStyle}" Padding="20">
-                                <StackPanel Spacing="14">
-                                    <ToggleSwitch x:Name="SpotlightToggle" Header="Show Spotlight" OnContent="On" OffContent="Off" Toggled="SpotlightChanged" FontSize="20" />
-                                    <TextBlock Text="Show a rotating selection of featured titles on Home." FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
-                                    <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
-                                    <TextBlock Text="Spotlight catalogues" FontSize="20" FontWeight="SemiBold" />
-                                    <Button x:Name="SpotlightCatalogButton" Content="All installed catalogues" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="ChooseSpotlightCatalogs" AutomationProperties.Name="Choose Spotlight catalogues" />
-                                    <TextBlock Text="Choose which installed add-ons supply featured titles. Your regular Home shelves remain unchanged." FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
-                                    <TextBlock x:Name="SpotlightSettingsStatus" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                                </StackPanel>
-                            </Border>
-                            <TextBlock Text="Account" Style="{StaticResource SectionTitleStyle}" />
-                            <Button Content="Manage Stremio account" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowAccount" />
-                            <TextBlock Text="Playback and troubleshooting" Style="{StaticResource SectionTitleStyle}" />
-                            <StackPanel Spacing="10">
-                                <Button x:Name="ServerButton" Content="Playback server" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowServer" />
-                                <Button x:Name="PlaybackLabButton" Content="Playback Lab" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowPlaybackLab" />
-                                <Button x:Name="DiagnosticsButton" Content="Diagnostics" HorizontalAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowDiagnostics" />
+                    <Grid x:Name="SettingsPanel" Visibility="Collapsed" SizeChanged="PreferencesSizeChanged" XYFocusKeyboardNavigation="Enabled">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                        <!-- Keep category controls separate from the scrolling preferences on TV. -->
+                        <ScrollViewer x:Name="PrefsRail" Width="216" IsTabStop="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="5" Padding="6,6,14,12">
+                                <Button Click="ShowAccount" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Open profile"><TextBlock x:Name="SettingsProfileName" Text="Profile" TextTrimming="CharacterEllipsis"/></Button>
+                                    <TextBox PlaceholderText="Search settings" CornerRadius="18" Margin="4,4,4,10" Padding="12,8" TextChanged="FilterSettings" AutomationProperties.Name="Search settings"/>
+                                    <TextBlock x:Name="NoSettingsResults" Text="No matching settings" TextWrapping="Wrap" Visibility="Collapsed"/>
+                                    <Button x:Name="PrefsTab0" Tag="0" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Interface">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE771;" FontSize="18" /><TextBlock Text="Interface" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab1" Tag="1" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Content">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE734;" FontSize="18" /><TextBlock Text="Content" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab2" Tag="2" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Player">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE768;" FontSize="18" /><TextBlock Text="Player" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab3" Tag="3" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Audio">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE767;" FontSize="18" /><TextBlock Text="Audio" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab4" Tag="4" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Subtitles">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE7F0;" FontSize="18" /><TextBlock Text="Subtitles" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab5" Tag="5" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Streaming">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE968;" FontSize="18" /><TextBlock Text="Streaming" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab6" Tag="6" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Integrations">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE71B;" FontSize="18" /><TextBlock Text="Integrations" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab7" Tag="7" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Profiles">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE77B;" FontSize="18" /><TextBlock Text="Profiles" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab8" Tag="8" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="Accessibility">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE776;" FontSize="18" /><TextBlock Text="Accessibility" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
+                                <Button x:Name="PrefsTab9" Tag="9" Click="SelectPreferenceTab" Style="{StaticResource PreferenceTab}" AutomationProperties.Name="About">
+                                    <StackPanel Orientation="Horizontal" Spacing="10"><FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE946;" FontSize="18" /><TextBlock Text="About" FontSize="17" FontWeight="SemiBold" /></StackPanel>
+                                </Button>
                             </StackPanel>
-                        </StackPanel>
-                    </ScrollViewer>
+                        </ScrollViewer>
+                        <ScrollViewer x:Name="PrefsScroll" Grid.Column="1" IsTabStop="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Spacing="14" Padding="10,6,14,20" MaxWidth="940">
+                                <ComboBox x:Name="PrefsCompact" Visibility="Collapsed" Style="{StaticResource DiscoverPickerStyle}" SelectionChanged="SelectCompactPreference" AutomationProperties.Name="Settings category"><ComboBoxItem Content="Interface" /><ComboBoxItem Content="Content" /><ComboBoxItem Content="Player" /><ComboBoxItem Content="Audio" /><ComboBoxItem Content="Subtitles" /><ComboBoxItem Content="Streaming" /><ComboBoxItem Content="Integrations" /><ComboBoxItem Content="Profiles" /><ComboBoxItem Content="Accessibility" /><ComboBoxItem Content="About" /></ComboBox>
+                                <StackPanel x:Name="PrefsPage0" Spacing="12" Visibility="Visible">
+                                    <TextBlock Text="Display and motion" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16,12"><StackPanel Spacing="10">
+                                        <Grid x:Name="PrefsRow0" ColumnSpacing="12" RowSpacing="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                            <TextBlock Text="Theme" FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <ComboBox Grid.Column="1" x:Name="InterfaceThemePicker" Width="194" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Interface Theme" SelectionChanged="InterfaceThemeChanged"><ComboBoxItem Content="System" /><ComboBoxItem Content="Dark" /><ComboBoxItem Content="Light" /></ComboBox>
+                                        </Grid>
+                                        <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                        <Grid x:Name="PrefsRow1" ColumnSpacing="12" RowSpacing="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                            <TextBlock Text="Interface zoom" FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <ComboBox Grid.Column="1" x:Name="InterfaceZoomPicker" Width="194" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Interface Zoom" SelectionChanged="InterfaceZoomChanged"><ComboBoxItem Content="75%" /><ComboBoxItem Content="100%" /><ComboBoxItem Content="125%" /><ComboBoxItem Content="150%" /><ComboBoxItem Content="175%" /></ComboBox>
+                                        </Grid>
+                                        <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                        <Grid x:Name="PrefsRow2" ColumnSpacing="12" RowSpacing="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                            <TextBlock Text="Animate focused posters" FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <ToggleSwitch Grid.Column="1" x:Name="PosterAnimationsToggle" AutomationProperties.Name="Animate focused posters" OnContent="On" OffContent="Off" MinHeight="48" Toggled="PosterAnimationsChanged" FontSize="17" />
+                                        </Grid>
+                                        <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                        <Grid x:Name="PrefsRow3" ColumnSpacing="12" RowSpacing="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                            <TextBlock Text="UI language" FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <ComboBox x:Name="LanguagePicker" Grid.Column="1" Width="194" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Interface language" SelectionChanged="LanguageChanged"><ComboBoxItem Content="English" /><ComboBoxItem Content="Espa&#xF1;ol (beta)" /></ComboBox>
+                                        </Grid>
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage1" Spacing="12" Visibility="Collapsed">
+                                    <TextBlock Text="Home Spotlight" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16,12"><StackPanel Spacing="10">
+                                        <Grid x:Name="PrefsRow4" ColumnSpacing="12" RowSpacing="4">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                            <TextBlock Text="Show Spotlight" FontSize="18" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                            <ToggleSwitch Grid.Column="1" x:Name="SpotlightToggle" AutomationProperties.Name="Show Spotlight" OnContent="On" OffContent="Off" MinHeight="48" Toggled="SpotlightChanged" FontSize="17" />
+                                        </Grid>
+                                        <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
+                                        <StackPanel Spacing="8"><TextBlock Text="Choose catalogues for the rotating banner on Home." Style="{StaticResource DiscoverCaptionStyle}" /><Button x:Name="SpotlightCatalogButton" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Click="ChooseSpotlightCatalogs" AutomationProperties.Name="Choose Spotlight catalogues" Content="All installed catalogues" FontSize="18" Padding="12,8" MinHeight="50" /><Button Content="Arrange Home shelves" Click="ArrangeHome" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" /><Border x:Name="SettingsArtwork" Visibility="Collapsed" CornerRadius="14"><Grid><Image Source="{Binding Source, ElementName=FeaturedArtwork}" Height="172" Stretch="UniformToFill"/><Border VerticalAlignment="Bottom" Background="#CC120D20" Padding="16,10"><TextBlock Foreground="White" Text="{Binding Text, ElementName=FeaturedTitleText}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></Border></Grid></Border>
+                                    <TextBlock x:Name="SpotlightSettingsStatus" Style="{StaticResource DiscoverCaptionStyle}" AutomationProperties.LiveSetting="Polite" /></StackPanel>
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage2" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Player" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options2" Spacing="12">
+                                        <Button x:Name="PlaybackLabButton" Content="Playback Lab" Click="ShowPlaybackLab" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" FontSize="17" />
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage3" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Audio" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options3" Spacing="12">
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage4" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Subtitles" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options4" Spacing="12">
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage5" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Streaming" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options5" Spacing="12">
+                                        <Button x:Name="ServerButton" Content="Server, cache and torrent profile" Click="ShowServer" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" FontSize="17" />
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage6" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Integrations" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options6" Spacing="12">
+                                        <Button x:Name="PrefsAddons" Content="Manage add-ons" Click="ShowAddons" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" FontSize="17" />
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage7" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Profiles" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options7" Spacing="12">
+                                        <Button x:Name="PrefsAccount" Content="Manage Stremio account" Click="ShowAccount" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" FontSize="17" />
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage8" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="Accessibility" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options8" Spacing="12">
+                                    </StackPanel></Border>
+                                </StackPanel>
+                                <StackPanel x:Name="PrefsPage9" Visibility="Collapsed" Spacing="12">
+                                    <TextBlock Text="About" Style="{StaticResource PreferenceHeading}" />
+                                    <Border Style="{StaticResource SurfaceBorderStyle}" Padding="16"><StackPanel x:Name="Options9" Spacing="12">
+                                        <Button x:Name="DiagnosticsButton" Content="Diagnostics" Click="ShowDiagnostics" Style="{StaticResource TvButtonStyle}" HorizontalAlignment="Stretch" FontSize="17" />
+                                    </StackPanel></Border>
+                                </StackPanel>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
                     <Grid x:Name="DiagnosticsPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -991,40 +1116,34 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         </ListView>
                     </Grid>
                 </Grid>
-                <Border x:Name="BottomControllerBar" Grid.Row="2" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="4,10" Margin="0,12,0,0">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" MaxWidth="360" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Orientation="Horizontal" Spacing="24" VerticalAlignment="Center" Margin="0">
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Border Width="24" Height="24" CornerRadius="12" BorderBrush="#35E66D" BorderThickness="2">
-                                    <TextBlock Text="A" Foreground="#35E66D" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="Select" FontSize="14" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Border Width="24" Height="24" CornerRadius="12" BorderBrush="#FF4545" BorderThickness="2">
-                                    <TextBlock Text="B" Foreground="#FF4545" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="Back" FontSize="14" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Border Width="24" Height="24" CornerRadius="12" BorderBrush="#FFD12A" BorderThickness="2">
-                                    <TextBlock Text="Y" Foreground="#FFD12A" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="Search" FontSize="14" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                <Border Width="24" Height="24" CornerRadius="12" BorderBrush="#258CFF" BorderThickness="2">
-                                    <TextBlock Text="X" Foreground="#258CFF" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Text="View Details" FontSize="14" VerticalAlignment="Center" />
-                            </StackPanel>
+                <!-- Reserve the footer for actions available from the controller. -->
+                <Border x:Name="BottomControllerBar" Grid.Row="2" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="2,9,2,3" Margin="0,8,0,0">
+                    <StackPanel x:Name="PromptStrip" Orientation="Horizontal" Spacing="22" VerticalAlignment="Center">
+                        <StackPanel x:Name="PromptA" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border Width="25" Height="25" CornerRadius="13" Background="#211B2F" BorderBrush="#79E69F" BorderThickness="2">
+                                <TextBlock Text="A" FontSize="13" FontWeight="Bold" Foreground="#79E69F" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Select" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="All Your Streams. One Place." Foreground="{ThemeResource MutedTextBrush}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="24,0,0,0" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                    </Grid>
+                        <StackPanel x:Name="PromptB" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border Width="25" Height="25" CornerRadius="13" Background="#211B2F" BorderBrush="#FF898F" BorderThickness="2">
+                                <TextBlock Text="B" FontSize="13" FontWeight="Bold" Foreground="#FF898F" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Back" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel x:Name="PromptY" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border Width="25" Height="25" CornerRadius="13" Background="#211B2F" BorderBrush="#FFDC65" BorderThickness="2">
+                                <TextBlock Text="Y" FontSize="13" FontWeight="Bold" Foreground="#FFDC65" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Search" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel x:Name="PromptX" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Border Width="25" Height="25" CornerRadius="13" Background="#211B2F" BorderBrush="#83BBFF" BorderThickness="2">
+                                <TextBlock Text="X" FontSize="13" FontWeight="Bold" Foreground="#83BBFF" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Quick actions" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
             </Grid>
         </Grid>

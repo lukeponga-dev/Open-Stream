@@ -9,62 +9,62 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
     <!-- The default palette is dark. Light uses the same violet hues with darker text. -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
-            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#17111F" />
-            <SolidColorBrush x:Key="SidebarBrush" Color="#1E1629" />
-            <SolidColorBrush x:Key="PanelBrush" Color="#261C34" />
-            <SolidColorBrush x:Key="PanelHoverBrush" Color="#36264A" />
-            <SolidColorBrush x:Key="ElevatedPanelBrush" Color="#30223F" />
-            <SolidColorBrush x:Key="SearchBarBrush" Color="#261C34" />
-            <SolidColorBrush x:Key="AccentBrush" Color="#AD8CFF" />
-            <SolidColorBrush x:Key="AccentSoftBrush" Color="#33AD8CFF" />
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#110E19" />
+            <SolidColorBrush x:Key="SidebarBrush" Color="#171320" />
+            <SolidColorBrush x:Key="PanelBrush" Color="#211B2F" />
+            <SolidColorBrush x:Key="PanelHoverBrush" Color="#382D50" />
+            <SolidColorBrush x:Key="ElevatedPanelBrush" Color="#2C2440" />
+            <SolidColorBrush x:Key="SearchBarBrush" Color="#211B2F" />
+            <SolidColorBrush x:Key="AccentBrush" Color="#B69AFF" />
+            <SolidColorBrush x:Key="AccentSoftBrush" Color="#38B69AFF" />
             <SolidColorBrush x:Key="AccentTextBrush" Color="#CBB7FF" />
-            <SolidColorBrush x:Key="MutedTextBrush" Color="#C5B5D9" />
-            <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#48355D" />
+            <SolidColorBrush x:Key="MutedTextBrush" Color="#C8BDDC" />
+            <SolidColorBrush x:Key="PrimaryTextBrush" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#433855" />
             <SolidColorBrush x:Key="SecondaryBrush" Color="#C6A5FF" />
             <SolidColorBrush x:Key="LiveBrush" Color="#9563F5" />
             <SolidColorBrush x:Key="GlassBrush" Color="#DC20162C" />
             <SolidColorBrush x:Key="OnAccentBrush" Color="#20112F" />
-            <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#AD8CFF" />
-            <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#AD8CFF" />
-            <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#AD8CFF" />
-            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#36264A" />
-            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#B69AFF" />
+            <SolidColorBrush x:Key="SystemControlForegroundAccentBrush" Color="#B69AFF" />
+            <SolidColorBrush x:Key="SystemControlBackgroundAccentBrush" Color="#B69AFF" />
+            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#382D50" />
+            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#FAF7FF" />
             <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#49345F" />
-            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#AD8CFF" />
+            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#B69AFF" />
             <!-- Keep focused text fields readable without the native white flash. -->
-            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#30223F" />
-            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#C5B5D9" />
-            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#36264A" />
-            <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#30223F" />
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#2C2440" />
+            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#C8BDDC" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#382D50" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#2C2440" />
             <SolidColorBrush x:Key="ComboBoxBackgroundFocusedPressed" Color="#49345F" />
-            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#382D50" />
             <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#49345F" />
-            <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#AD8CFF" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#B69AFF" />
             <!-- Keep native ComboBox popups and their focus/selection states in the violet palette. -->
-            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#30223F" />
-            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#2C2440" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#382D50" />
             <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerPressed" Color="#49345F" />
-            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#F4EDFF" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#C5B5D9" />
-            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#C5B5D9" />
-            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxForegroundFocusedPressed" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundPressed" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPointerOver" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedPressed" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedUnfocused" Color="#FAF7FF" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundDisabled" Color="#C8BDDC" />
+            <SolidColorBrush x:Key="ComboBoxItemForegroundSelectedDisabled" Color="#C8BDDC" />
+            <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#382D50" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#49345F" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#49345F" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#573D73" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#573D73" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#49345F" />
-            <Color x:Key="HomeStartColor">#251832</Color>
-            <Color x:Key="HomeEndColor">#17111F</Color>
+            <Color x:Key="HomeStartColor">#241A36</Color>
+            <Color x:Key="HomeEndColor">#110E19</Color>
             <Color x:Key="PosterStartColor">#2A1D39</Color>
             <Color x:Key="PosterMidColor">#39274D</Color>
             <Color x:Key="PosterEndColor">#49345F</Color>
@@ -72,8 +72,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Color x:Key="DetailFadeColor">#A617111F</Color>
             <Color x:Key="DetailEndColor">#F217111F</Color>
             <LinearGradientBrush x:Key="HomeSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#251832" Offset="0" />
-                <GradientStop Color="#17111F" Offset="1" />
+                <GradientStop Color="#241A36" Offset="0" />
+                <GradientStop Color="#110E19" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="PosterFallbackBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#2A1D39" Offset="0" />
@@ -81,23 +81,23 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <GradientStop Color="#49345F" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="FocusBloomBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#AD8CFF" Offset="0" />
+                <GradientStop Color="#B69AFF" Offset="0" />
                 <GradientStop Color="#9563F5" Offset="1" />
             </LinearGradientBrush>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
-            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F8F5FF" />
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F8F6FC" />
             <SolidColorBrush x:Key="SidebarBrush" Color="#F0EAF9" />
-            <SolidColorBrush x:Key="PanelBrush" Color="#F1EAFB" />
+            <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="PanelHoverBrush" Color="#E6D9F7" />
             <SolidColorBrush x:Key="ElevatedPanelBrush" Color="#EAE0F8" />
-            <SolidColorBrush x:Key="SearchBarBrush" Color="#F5EEFF" />
+            <SolidColorBrush x:Key="SearchBarBrush" Color="#F2EDFB" />
             <SolidColorBrush x:Key="AccentBrush" Color="#6934B8" />
             <SolidColorBrush x:Key="AccentSoftBrush" Color="#226934B8" />
             <SolidColorBrush x:Key="AccentTextBrush" Color="#57249F" />
             <SolidColorBrush x:Key="MutedTextBrush" Color="#625273" />
             <SolidColorBrush x:Key="PrimaryTextBrush" Color="#281936" />
-            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#D3C2E7" />
+            <SolidColorBrush x:Key="SubtleBorderBrush" Color="#D6CDE6" />
             <SolidColorBrush x:Key="SecondaryBrush" Color="#7640BC" />
             <SolidColorBrush x:Key="LiveBrush" Color="#6934B8" />
             <SolidColorBrush x:Key="GlassBrush" Color="#EAF0E7FA" />
@@ -120,7 +120,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#DCCAEF" />
             <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#6934B8" />
             <!-- Keep native ComboBox popups and their focus/selection states in the violet palette. -->
-            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F1EAFB" />
+            <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#FFFFFF" />
             <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#E6D9F7" />
             <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerPressed" Color="#DCCAEF" />
             <SolidColorBrush x:Key="ComboBoxForegroundFocused" Color="#281936" />
@@ -140,8 +140,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#CFB8E7" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPressed" Color="#CFB8E7" />
             <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedUnfocused" Color="#DCCAEF" />
-            <Color x:Key="HomeStartColor">#EEE4FC</Color>
-            <Color x:Key="HomeEndColor">#F8F5FF</Color>
+            <Color x:Key="HomeStartColor">#F0EAFB</Color>
+            <Color x:Key="HomeEndColor">#F8F6FC</Color>
             <Color x:Key="PosterStartColor">#E8DCF7</Color>
             <Color x:Key="PosterMidColor">#DCCAEF</Color>
             <Color x:Key="PosterEndColor">#CFB8E7</Color>
@@ -149,8 +149,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Color x:Key="DetailFadeColor">#A6F8F5FF</Color>
             <Color x:Key="DetailEndColor">#F2F8F5FF</Color>
             <LinearGradientBrush x:Key="HomeSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#EEE4FC" Offset="0" />
-                <GradientStop Color="#F8F5FF" Offset="1" />
+                <GradientStop Color="#F0EAFB" Offset="0" />
+                <GradientStop Color="#F8F6FC" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="PosterFallbackBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#E8DCF7" Offset="0" />
@@ -166,12 +166,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
     <FontFamily x:Key="HeadingFont">Segoe UI</FontFamily>
     <FontFamily x:Key="BodyFont">Segoe UI</FontFamily>
         <!-- Player: 10-foot playback chrome, loading and options surfaces. -->
-        <SolidColorBrush x:Key="PlayerTextBrush" Color="#F4EDFF" />
+        <SolidColorBrush x:Key="PlayerTextBrush" Color="#FAF7FF" />
         <SolidColorBrush x:Key="PlayerDetailTextBrush" Color="#D3C5E4" />
         <SolidColorBrush x:Key="PlayerStageBrush" Color="#CBB7FF" />
         <SolidColorBrush x:Key="PlayerErrorBrush" Color="#FFB18A" />
-        <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#F21E1629" />
-        <SolidColorBrush x:Key="PlayerInsetSurfaceBrush" Color="#FF30223F" />
+        <SolidColorBrush x:Key="PlayerSurfaceBrush" Color="#F514101F" />
+        <SolidColorBrush x:Key="PlayerInsetSurfaceBrush" Color="#FF2C2440" />
         <SolidColorBrush x:Key="PlayerSurfaceBorderBrush" Color="#33FFFFFF" />
         <SolidColorBrush x:Key="PlayerControlBrush" Color="#2EFFFFFF" />
         <SolidColorBrush x:Key="PlayerTrackBrush" Color="#4DFFFFFF" />
@@ -187,8 +187,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <GradientStop Color="#F2000000" Offset="1" />
         </LinearGradientBrush>
         <LinearGradientBrush x:Key="PlayerLoadingScrimBrush" StartPoint="0,0" EndPoint="0,1">
-            <GradientStop Color="#A00C0F21" Offset="0" />
-            <GradientStop Color="#400C0F21" Offset="0.45" />
-            <GradientStop Color="#E60C0F21" Offset="1" />
+            <GradientStop Color="#AE150F22" Offset="0" />
+            <GradientStop Color="#46150F22" Offset="0.45" />
+            <GradientStop Color="#EB150F22" Offset="1" />
         </LinearGradientBrush>
 </ResourceDictionary>

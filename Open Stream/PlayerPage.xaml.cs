@@ -128,8 +128,11 @@ public sealed partial class PlayerPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        _request = e.Parameter as PlaybackRequest;
-        var pending = e.Parameter as StreamPlaybackRequest;
+        _queue = e.Parameter as PlayerQueue;
+        var sourceRequest = _queue?.Request ?? e.Parameter;
+        _request = sourceRequest as PlaybackRequest;
+        var pending = sourceRequest as StreamPlaybackRequest;
+        ApplyCaptionStyle();
         if (_request is null && pending is null) return;
         ResetSubtitleSession();
         _lastAudioTrackCount = -1;
@@ -202,7 +205,7 @@ public sealed partial class PlayerPage : Page
         catch (Exception exception)
         {
             if (_viewModel.Active && ReferenceEquals(_opening, opening)) ShowFailure($"{exception.Message} (0x{exception.HResult:X8})");
-            DiagnosticsService.Current.Error("player", exception.Message);
+            DiagnosticsService.Current.Error("player", $"Open failed: {exception.GetType().Name} (0x{exception.HResult:X8})");
         }
         finally
         {
@@ -217,6 +220,7 @@ public sealed partial class PlayerPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         // Capture the final position before clearing the media source resets it.
+        CancelNextEpisode();
         SaveProgress();
         _viewModel.MediaReady = false;
         _nativeOpenTimer.Reset();
@@ -307,7 +311,7 @@ public sealed partial class PlayerPage : Page
                     if (sender.PlaybackSession.CanSeek && retryPosition < duration)
                         sender.PlaybackSession.Position = retryPosition;
                 }
-                else if (_request?.Item is MetaItem item && sender.PlaybackSession.CanSeek)
+                else if (Experience.On("Resume", true) && _request?.Item is MetaItem item && sender.PlaybackSession.CanSeek)
                 {
                     var progress = PrototypeSettings.GetWatchProgress(item.Type, item.Id, _request.VideoId ?? item.Id);
                     if (progress is not null && progress.PositionSeconds < sender.PlaybackSession.NaturalDuration.TotalSeconds)
@@ -339,7 +343,7 @@ public sealed partial class PlayerPage : Page
         if (_torrent is not null) detail += $" [{_torrent.Container}, {(_viewModel.MediaReady ? "playing" : "opening")}]";
         if (_torrent?.PlaybackError is string io) detail += $" {io}";
         var source = _request?.Uri.Host ?? "unknown source";
-        DiagnosticsService.Current.Error("player", $"Media failed: {detail}; source={source}");
+        DiagnosticsService.Current.Error("player", $"Media failed: {args.Error}; code={args.ExtendedErrorCode?.HResult:X8}; source={source}");
         try
         {
             await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
@@ -355,6 +359,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     private void ShowFailure(string message)
     {
+        if (TryRecoverSource()) return;
         // Callers marshal failures to the UI thread before touching XAML timers.
         _loadingTimer.Stop();
         _progressTimer.Stop();
@@ -398,6 +403,7 @@ public sealed partial class PlayerPage : Page
                 _viewModel.Buffering = false;
                 HideLoadingScreen();
                 UpdatePlayPauseButton();
+                if (StartNextEpisode()) return;
                 ShowPlayerMessage("Playback complete. Press A to replay or B to choose another source.", hideAutomatically: false);
                 PlayPauseButton.Focus(FocusState.Keyboard);
             });
@@ -677,6 +683,7 @@ public sealed partial class PlayerPage : Page
                     if (_playbackItem is null || trackIndex >= _playbackItem.AudioTracks.Count) return;
                     try
                     {
+                    _manualAudio = true;
                         _playbackItem.AudioTracks.SelectedIndex = trackIndex;
                         DiagnosticsService.Current.Info("audio", $"Selected track {trackIndex + 1}");
                     }
@@ -708,6 +715,7 @@ public sealed partial class PlayerPage : Page
         offButton.Click += (_, _) =>
         {
             if (_playbackItem is null) return;
+            _manualCaptions = true;
             ClearExternalSubtitle();
             for (uint index = 0; index < _playbackItem.TimedMetadataTracks.Count; index++)
                 _playbackItem.TimedMetadataTracks.SetPresentationMode(index, TimedMetadataTrackPresentationMode.Disabled);
@@ -732,6 +740,7 @@ public sealed partial class PlayerPage : Page
                 button.Click += (_, _) =>
                 {
                     if (_playbackItem is null) return;
+                    _manualCaptions = true;
                     ClearExternalSubtitle();
                     for (uint trackNumber = 0; trackNumber < _playbackItem.TimedMetadataTracks.Count; trackNumber++)
                         _playbackItem.TimedMetadataTracks.SetPresentationMode(trackNumber,
@@ -774,6 +783,7 @@ public sealed partial class PlayerPage : Page
             PlaybackSpeedOptions.Children.Add(button);
         }
 
+        AppendSourceChoices();
         if (focusedPanel is not null && focusedIndex >= 0 && focusedIndex < focusedPanel.Children.Count
             && focusedPanel.Children[focusedIndex] is Control restored)
             restored.Focus(FocusState.Programmatic);
@@ -867,6 +877,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     internal bool CloseOptions()
     {
+        if (CancelNextEpisode()) return true;
         if (PlaybackOptionsPanel.Visibility != Visibility.Visible) return false;
         PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
         ShowPlaybackChrome(hideAutomatically: true);
@@ -884,6 +895,7 @@ public sealed partial class PlayerPage : Page
     /// </remarks>
     private void PlayerPageKeyDown(object sender, Windows.UI.Xaml.Input.KeyRoutedEventArgs e)
     {
+        if (CancelNextEpisode()) { e.Handled = true; return; }
         if (e.Key == VirtualKey.GamepadB || e.Key == VirtualKey.Escape)
         {
             if (!CloseOptions() && Frame.CanGoBack)

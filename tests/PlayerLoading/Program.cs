@@ -14,6 +14,16 @@ static void Check(bool condition, string message)
     if (!condition) throw new InvalidOperationException(message);
 }
 
+// Episode boundaries must never wrap to the first item or guess an unknown ID.
+string[] queueIds = { "show:1:9", "show:2:1" };
+Check(Open_Stream.Services.InterfacePreferences.NextEpisode(queueIds,queueIds[0]) == queueIds[1], "Next season");
+Check(Open_Stream.Services.InterfacePreferences.NextEpisode(queueIds,queueIds[1]) == null, "End of series");
+Check(Open_Stream.Services.InterfacePreferences.NextEpisode(queueIds,"unknown") == null, "No guessed episode");
+Check(Open_Stream.Services.InterfacePreferences.Rating("8.5") > Open_Stream.Services.InterfacePreferences.Rating("N/A"), "Ratings order");
+Check(Open_Stream.Services.InterfacePreferences.Rating("NaN") == -1, "NaN rating");
+Check(Open_Stream.Services.InterfacePreferences.Year("2025-09-21") == 2025, "ISO release date");
+Check(Open_Stream.Services.InterfacePreferences.Year(null) == 0, "Unknown release date");
+
 var state = new PlayerViewModel();
 var notifications = new List<string?>();
 state.PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
@@ -160,6 +170,12 @@ foreach (var width in new[] { 280d, 320d, 480d, 720d, 960d, 1280d, 1920d })
     Check(columns >= Open_Stream.Services.TvLayout.GetHomeGridColumnCount(width), "Discover should remain at least as dense as Home");
     Check(cardWidth > 0 && columns * cardWidth <= width + 0.01, "Discover posters must fit the viewport");
 }
+
+// A short window or a zoomed-in TV should retain the full poster grid.
+Check(!Open_Stream.Services.TvLayout.FitsDiscoverPreview(1019, 720), "Hide preview at narrow widths");
+Check(!Open_Stream.Services.TvLayout.FitsDiscoverPreview(1280, 489), "Hide preview on short screens");
+Check(Open_Stream.Services.TvLayout.FitsDiscoverPreview(1020, 490), "Show preview when both dimensions fit");
+Check(!Open_Stream.Services.TvLayout.FitsDiscoverPreview(double.NaN, 720), "Ignore unmeasured viewports");
 
 // Exercise window widths in effective pixels; wrapped posters must fit available space.
 foreach (var (width, expectedColumns) in new[] { (280d, 1), (320d, 2), (480d, 3), (720d, 4), (960d, 4), (1280d, 5) })

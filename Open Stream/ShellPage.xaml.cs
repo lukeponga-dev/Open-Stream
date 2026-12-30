@@ -92,6 +92,7 @@ namespace Open_Stream
         /// </summary>
         internal void FocusContent()
         {
+            if (ContentFrame.Content is MainPage main && main.FocusDiscoverContent()) return;
             if (ContentFrame.Content is DependencyObject page &&
                 FocusManager.FindFirstFocusableElement(page) is Control first)
                 first.Focus(FocusState.Keyboard);
@@ -201,7 +202,7 @@ namespace Open_Stream
                 main.OpenSection("Search");
                 return;
             }
-            if (e.Key is VirtualKey.GamepadDPadRight or VirtualKey.Right)
+            if (e.Key is VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Right)
             {
                 FocusContent();
                 e.Handled = true;

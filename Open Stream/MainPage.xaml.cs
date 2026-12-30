@@ -494,12 +494,64 @@ namespace Open_Stream
             if (e.Key != VirtualKey.GamepadY) return;
             e.Handled = true;
             OpenSection("Search");
-            SearchBox.Focus(FocusState.Programmatic);
         }
 
-        /// <summary>
-        /// Set discover results visible.
-        /// </summary>
+        internal bool FocusDiscoverContent()
+        {
+            if (DiscoverPanel.Visibility != Visibility.Visible) return false;
+            if (SearchKeyboardPanel.Visibility == Visibility.Visible)
+                return _firstKeyboardKey?.Focus(FocusState.Keyboard) == true;
+            return DiscoverCatalogPicker.IsEnabled
+                ? DiscoverCatalogPicker.Focus(FocusState.Keyboard)
+                : DiscoverAddonsButton.Focus(FocusState.Keyboard);
+        }
+
+        private void DiscoverPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+        {
+            if (SearchKeyboardPanel.Visibility == Visibility.Visible || DiscoverTypePicker.IsDropDownOpen ||
+                DiscoverCatalogPicker.IsDropDownOpen || DiscoverGenrePicker.IsDropDownOpen) return;
+
+            var focused = FocusManager.GetFocusedElement();
+            if (e.Key is VirtualKey.GamepadLeftShoulder or VirtualKey.GamepadRightShoulder &&
+                DiscoverCatalogPicker.IsEnabled && _visibleCatalogs.Count > 1 && focused is not TextBox)
+            {
+                int step = e.Key == VirtualKey.GamepadLeftShoulder ? -1 : 1;
+                DiscoverCatalogPicker.Focus(FocusState.Keyboard);
+                DiscoverCatalogPicker.SelectedIndex = (DiscoverCatalogPicker.SelectedIndex + step +
+                    _visibleCatalogs.Count) % _visibleCatalogs.Count;
+                e.Handled = true;
+                return;
+            }
+
+            bool down = e.Key is VirtualKey.Down or VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown;
+            bool up = e.Key is VirtualKey.Up or VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp;
+            if ((!up && !down) || DiscoverGrid.Visibility != Visibility.Visible || DiscoverGrid.Items.Count == 0) return;
+
+            // Preserve native navigation within wrapped filters and between poster rows.
+            if (down && focused is ComboBox { Parent: StackPanel field } &&
+                ReferenceEquals(field.Parent, DiscoverFilterGrid))
+            {
+                var last = DiscoverGenrePicker.IsEnabled ? DiscoverGenreField : DiscoverCatalogField;
+                if (Grid.GetRow(field) == Grid.GetRow(last))
+                    e.Handled = DiscoverGrid.Focus(FocusState.Keyboard);
+                return;
+            }
+            if (up && ReferenceEquals(focused, DiscoverMoreButton))
+            {
+                e.Handled = DiscoverGrid.Focus(FocusState.Keyboard);
+                return;
+            }
+            if (focused is not GridViewItem poster) return;
+            int index = DiscoverGrid.IndexFromContainer(poster);
+            if (index < 0) return;
+            var edge = TvLayout.DiscoverRowEdges(index, DiscoverGrid.Items.Count, DiscoverGrid.ActualWidth);
+            if (up && edge.First)
+                e.Handled = FocusDiscoverContent();
+            else if (down && edge.Last &&
+                     DiscoverMoreButton.Visibility == Visibility.Visible)
+                e.Handled = DiscoverMoreButton.Focus(FocusState.Keyboard);
+        }
+
         private void SetDiscoverResultsVisible(bool visible)
         {
             _discoverHasResults = visible;
@@ -631,8 +683,11 @@ namespace Open_Stream
             switch (section)
             {
                 case "Home": ShowHome(this, args); break;
-                case "Search": ShowDiscover(this, args); SearchBox.Focus(FocusState.Programmatic); break;
-                case "Discover": ShowDiscover(this, args); DiscoverTypePicker.Focus(FocusState.Programmatic); break;
+                case "Search":
+                    if (DiscoverPanel.Visibility != Visibility.Visible) ShowDiscover(this, args);
+                    SearchBox.Focus(FocusState.Keyboard);
+                    break;
+                case "Discover": _ = OpenDiscoverAsync(null); break;
                 case "Library": ShowLibrary(this, args); break;
                 case "Add-ons": ShowAddons(this, args); break;
                 case "Profile": ShowAccount(this, args); break;
@@ -748,7 +803,9 @@ namespace Open_Stream
             else if (sender.Tag is DiscoverCatalogOption || ReferenceEquals(sender, DiscoverGrid) ||
                      ReferenceEquals(sender, LibraryGrid) || ReferenceEquals(sender, ContinueWatchingGrid))
                 FindPosterCard(container)?.SetCardWidth(
-                    TvLayout.GetHomeGridCardWidth(sender.ActualWidth), ReferenceEquals(sender, ContinueWatchingGrid));
+                    ReferenceEquals(sender, DiscoverGrid)
+                        ? TvLayout.GetDiscoverGridCardWidth(sender.ActualWidth)
+                        : TvLayout.GetHomeGridCardWidth(sender.ActualWidth), ReferenceEquals(sender, ContinueWatchingGrid));
 
             // Let the wrap panel handle movement between poster rows. Only the
             // first row returns to its section heading and the last row advances to
@@ -843,7 +900,9 @@ namespace Open_Stream
             var grid = (GridView)sender;
             if (e.NewSize.Width <= 0) return;
             UpdateGridColumns(grid, e.NewSize.Width);
-            var cardWidth = TvLayout.GetHomeGridCardWidth(e.NewSize.Width);
+            var cardWidth = ReferenceEquals(grid, DiscoverGrid)
+                ? TvLayout.GetDiscoverGridCardWidth(e.NewSize.Width)
+                : TvLayout.GetHomeGridCardWidth(e.NewSize.Width);
             for (var index = 0; index < grid.Items.Count; index++)
                 if (grid.ContainerFromIndex(index) is DependencyObject container)
                     FindPosterCard(container)?.SetCardWidth(cardWidth);
@@ -888,11 +947,20 @@ namespace Open_Stream
         /// <summary>
         /// Update grid columns.
         /// </summary>
-        private static void UpdateGridColumns(GridView grid, double width)
+        private void UpdateGridColumns(GridView grid, double width)
         {
             var panel = FindItemsWrapGrid(grid);
             if (panel is not null)
-                panel.MaximumRowsOrColumns = TvLayout.GetHomeGridColumnCount(width);
+            {
+                if (ReferenceEquals(grid, DiscoverGrid))
+                {
+                    // Match the wrap panel's measurements to the smaller Discover cards.
+                    panel.ItemWidth = TvLayout.GetDiscoverGridCardWidth(width);
+                    panel.MaximumRowsOrColumns = TvLayout.GetDiscoverGridColumnCount(width);
+                }
+                else
+                    panel.MaximumRowsOrColumns = TvLayout.GetHomeGridColumnCount(width);
+            }
         }
 
         /// <summary>
@@ -907,6 +975,17 @@ namespace Open_Stream
                 if (result is not null) return result;
             }
             return null;
+        }
+
+        private void DiscoverPanelSizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (e.NewSize.Height <= 0) return;
+
+            // Measure against the space below the page heading. Reserve room for
+            // posters and their labels even when the display uses TV scaling.
+            var available = e.NewSize.Height;
+            var resultsSpace = Math.Min(260, Math.Max(110, available * 0.48));
+            DiscoverHeaderScroll.MaxHeight = Math.Max(60, available - resultsSpace - 48);
         }
 
         /// <summary>
@@ -942,9 +1021,14 @@ namespace Open_Stream
             PageTitle.LineHeight = PageTitle.FontSize * 1.3;
             PageSubtitle.FontSize = width < 1100 ? 14 : width < 1500 ? 16 : 19;
             var contentWidth = Math.Max(1, width - horizontalInset * 2);
-            // Keep the results visible while allowing filters to scroll on shorter displays.
-            DiscoverHeaderScroll.MaxHeight = Math.Max(130, height * 0.56);
-            var compactSearch = contentWidth < 620;
+            // Reflow toolbar actions when space is limited.
+            var inlineActions = contentWidth >= 720;
+            Grid.SetColumn(DiscoverFilterActions, inlineActions ? 1 : 0);
+            Grid.SetRow(DiscoverFilterActions, inlineActions ? 0 : 1);
+            Grid.SetColumnSpan(SearchInputGrid, inlineActions ? 1 : 2);
+            Grid.SetColumnSpan(DiscoverFilterActions, inlineActions ? 1 : 2);
+            DiscoverToolbar.RowSpacing = inlineActions ? 0 : 6;
+            var compactSearch = contentWidth < 480;
             Grid.SetColumnSpan(SearchBox, compactSearch ? 4 : 1);
             Grid.SetColumn(SearchSubmitButton, compactSearch ? 0 : 1);
             Grid.SetColumn(KeyboardButton, compactSearch ? 1 : 2);
@@ -955,15 +1039,15 @@ namespace Open_Stream
                 button.Margin = new Thickness(0);
             }
             SearchInputGrid.ColumnSpacing = 8;
-            SearchInputGrid.RowSpacing = compactSearch ? 8 : 0;
+            SearchInputGrid.RowSpacing = compactSearch ? 6 : 0;
 
             // Arrange labelled filters in columns that fit the available width.
-            var filterColumns = contentWidth >= 760 ? 3 : contentWidth >= 480 ? 2 : 1;
+            var filterColumns = TvLayout.DiscoverColumns(contentWidth);
             DiscoverFilterGrid.ColumnSpacing = filterColumns == 1 ? 0 : 12;
-            DiscoverFilterGrid.RowSpacing = 10;
+            DiscoverFilterGrid.RowSpacing = 6;
             for (int i = 0; i < DiscoverFilterGrid.ColumnDefinitions.Count; i++)
                 DiscoverFilterGrid.ColumnDefinitions[i].Width = i < filterColumns
-                    ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+                    ? new GridLength(filterColumns == 3 && i == 1 ? 2 : 1, GridUnitType.Star) : new GridLength(0);
             var fields = new[] { DiscoverTypeField, DiscoverCatalogField, DiscoverGenreField };
             for (int i = 0; i < fields.Length; i++)
             {
@@ -1882,21 +1966,26 @@ namespace Open_Stream
         /// <summary>
         /// Show discover.
         /// </summary>
-        private async void ShowDiscover(object sender, RoutedEventArgs e) => await OpenDiscoverAsync(null);
+        private async void ShowDiscover(object sender, RoutedEventArgs e) => await OpenDiscoverAsync(null, search: true);
 
-        private async Task OpenDiscoverAsync(DiscoverCatalogOption? requested)
+        private async Task OpenDiscoverAsync(DiscoverCatalogOption? requested, bool search = false)
         {
             int version = ++_discoverVersion;
             Shell?.SelectSection("Discover");
-            ShowPanel(DiscoverPanel, "Discover", "Browse your installed catalogues");
+            ShowPanel(DiscoverPanel, "Discover", "LB / RB  Switch catalogue     Y  Search");
             SearchBox.Text = "";
             _browseRequest?.Cancel();
             SetDiscoverResultsVisible(false);
             DiscoverMoreButton.Visibility = Visibility.Collapsed;
-            await LoadDiscoverFiltersAsync();
+            var loading = LoadDiscoverFiltersAsync();
+            if (search) SearchBox.Focus(FocusState.Keyboard);
+            else FocusDiscoverContent();
+            await loading;
             if (version != _discoverVersion || _filterKey != CatalogConfigurationKey()) return;
             if (requested is not null)
                 SelectDiscoverFilters(requested.SelectionKey, null);
+            if (!search && ReferenceEquals(FocusManager.GetFocusedElement(), DiscoverAddonsButton))
+                FocusDiscoverContent();
             await BrowseCatalogAsync(false, automatic: true);
         }
 
@@ -2048,6 +2137,8 @@ namespace Open_Stream
             }
             if (!automatic) SearchKeyboardPanel.Visibility = Visibility.Collapsed;
             SetDiscoverResultsVisible(true);
+            if (append && DiscoverMoreButton.FocusState != FocusState.Unfocused)
+                DiscoverGrid.Focus(FocusState.Keyboard);
             DiscoverMoreButton.Visibility = Visibility.Collapsed;
             DiscoverStatusText.Text = "Loading " + option.Label + "...";
             try

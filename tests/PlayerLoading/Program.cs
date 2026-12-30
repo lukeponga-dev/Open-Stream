@@ -144,6 +144,23 @@ Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(0, -1) is null, "Vi
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(1, -1) == 0, "Late audio track must be selected");
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(2, 9) == 0, "Removed audio track must recover");
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(3, 2) is null, "User-selected audio track must survive buffering");
+foreach (var (width, columns) in new[] { (320, 1), (479, 1), (480, 2), (759, 2), (760, 3), (1280, 3) })
+    Check(Open_Stream.Services.TvLayout.DiscoverColumns(width) == columns, $"Discover filters at {width}px");
+
+// Discover is denser than Home: at 1280 effective pixels, sixteen titles wrap into seven, seven and two.
+Check(Open_Stream.Services.TvLayout.DiscoverRowEdges(6, 16, 1280) == (true, false), "Up should reach filters");
+Check(Open_Stream.Services.TvLayout.DiscoverRowEdges(13, 16, 1280) == (false, false), "Keep navigation inside middle rows");
+Check(Open_Stream.Services.TvLayout.DiscoverRowEdges(14, 16, 1280) == (false, true), "Partial final row should reach Load more");
+Check(Open_Stream.Services.TvLayout.DiscoverRowEdges(0, 1, 720) == (true, true), "Single poster needs both exits");
+
+foreach (var width in new[] { 280d, 320d, 480d, 720d, 960d, 1280d, 1920d })
+{
+    var columns = Open_Stream.Services.TvLayout.GetDiscoverGridColumnCount(width);
+    var cardWidth = Open_Stream.Services.TvLayout.GetDiscoverGridCardWidth(width);
+    Check(columns >= Open_Stream.Services.TvLayout.GetHomeGridColumnCount(width), "Discover should remain at least as dense as Home");
+    Check(cardWidth > 0 && columns * cardWidth <= width + 0.01, "Discover posters must fit the viewport");
+}
+
 // Exercise window widths in effective pixels; wrapped posters must fit available space.
 foreach (var (width, expectedColumns) in new[] { (280d, 1), (320d, 2), (480d, 3), (720d, 4), (960d, 4), (1280d, 5) })
 {

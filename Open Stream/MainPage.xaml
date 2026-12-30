@@ -29,7 +29,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             </Style>
             <Style x:Key="DiscoverLabelStyle" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
-                <Setter Property="FontSize" Value="16" />
+                <Setter Property="FontSize" Value="18" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{ThemeResource MutedTextBrush}" />
                 <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -44,7 +44,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Style x:Key="DiscoverPickerStyle" TargetType="ComboBox">
                 <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
                 <Setter Property="FontSize" Value="18" />
-                <Setter Property="MinHeight" Value="54" />
+                <Setter Property="MinHeight" Value="48" />
+                <Setter Property="FocusVisualPrimaryThickness" Value="3" />
+                <Setter Property="FocusVisualSecondaryThickness" Value="2" />
+                <Setter Property="FocusVisualMargin" Value="1" />
                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                 <Setter Property="Background" Value="{ThemeResource SearchBarBrush}" />
                 <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
@@ -403,19 +406,25 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             </StackPanel>
                         </Grid>
                     </Grid>
-                    <Grid x:Name="DiscoverPanel" Visibility="Collapsed">
+                    <Grid x:Name="DiscoverPanel" Visibility="Collapsed" PreviewKeyDown="DiscoverPreviewKeyDown" SizeChanged="DiscoverPanelSizeChanged">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <!-- Keep filters reachable on short displays while reserving space for results. -->
-                        <ScrollViewer x:Name="DiscoverHeaderScroll" VerticalScrollBarVisibility="Auto"
+                        <ScrollViewer x:Name="DiscoverHeaderScroll" IsTabStop="False" VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                            <StackPanel Spacing="16" Padding="0,0,4,4">
-                                <StackPanel Spacing="8">
-                                    <TextBlock Text="Search titles" Style="{StaticResource DiscoverHeadingStyle}" />
+                            <StackPanel Spacing="6" Padding="6,4,10,4">
+                                <Grid x:Name="DiscoverToolbar" ColumnSpacing="10">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
                                     <Grid x:Name="SearchInputGrid" ColumnSpacing="0" RowSpacing="0">
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
@@ -430,82 +439,83 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                         <TextBox x:Name="SearchBox" Text="{x:Bind ViewModel.Search.Query, Mode=TwoWay}"
                                                  PlaceholderText="Movie or series title" KeyDown="SearchBoxKeyDown"
                                                  AutomationProperties.Name="Search movies and series" InputScope="Search"
-                                                 FontFamily="{StaticResource BodyFont}" FontSize="20" MinHeight="56" />
+                                                 FontFamily="{StaticResource BodyFont}" FontSize="18" MinHeight="48" Padding="12,6" CornerRadius="10" />
                                         <Button x:Name="SearchSubmitButton" Grid.Column="1" Content="Search"
-                                                MinHeight="56" Style="{StaticResource PrimaryButtonStyle}" Click="Search" />
-                                        <Button x:Name="KeyboardButton" Visibility="Collapsed" Grid.Column="2" Width="56"
-                                                MinHeight="56" Padding="0" Style="{StaticResource SearchToolButtonStyle}"
+                                                MinHeight="48" Style="{StaticResource PrimaryButtonStyle}" FontSize="17" Padding="14,6" Click="Search" />
+                                        <Button x:Name="KeyboardButton" Visibility="Collapsed" Grid.Column="2" Width="48"
+                                                MinHeight="48" Padding="0" Style="{StaticResource SearchToolButtonStyle}"
                                                 Click="ToggleSearchKeyboard" AutomationProperties.Name="On-screen keyboard" ToolTipService.ToolTip="On-screen keyboard">
                                             <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE765;" FontSize="22" />
                                         </Button>
-                                        <Button x:Name="VoiceSearchButton" Visibility="Collapsed" Grid.Column="3" Width="56"
-                                                MinHeight="56" Padding="0" Style="{StaticResource SearchToolButtonStyle}"
+                                        <Button x:Name="VoiceSearchButton" Visibility="Collapsed" Grid.Column="3" Width="48"
+                                                MinHeight="48" Padding="0" Style="{StaticResource SearchToolButtonStyle}"
                                                 Click="VoiceSearch" AutomationProperties.Name="Voice search" ToolTipService.ToolTip="Voice search">
                                             <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE720;" FontSize="22" />
                                         </Button>
                                     </Grid>
-                                    <Border x:Name="SearchKeyboardPanel" Visibility="Collapsed" Style="{StaticResource SurfaceBorderStyle}" Padding="12" MaxHeight="220">
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                            <StackPanel x:Name="KeyboardRows" Spacing="6" />
-                                        </ScrollViewer>
-                                    </Border>
-                                </StackPanel>
-                                <Border Style="{StaticResource SurfaceBorderStyle}" Padding="18">
-                                    <StackPanel Spacing="14">
-                                        <StackPanel Spacing="4">
-                                            <TextBlock Text="Browse catalogues" Style="{StaticResource DiscoverHeadingStyle}" />
-                                            <TextBlock Text="Results update automatically when you change a filter."
-                                                       Style="{StaticResource DiscoverCaptionStyle}" />
-                                        </StackPanel>
-                                        <Grid x:Name="DiscoverFilterGrid" ColumnSpacing="12" RowSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <StackPanel x:Name="DiscoverTypeField" Spacing="6">
-                                                <TextBlock Text="Media type" Style="{StaticResource DiscoverLabelStyle}" />
-                                                <ComboBox x:Name="DiscoverTypePicker" Style="{StaticResource DiscoverPickerStyle}"
-                                                          AutomationProperties.Name="Media type" SelectionChanged="DiscoverTypeChanged" />
-                                            </StackPanel>
-                                            <StackPanel x:Name="DiscoverCatalogField" Grid.Column="1" Spacing="6">
-                                                <TextBlock Text="Catalogue" Style="{StaticResource DiscoverLabelStyle}" />
-                                                <ComboBox x:Name="DiscoverCatalogPicker" Style="{StaticResource DiscoverPickerStyle}"
-                                                          AutomationProperties.Name="Catalogue" SelectionChanged="DiscoverCatalogChanged" />
-                                            </StackPanel>
-                                            <StackPanel x:Name="DiscoverGenreField" Grid.Column="2" Spacing="6">
-                                                <TextBlock x:Name="DiscoverGenreLabel" Text="Genre" Style="{StaticResource DiscoverLabelStyle}" />
-                                                <ComboBox x:Name="DiscoverGenrePicker" Style="{StaticResource DiscoverPickerStyle}"
-                                                          AutomationProperties.Name="Genre" SelectionChanged="DiscoverGenreChanged" />
-                                            </StackPanel>
-                                        </Grid>
-                                        <StackPanel x:Name="DiscoverFilterActions" Orientation="Horizontal" Spacing="10">
-                                            <Button x:Name="BrowseCatalogButton" Content="Refresh" MinWidth="140" MinHeight="52"
-                                                    Style="{StaticResource PrimaryButtonStyle}" Click="BrowseSelectedCatalog" />
-                                            <Button x:Name="DiscoverAddonsButton" Content="Manage add-ons" MinHeight="52"
-                                                    Style="{StaticResource TvButtonStyle}" Click="ShowAddons" />
-                                        </StackPanel>
+                                    <StackPanel x:Name="DiscoverFilterActions" Grid.Column="1" Orientation="Horizontal" Spacing="10">
+                                        <Button x:Name="BrowseCatalogButton" Content="Refresh" MinHeight="48"
+                                                Style="{StaticResource TvButtonStyle}" FontSize="17" Padding="12,6" Click="BrowseSelectedCatalog" />
+                                        <Button x:Name="DiscoverAddonsButton" Content="Add-ons" AutomationProperties.Name="Manage add-ons" MinHeight="48"
+                                                Style="{StaticResource TvButtonStyle}" FontSize="17" Padding="12,6" Click="ShowAddons" />
                                     </StackPanel>
+                                </Grid>
+                                <Border x:Name="SearchKeyboardPanel" Visibility="Collapsed" Style="{StaticResource SurfaceBorderStyle}" Padding="12" MaxHeight="220">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <StackPanel x:Name="KeyboardRows" Spacing="6" />
+                                    </ScrollViewer>
+                                </Border>
+                                <Border Style="{StaticResource SurfaceBorderStyle}" Padding="10,6,10,8" CornerRadius="12">
+                                    <Grid x:Name="DiscoverFilterGrid" ColumnSpacing="12" RowSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel x:Name="DiscoverTypeField" Spacing="3">
+                                            <TextBlock Text="Media type" Style="{StaticResource DiscoverLabelStyle}" />
+                                            <ComboBox x:Name="DiscoverTypePicker" Style="{StaticResource DiscoverPickerStyle}"
+                                                      AutomationProperties.Name="Media type" SelectionChanged="DiscoverTypeChanged" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="DiscoverCatalogField" Grid.Column="1" Spacing="3">
+                                            <TextBlock Text="Catalogue" Style="{StaticResource DiscoverLabelStyle}" />
+                                            <ComboBox x:Name="DiscoverCatalogPicker" Style="{StaticResource DiscoverPickerStyle}"
+                                                      AutomationProperties.Name="Catalogue" SelectionChanged="DiscoverCatalogChanged" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="DiscoverGenreField" Grid.Column="2" Spacing="3">
+                                            <TextBlock x:Name="DiscoverGenreLabel" Text="Genre" Style="{StaticResource DiscoverLabelStyle}" />
+                                            <ComboBox x:Name="DiscoverGenrePicker" Style="{StaticResource DiscoverPickerStyle}"
+                                                      AutomationProperties.Name="Genre" SelectionChanged="DiscoverGenreChanged" />
+                                        </StackPanel>
+                                    </Grid>
                                 </Border>
                             </StackPanel>
                         </ScrollViewer>
                         <TextBlock x:Name="DiscoverStatusText" Grid.Row="1" Text="Choose a catalogue to browse."
-                                   Style="{StaticResource DiscoverCaptionStyle}" Margin="0,12,0,8" AutomationProperties.LiveSetting="Polite" />
+                                   Style="{StaticResource DiscoverCaptionStyle}" Margin="6,4,6,4" AutomationProperties.LiveSetting="Polite" />
                         <StackPanel x:Name="DiscoverSuggestions" Grid.Row="2" Spacing="8" VerticalAlignment="Top" Margin="0,8,0,0">
                             <TextBlock Text="Search across installed add-ons" Style="{StaticResource DiscoverHeadingStyle}" />
                             <TextBlock Text="Enter a movie or series title above." Style="{StaticResource DiscoverCaptionStyle}" />
                         </StackPanel>
+                        <!-- The results and load-more action share one vertical scroll surface. -->
                         <GridView x:Name="DiscoverGrid" Grid.Row="2" SizeChanged="CatalogSizeChanged"
-                                  ItemsPanel="{StaticResource HomeGridItemsPanel}" Visibility="Collapsed" IsItemClickEnabled="True"
-                                  ItemClick="OpenItem" SelectionMode="None" ContainerContentChanging="PosterContainerChanging"
-                                  ItemTemplate="{StaticResource PosterTemplate}" />
-                        <Button x:Name="DiscoverMoreButton" Grid.Row="3" Content="Load more" Visibility="Collapsed"
-                                HorizontalAlignment="Center" Margin="0,8,0,0" Style="{StaticResource TvButtonStyle}" Click="BrowseMoreCatalog" />
+                                  ItemsPanel="{StaticResource HomeGridItemsPanel}" Visibility="Collapsed"
+                                  ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
+                                  ContainerContentChanging="PosterContainerChanging" ItemTemplate="{StaticResource PosterTemplate}">
+                            <GridView.Footer>
+                                <Button x:Name="DiscoverMoreButton" Content="Load more" Visibility="Collapsed"
+                                        HorizontalAlignment="Center" Margin="0,12,0,20"
+                                        Style="{StaticResource TvButtonStyle}" Click="BrowseMoreCatalog" />
+                            </GridView.Footer>
+                        </GridView>
+
                     </Grid>
                     <Grid x:Name="LibraryPanel" Visibility="Collapsed">
                         <StackPanel VerticalAlignment="Top" Margin="0,0,0,16">

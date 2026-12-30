@@ -32,6 +32,33 @@ public static class TvLayout
             contentWidth < 1180, width >= 1180);
     }
 
+    public static int DiscoverColumns(double contentWidth) =>
+        contentWidth >= 760 ? 3 : contentWidth >= 480 ? 2 : 1;
+
+    // Discover uses a denser poster grid while keeping the home shelves unchanged.
+    public static int GetDiscoverGridColumnCount(double viewport)
+    {
+        if (!double.IsFinite(viewport) || viewport <= 0) viewport = 960;
+        int homeColumns = GetHomeGridColumnCount(viewport);
+        int extraColumn = viewport >= 476 ? 1 : 0;
+        return Math.Clamp(Math.Max(homeColumns + extraColumn, (int)Math.Ceiling(viewport / 185)), 1, 8);
+    }
+
+    public static double GetDiscoverGridCardWidth(double viewport)
+    {
+        if (!double.IsFinite(viewport) || viewport <= 0) viewport = 960;
+        // Leave room for the existing focus outline and preserve readable labels.
+        return Math.Max(1, Math.Min(185, Math.Min(viewport / GetDiscoverGridColumnCount(viewport),
+            GetHomeGridCardWidth(viewport) * 0.9)));
+    }
+
+    public static (bool First, bool Last) DiscoverRowEdges(int index, int count, double width)
+    {
+        if (index < 0 || index >= count) return (false, false);
+        int columns = GetDiscoverGridColumnCount(width);
+        return (index < columns, index / columns == (count - 1) / columns);
+    }
+
     /// <summary>
     /// Get home grid column count.
     /// </summary>

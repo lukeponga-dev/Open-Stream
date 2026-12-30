@@ -32,6 +32,16 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F4EDFF" />
             <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#49345F" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#AD8CFF" />
+            <!-- Keep focused text fields readable without the native white flash. -->
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#30223F" />
+            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F4EDFF" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#C5B5D9" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#30223F" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundFocusedPressed" Color="#49345F" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#36264A" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#49345F" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#AD8CFF" />
             <!-- Keep native ComboBox popups and their focus/selection states in the violet palette. -->
             <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#30223F" />
             <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#36264A" />
@@ -99,6 +109,16 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#281936" />
             <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#DCCAEF" />
             <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#6934B8" />
+            <!-- Keep focused text fields readable without the native white flash. -->
+            <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#EAE0F8" />
+            <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#281936" />
+            <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#625273" />
+            <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#E6D9F7" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundFocused" Color="#EAE0F8" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundFocusedPressed" Color="#DCCAEF" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#E6D9F7" />
+            <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#DCCAEF" />
+            <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#6934B8" />
             <!-- Keep native ComboBox popups and their focus/selection states in the violet palette. -->
             <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#F1EAFB" />
             <SolidColorBrush x:Key="ComboBoxDropDownBackgroundPointerOver" Color="#E6D9F7" />

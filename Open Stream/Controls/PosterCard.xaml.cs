@@ -34,6 +34,12 @@ public sealed partial class PosterCard : UserControl
     {
         InitializeComponent();
         Unloaded += (_, _) => SetFocused(false);
+        ActualThemeChanged += (_, _) =>
+        {
+            // Preserve provider artwork when refreshing the fallback palette.
+            if (Artwork.Background is not ImageBrush)
+                Artwork.Background = ThemePalette.Brush(Item?.WatchProgress is not null ? "PosterFallbackBrush" : "PanelBrush", ActualTheme);
+        };
     }
 
     /// <summary>
@@ -47,8 +53,8 @@ public sealed partial class PosterCard : UserControl
         card.TypeText.Text = item?.Type == "series" ? "Series · Open for streams" : "Movie · Open for streams";
         card.FallbackTitle.Text = item?.Name ?? "";
         card.FallbackTitle.Visibility = Visibility.Visible;
-        card.Artwork.Background = (Brush)Application.Current.Resources[
-            item?.WatchProgress is not null ? "PosterFallbackBrush" : "PanelBrush"];
+        card.Artwork.Background = ThemePalette.Brush(
+            item?.WatchProgress is not null ? "PosterFallbackBrush" : "PanelBrush", card.ActualTheme);
         if (Uri.TryCreate(item?.Poster, UriKind.Absolute, out var uri) &&
             (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
         {

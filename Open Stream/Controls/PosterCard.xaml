@@ -10,24 +10,24 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <Grid x:Name="PosterFrame" Width="152" Height="216" RenderTransformOrigin="0.5,0.5">
             <Grid.RenderTransform><ScaleTransform x:Name="PosterScale" /></Grid.RenderTransform>
-            <Border x:Name="FocusAura" Margin="-14" CornerRadius="20" BorderBrush="#4400AFFF" BorderThickness="4" Opacity="0" IsHitTestVisible="False" />
-            <Border x:Name="FocusGlow" Margin="-9" CornerRadius="17" Background="#2200AFFF" BorderBrush="#7700AFFF" BorderThickness="2" Opacity="0" IsHitTestVisible="False" />
-            <Border x:Name="Artwork" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource SubtleBorderBrush}" Background="{StaticResource PosterFallbackBrush}" Opacity="1">
-                <TextBlock x:Name="FallbackTitle" TextWrapping="Wrap" TextAlignment="Center" FontSize="18" VerticalAlignment="Center" Margin="12" Foreground="{StaticResource MutedTextBrush}" />
+            <Border x:Name="FocusAura" Margin="-14" CornerRadius="20" BorderBrush="#44AD8CFF" BorderThickness="4" Opacity="0" IsHitTestVisible="False" />
+            <Border x:Name="FocusGlow" Margin="-9" CornerRadius="17" Background="#22AD8CFF" BorderBrush="#77AD8CFF" BorderThickness="2" Opacity="0" IsHitTestVisible="False" />
+            <Border x:Name="Artwork" CornerRadius="12" BorderThickness="1" BorderBrush="{ThemeResource SubtleBorderBrush}" Background="{ThemeResource PosterFallbackBrush}" Opacity="1">
+                <TextBlock x:Name="FallbackTitle" TextWrapping="Wrap" TextAlignment="Center" FontSize="18" VerticalAlignment="Center" Margin="12" Foreground="{ThemeResource MutedTextBrush}" />
             </Border>
 
             <Border x:Name="ResumingBadge" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="7,4" CornerRadius="5" Background="#CC0B1420">
                 <TextBlock Text="CONTINUE" FontSize="10" FontWeight="Bold" CharacterSpacing="60" Foreground="#DCEBFA" />
             </Border>
-            <Border x:Name="ProgressGlow" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="8,0,8,1" Height="8" CornerRadius="5" Background="#5500AFFF" Opacity="0" IsHitTestVisible="False" />
-            <ProgressBar x:Name="WatchProgressBar" Visibility="Collapsed" VerticalAlignment="Bottom" Margin="10,0,10,3" Height="4" Minimum="0" Maximum="100" Foreground="#00B4FF" Background="#995B6878" />
-            <Border x:Name="FocusOutline" Margin="-5" CornerRadius="15" BorderBrush="#00B4FF" BorderThickness="3" Opacity="0" IsHitTestVisible="False" />
+            <Border x:Name="ProgressGlow" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="8,0,8,1" Height="8" CornerRadius="5" Background="#55AD8CFF" Opacity="0" IsHitTestVisible="False" />
+            <ProgressBar x:Name="WatchProgressBar" Visibility="Collapsed" VerticalAlignment="Bottom" Margin="10,0,10,3" Height="4" Minimum="0" Maximum="100" Foreground="{ThemeResource AccentBrush}" Background="#995B6878" />
+            <Border x:Name="FocusOutline" Margin="-5" CornerRadius="15" BorderBrush="{ThemeResource AccentBrush}" BorderThickness="3" Opacity="0" IsHitTestVisible="False" />
         </Grid>
         <!-- Keep titles outside the artwork and metadata readable without requiring focus. -->
         <StackPanel x:Name="FocusDetails" Grid.Row="1" Margin="0,9,0,0" Spacing="3">
             <TextBlock x:Name="TitleText" FontFamily="{StaticResource HeadingFont}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="MetadataText" FontSize="13" Foreground="{StaticResource MutedTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
-            <TextBlock x:Name="TypeText" Visibility="Collapsed" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource AccentTextBrush}" />
+            <TextBlock x:Name="MetadataText" FontSize="13" Foreground="{ThemeResource MutedTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
+            <TextBlock x:Name="TypeText" Visibility="Collapsed" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource AccentTextBrush}" />
         </StackPanel>
     </Grid>
 </UserControl>

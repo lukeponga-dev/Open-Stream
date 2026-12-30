@@ -16,7 +16,7 @@ public sealed class SeasonOption : INotifyPropertyChanged
     private bool _isSelected;
     public int Number { get; }
     public string Label { get; }
-    public Brush PillBackground { get; private set; } = new SolidColorBrush(Color.FromArgb(217, 27, 39, 52));
+    public Brush PillBackground { get; private set; } = Services.ThemePalette.Brush("PanelBrush");
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
@@ -31,9 +31,15 @@ public sealed class SeasonOption : INotifyPropertyChanged
     {
         if (_isSelected == selected) return;
         _isSelected = selected;
-        PillBackground = selected
-            ? new SolidColorBrush(Color.FromArgb(255, 13, 148, 136))
-            : new SolidColorBrush(Color.FromArgb(217, 27, 39, 52));
+        RefreshPalette(Windows.UI.Xaml.ElementTheme.Default);
+    }
+
+    /// <summary>Refresh the season selection when the theme changes.</summary>
+    public void RefreshPalette(Windows.UI.Xaml.ElementTheme theme)
+    {
+        PillBackground = _isSelected
+            ? Services.ThemePalette.Brush("AccentSoftBrush", theme)
+            : Services.ThemePalette.Brush("PanelBrush", theme);
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PillBackground)));
     }
 }

@@ -32,8 +32,8 @@ namespace Open_Stream
     {
         private string _beforeDownloads = "Home";
         private string _section = "Home";
-        private readonly SolidColorBrush _active = new(Color.FromArgb(255, 21, 53, 72));
         private readonly SolidColorBrush _inactive = new(Colors.Transparent);
+        private bool _pointerInRail;
 
         /// <summary>
         /// Initialize the application navigation shell.
@@ -44,6 +44,7 @@ namespace Open_Stream
             ContentFrame.Tag = this;
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
+            ActualThemeChanged += (_, _) => SelectSection(_section);
 
         }
 
@@ -74,9 +75,9 @@ namespace Open_Stream
             foreach (var button in Destinations.Children.OfType<Button>())
             {
                 var selected = Equals(button.Tag, section);
-                button.Background = selected ? _active : _inactive;
-                button.BorderBrush = selected ? (Brush)Application.Current.Resources["AccentBrush"] : _inactive;
-                button.Foreground = (Brush)Application.Current.Resources[selected ? "AccentTextBrush" : "MutedTextBrush"];
+                button.Background = selected ? Services.ThemePalette.Brush("AccentSoftBrush", ActualTheme) : _inactive;
+                button.BorderBrush = selected ? Services.ThemePalette.Brush("AccentBrush", ActualTheme) : _inactive;
+                button.Foreground = Services.ThemePalette.Brush(selected ? "AccentTextBrush" : "MutedTextBrush", ActualTheme);
             }
         }
 
@@ -136,15 +137,38 @@ namespace Open_Stream
             else if (_section == "Downloads") SelectSection(_beforeDownloads);
             bool player = e.SourcePageType == typeof(PlayerPage);
             Rail.Visibility = player ? Visibility.Collapsed : Visibility.Visible;
+            if (player) _pointerInRail = false;
             ContentFrame.Margin = new Thickness(player ? 0 : 76, 0, 0, 0);
-            SetRailExpanded(false);
+            UpdateRailExpansion();
         }
 
 
-        /// <summary>
-        /// Rail got focus.
-        /// </summary>
-        private void RailGotFocus(object sender, RoutedEventArgs e) => SetRailExpanded(true);
+        // Pointer hover and controller/keyboard focus are the only reasons to expand.
+        private void RailPointerEntered(object sender, PointerRoutedEventArgs e)
+        {
+            if (e.Pointer.PointerDeviceType != Windows.Devices.Input.PointerDeviceType.Mouse) return;
+            _pointerInRail = true;
+            UpdateRailExpansion();
+        }
+
+        private void RailPointerExited(object sender, PointerRoutedEventArgs e)
+        {
+            if (e.Pointer.PointerDeviceType != Windows.Devices.Input.PointerDeviceType.Mouse) return;
+            // Ignore exits from child elements while the pointer remains inside the rail.
+            var point = e.GetCurrentPoint(Rail).Position;
+            if (point.X >= 0 && point.Y >= 0 && point.X < Rail.ActualWidth && point.Y < Rail.ActualHeight) return;
+            _pointerInRail = false;
+            UpdateRailExpansion();
+        }
+
+        private void RailGotFocus(object sender, RoutedEventArgs e) => UpdateRailExpansion();
+
+        private void UpdateRailExpansion()
+        {
+            var keyboardFocus = Destinations.Children.OfType<Button>()
+                .Any(button => button.FocusState == FocusState.Keyboard);
+            SetRailExpanded(_pointerInRail || keyboardFocus);
+        }
 
         // Hide the label at compact width instead of allowing the brand text to overflow.
         private void SetRailExpanded(bool expanded)
@@ -160,10 +184,10 @@ namespace Open_Stream
         /// <summary>
         /// Rail lost focus.
         /// </summary>
-        private void RailLostFocus(object sender, RoutedEventArgs e)
+        private async void RailLostFocus(object sender, RoutedEventArgs e)
         {
-            if (!Destinations.Children.OfType<Button>().Any(b => b.FocusState != FocusState.Unfocused))
-                SetRailExpanded(false);
+            // Focus can move between rail buttons; wait until the transfer completes.
+            await Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Low, UpdateRailExpansion);
         }
 
         /// <summary>

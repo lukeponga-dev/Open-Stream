@@ -13,7 +13,7 @@
     <PublishProfile>win-$(Platform).pubxml</PublishProfile>
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <PackageCertificateThumbprint>00A063686E2514451534474D3706185794531226</PackageCertificateThumbprint>
+    <PackageCertificateThumbprint>E1AC1B297ECE053E9C40194D8DA310B037EE1B36</PackageCertificateThumbprint>
     <AppxPackageSigningEnabled>True</AppxPackageSigningEnabled>
     <GenerateAppInstallerFile>True</GenerateAppInstallerFile>
     <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
@@ -23,6 +23,7 @@
     <!-- Project-relative so the path is valid on any drive/clone; replace with the hosted URL/UNC share before distributing an .appinstaller. -->
     <AppInstallerUri>$(MSBuildProjectDirectory)\AppPackages\</AppInstallerUri>
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+    <PackageCertificateKeyFile>Open Stream_TemporaryKey.pfx</PackageCertificateKeyFile>
   </PropertyGroup>
   <ItemGroup>
     <Folder Include="Controls\" />
@@ -30,6 +31,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="FFmpegInteropX.UWP" Version="2.1.0.81200" />
-    <PackageReference Include="MonoTorrent" Version="3.0.2" />
+    <PackageReference Include="MonoTorrent" Version="[3.0.2]" />
   </ItemGroup>
 </Project>

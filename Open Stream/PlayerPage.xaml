@@ -15,12 +15,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         <SolidColorBrush x:Key="SliderTrackFill" Color="#4DFFFFFF" />
         <SolidColorBrush x:Key="SliderTrackFillPointerOver" Color="#66FFFFFF" />
         <SolidColorBrush x:Key="SliderTrackFillPressed" Color="#66FFFFFF" />
-        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#00B4FF" />
-        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#33C3FF" />
-        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#00B4FF" />
+        <SolidColorBrush x:Key="SliderTrackValueFill" Color="#AD8CFF" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#CBB7FF" />
+        <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#AD8CFF" />
         <SolidColorBrush x:Key="SliderThumbBackground" Color="White" />
         <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="White" />
-        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#00B4FF" />
+        <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#AD8CFF" />
 
         <!-- Circular icon buttons for the transport bar; glyphs come from Segoe MDL2 Assets (Windows and Xbox). -->
         <Style x:Key="PlayerIconButtonStyle" TargetType="Button">
@@ -58,7 +58,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 HorizontalAlignment="Center" VerticalAlignment="Center" Background="{StaticResource PlayerToastBrush}"
                 CornerRadius="28" Padding="20,12">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <ProgressRing x:Name="RebufferRing" IsActive="False" Width="24" Height="24" Foreground="{StaticResource AccentBrush}" />
+                <ProgressRing x:Name="RebufferRing" IsActive="False" Width="24" Height="24" Foreground="{ThemeResource AccentBrush}" />
                 <TextBlock Text="Buffering..." FontSize="17" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
             </StackPanel>
         </Border>
@@ -91,12 +91,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <TextBlock Text="{x:Bind ViewModel.LoadingProgressLabel, Mode=OneWay}" FontSize="18"
                                            FontWeight="SemiBold" Foreground="{StaticResource PlayerTextBrush}" TextWrapping="Wrap" />
                                 <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.LoadingElapsed, Mode=OneWay}"
-                                           FontSize="16" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" />
+                                           FontSize="16" VerticalAlignment="Center" Foreground="{ThemeResource MutedTextBrush}" />
                             </Grid>
                             <ProgressBar x:Name="LoadingIndicator" Minimum="0" Maximum="100"
                                          Value="{x:Bind ViewModel.LoadingProgress, Mode=OneWay}"
                                          IsIndeterminate="{x:Bind ViewModel.LoadingIndeterminate, Mode=OneWay}"
-                                         Height="10" Foreground="{StaticResource AccentBrush}" Background="{StaticResource PlayerTrackBrush}"
+                                         Height="10" Foreground="{ThemeResource AccentBrush}" Background="{StaticResource PlayerTrackBrush}"
                                          AutomationProperties.Name="Buffering progress" />
                         </StackPanel>
                         <Border Background="{StaticResource PlayerInsetSurfaceBrush}" CornerRadius="12" Padding="16,13">
@@ -141,7 +141,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             AutomationProperties.Name="Playback position" />
                     <TextBlock x:Name="DurationTimeText" Grid.Column="2" Text="{x:Bind ViewModel.DurationTime, Mode=OneWay}" FontSize="18"
                                FontWeight="SemiBold" VerticalAlignment="Center"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{ThemeResource MutedTextBrush}" />
                 </Grid>
 
                 <Grid x:Name="TransportActions" Grid.Row="1">
@@ -153,7 +153,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="ControllerHintText" Text="LB/RB  10 s    Y  Audio &amp; subtitles    B  Back"
                                FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{ThemeResource MutedTextBrush}" />
 
                     <!-- Keep managed commands behind routed Click events; native Button.Command requires a WinRT-compatible CCW. -->
                     <StackPanel x:Name="PrimaryTransport" Grid.Column="1" Orientation="Horizontal" Spacing="20" VerticalAlignment="Center">
@@ -162,7 +162,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 ToolTipService.ToolTip="Back 10 seconds" AutomationProperties.Name="Rewind 10 seconds" />
                         <Button x:Name="PlayPauseButton" Content="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" Click="PlayPauseClicked"
                                 Style="{StaticResource PlayerIconButtonStyle}" Width="84" Height="84" CornerRadius="42" FontSize="32"
-                                Background="{StaticResource AccentBrush}" Foreground="Black"
+                                Background="{ThemeResource AccentBrush}" Foreground="Black"
                                 XYFocusLeft="{x:Bind RewindButton}" XYFocusRight="{x:Bind ForwardButton}"
                                 XYFocusUp="{x:Bind PlaybackProgressSlider}"
                                 AutomationProperties.Name="Play or pause" />
@@ -206,11 +206,11 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Border x:Name="StatusOverlay" Visibility="Collapsed" IsHitTestVisible="False" MaxWidth="900">
                 <StackPanel>
                     <TextBlock Text="NOW PLAYING" FontSize="14" FontWeight="Bold" CharacterSpacing="120"
-                               Foreground="{StaticResource AccentBrush}" Margin="0,0,0,4" />
+                               Foreground="{ThemeResource AccentBrush}" Margin="0,0,0,4" />
                     <TextBlock x:Name="TitleText" Text="{x:Bind ViewModel.Title, Mode=OneWay}" FontFamily="{StaticResource HeadingFont}"
                                FontSize="30" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="StatusText" Text="{x:Bind ViewModel.Status, Mode=OneWay}" FontSize="18" Margin="0,4,0,0"
-                               Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" MaxLines="2" />
+                               Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" MaxLines="2" />
                 </StackPanel>
             </Border>
         </StackPanel>
@@ -223,20 +223,20 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <StackPanel Spacing="14">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE713;" FontSize="22" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                        <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE713;" FontSize="22" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="1" Text="Playback options" FontSize="26" FontWeight="Bold" VerticalAlignment="Center"
                                    Foreground="{StaticResource PlayerTextBrush}" TextWrapping="Wrap" />
                         <Button Grid.Column="2" Content="Close" Click="ClosePlaybackOptionsClicked" MinHeight="46"
                                 Padding="16,6" CornerRadius="23" AutomationProperties.Name="Close playback options" />
                     </Grid>
                     <TextBlock Text="SUBTITLES" FontSize="13" FontWeight="Bold" CharacterSpacing="100"
-                               Foreground="{StaticResource MutedTextBrush}" />
+                               Foreground="{ThemeResource MutedTextBrush}" />
                     <StackPanel x:Name="SubtitleTrackOptions" Spacing="6" />
                     <TextBlock Text="AUDIO TRACK" FontSize="13" FontWeight="Bold" CharacterSpacing="100"
-                               Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" />
+                               Foreground="{ThemeResource MutedTextBrush}" Margin="0,8,0,0" />
                     <StackPanel x:Name="AudioTrackOptions" Spacing="6" />
                     <TextBlock Text="PLAYBACK SPEED" FontSize="13" FontWeight="Bold" CharacterSpacing="100"
-                               Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" />
+                               Foreground="{ThemeResource MutedTextBrush}" Margin="0,8,0,0" />
                     <!-- Two bounded rows avoid clipping the six speed choices on TV and desktop. -->
                     <Grid x:Name="PlaybackSpeedOptions" ColumnSpacing="8" RowSpacing="8">
                         <Grid.ColumnDefinitions>
@@ -251,7 +251,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     </Grid>
                     <TextBlock Text="A  Select     B  Close"
                                FontSize="15" FontWeight="SemiBold"
-                               Foreground="{StaticResource MutedTextBrush}" Margin="0,8,0,0" />
+                               Foreground="{ThemeResource MutedTextBrush}" Margin="0,8,0,0" />
                 </StackPanel>
             </ScrollViewer>
         </Border>

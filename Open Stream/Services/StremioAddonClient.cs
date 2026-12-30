@@ -77,6 +77,38 @@ public sealed class StremioAddonClient
         return response.Metas;
     }
 
+    /// <summary>Load a declared catalogue from its installed provider, with optional genre and paging.</summary>
+    public async Task<IReadOnlyList<MetaItem>> GetProviderCatalogAsync(
+        DiscoverCatalogOption option, string? genre = null, int skip = 0, CancellationToken cancellationToken = default)
+    {
+        var manifest = await GetManifestAsync(option.Addon.ManifestUri, cancellationToken);
+        var catalog = manifest.Catalogs.FirstOrDefault(c => c.Type == option.Catalog.Type && c.Id == option.Catalog.Id);
+        if (catalog is null || !SupportsResource(manifest, "catalog", catalog.Type, catalog.Id))
+            throw new NotSupportedException("The provider does not declare this catalogue.");
+
+        // Stremio encodes extras in the resource path, separated by ampersands.
+        var extras = new List<string>();
+        var genreExtra = catalog.Extra.FirstOrDefault(e => e.Name == "genre");
+        if (!string.IsNullOrWhiteSpace(genre))
+        {
+            if (genreExtra is null || !genreExtra.Options.Contains(genre, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException("The provider does not declare this genre.");
+            extras.Add("genre=" + Uri.EscapeDataString(genre));
+        }
+        else if (genreExtra?.IsRequired == true)
+            throw new ArgumentException("This catalogue requires a genre.");
+        if (skip > 0 || catalog.Extra.Any(e => e.Name == "skip" && e.IsRequired))
+        {
+            if (!catalog.Extra.Any(e => e.Name == "skip")) throw new NotSupportedException("Paging is unavailable.");
+            extras.Add("skip=" + Math.Max(0, skip).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        var path = "catalog/" + Uri.EscapeDataString(catalog.Type) + "/" + Uri.EscapeDataString(catalog.Id) +
+            (extras.Count == 0 ? "" : "/" + string.Join("&", extras)) + ".json";
+        var response = await GetAsync(BuildResourceUri(option.Addon.ManifestUri, path),
+            StremioJsonContext.Default.CatalogResponse, "catalog", cancellationToken);
+        return response.Metas ?? Array.Empty<MetaItem>().ToList();
+    }
+
     /// <summary>
     /// Request metadata for the specified media type and identifier.
     /// </summary>
@@ -258,6 +290,12 @@ public sealed class StremioAddonClient
         manifest.Types ??= new();
         manifest.IdPrefixes ??= new();
         manifest.Catalogs ??= new();
+        // Some providers explicitly return null for optional catalogue fields.
+        foreach (var catalog in manifest.Catalogs)
+        {
+            catalog.Extra ??= new();
+            foreach (var extra in catalog.Extra) extra.Options ??= new();
+        }
 
         if (string.IsNullOrWhiteSpace(manifest.Id) ||
             string.IsNullOrWhiteSpace(manifest.Version) ||

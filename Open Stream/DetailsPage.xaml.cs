@@ -103,6 +103,11 @@ public sealed partial class DetailsPage : Page
     public DetailsPage()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) =>
+        {
+            foreach (var season in SeasonRail.Items.OfType<SeasonOption>())
+                season.RefreshPalette(ActualTheme);
+        };
         NavigationCacheMode = NavigationCacheMode.Required;
         Loaded += DetailsPageLoaded;
     }
@@ -933,5 +938,4 @@ public sealed partial class DetailsPage : Page
         LoadStreamsButton.IsEnabled = true;
     }
 }
-
 

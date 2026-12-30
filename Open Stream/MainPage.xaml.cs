@@ -48,6 +48,14 @@ namespace Open_Stream
         private readonly List<MetaItem> _featuredItems = new();
         private int _featuredIndex;
         private bool _featuredActive;
+        private CancellationTokenSource? _homeCatalogRequest, _filterRequest, _browseRequest;
+        private string? _homeCatalogKey, _filterKey, _filterLoadingKey;
+        private Task? _filterLoadTask;
+        private bool _updatingFilters, _browseHasMore;
+        private int _browseOffset;
+        private DiscoverCatalogOption? _activeBrowse;
+        private string? _activeGenre;
+        private IReadOnlyList<DiscoverCatalogOption> _browseCatalogs = Array.Empty<DiscoverCatalogOption>();
 
         private void AddFeaturedItems(IEnumerable<MetaItem> items)
         {
@@ -231,6 +239,9 @@ namespace Open_Stream
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             _request?.Cancel();
+            _homeCatalogRequest?.Cancel();
+            _filterRequest?.Cancel();
+            _browseRequest?.Cancel();
             _serverRequest?.Cancel();
             _posterRequest?.Cancel();
             _voiceRequest?.Cancel();
@@ -290,90 +301,166 @@ namespace Open_Stream
         /// <summary>
         /// Load the home catalog and populate the content shelves.
         /// </summary>
-        private async Task LoadHomeAsync()
+        // Configuration keys stay in memory and include the active profile.
+        private static string CatalogConfigurationKey() => (PrototypeSettings.ActiveAccountId ?? "local") + "|" +
+            string.Join("|", PrototypeSettings.GetStreamAddons().Concat(PrototypeSettings.GetMetadataAddons())
+                .Select(a => a.ManifestUri.AbsoluteUri));
+
+        private async Task<IReadOnlyList<DiscoverCatalogOption>> GetInstalledCatalogsAsync(CancellationToken token)
+        {
+            var removed = PrototypeSettings.GetRemovedAddonUrls();
+            var addons = PrototypeSettings.GetStreamAddons().Concat(PrototypeSettings.GetMetadataAddons())
+                .Where(a => !removed.Contains(a.ManifestUri.AbsoluteUri.TrimEnd('/')))
+                .GroupBy(a => a.ManifestUri.AbsoluteUri, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+            using var limit = new SemaphoreSlim(4);
+            var tasks = addons.Select(async addon =>
+            {
+                await limit.WaitAsync(token);
+                try
+                {
+                    var manifest = await _client.GetManifestAsync(addon.ManifestUri, token);
+                    // Search-only catalogues cannot be browsed without a search term.
+                    return manifest.Catalogs.Where(c => !string.IsNullOrWhiteSpace(c.Id) &&
+                        !string.IsNullOrWhiteSpace(c.Type) && StremioAddonClient.SupportsResource(manifest, "catalog", c.Type, c.Id) &&
+                        !c.Extra.Any(e => e.IsRequired && e.Name != "genre" && e.Name != "skip") &&
+                        !c.Extra.Any(e => e.IsRequired && e.Name == "genre" && e.Options.Count == 0))
+                        .Select(c => new DiscoverCatalogOption(addon, c, manifest.Name)).ToList();
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception ex)
+                {
+                    DiagnosticsService.Current.Warn("catalog", "Provider unavailable: " + ex.GetType().Name);
+                    return new List<DiscoverCatalogOption>();
+                }
+                finally { limit.Release(); }
+            });
+            return (await Task.WhenAll(tasks)).SelectMany(c => c).ToList();
+        }
+
+        private async Task LoadHomeAsync(bool force = false)
         {
             RefreshContinueWatching();
-            BeginRequest("Loading public catalogs...");
-            var request = _request!;
+            var key = CatalogConfigurationKey();
+            if (!force && _homeCatalogKey == key) return;
+            _homeCatalogRequest?.Cancel();
+            var request = new CancellationTokenSource();
+            _homeCatalogRequest = request;
+            _homeCatalogKey = null;
+            InstalledHomeShelves.Children.Clear();
+            _featuredItems.Clear();
+            _featuredItem = null;
+            _featuredIndex = 0;
+            UpdateFeaturedNavigation();
+            FeaturedHero.Visibility = Visibility.Collapsed;
             HomeLoadingPanel.Visibility = ContinueWatchingGrid.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
             HomeShelves.Visibility = ContinueWatchingGrid.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             HomeUnavailablePanel.Visibility = Visibility.Collapsed;
             try
             {
-                var movies = LoadShelfAsync("movie");
-                var series = LoadShelfAsync("series");
-                var counts = await Task.WhenAll(movies, series);
-                request.Token.ThrowIfCancellationRequested();
-                if (counts.All(count => count < 0))
-                    throw new InvalidOperationException("Both catalogs are unavailable.");
-                NetworkStatusText.Text = $"Loaded {counts.Sum(count => Math.Max(0, count))} catalog items" +
-                    (counts.Any(count => count < 0) ? " · Some titles unavailable" : "");
-                DiagnosticsService.Current.Info("catalog", NetworkStatusText.Text);
-
-                async Task<int> LoadShelfAsync(string type)
+                var catalogs = await GetInstalledCatalogsAsync(request.Token);
+                using var limit = new SemaphoreSlim(4);
+                var tasks = catalogs.Select(async option =>
                 {
+                    await limit.WaitAsync(request.Token);
                     try
                     {
-                        var items = await _client.GetCatalogAsync(type, cancellationToken: request.Token);
-                        request.Token.ThrowIfCancellationRequested();
-                        if (type == "movie")
-                        {
-                            ReplaceItems(MovieGrid, items.Take(8).ToList());
-                            ReplaceItems(TrendingMoviesGrid, items.Skip(8).Take(8).ToList());
-                            TrendingMoviesShelf.Visibility = TrendingMoviesGrid.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                        }
-                        else
-                        {
-                            ReplaceItems(SeriesGrid, items.Take(12).ToList());
-                            PopularSeriesShelf.Visibility = SeriesGrid.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                        }
-                        AddFeaturedItems(items);
-                        UpdateHomeGridColumns(ContentSurface.ActualWidth);
-                        if (items.Count > 0)
-                        {
-                            HomeShelves.Visibility = Visibility.Visible;
-                            HomeLoadingPanel.Visibility = Visibility.Collapsed;
-                        }
-                        return items.Count;
+                        var genre = option.Catalog.Extra.FirstOrDefault(e => e.Name == "genre" && e.IsRequired)?.Options.FirstOrDefault();
+                        var items = await _client.GetProviderCatalogAsync(option, genre, cancellationToken: request.Token);
+                        return (Option: option, Items: (IReadOnlyList<MetaItem>)items.Take(12).ToList());
                     }
                     catch (OperationCanceledException) when (request.IsCancellationRequested) { throw; }
-                    catch (Exception exception)
+                    catch (Exception ex)
                     {
-                        DiagnosticsService.Current.Warn("catalog", type + " catalog: " + exception.Message);
-                        return -1;
+                        DiagnosticsService.Current.Warn("catalog", "Home catalogue unavailable: " + ex.GetType().Name);
+                        return (Option: option, Items: (IReadOnlyList<MetaItem>)Array.Empty<MetaItem>());
                     }
+                    finally { limit.Release(); }
+                });
+                var rows = await Task.WhenAll(tasks);
+                request.Token.ThrowIfCancellationRequested();
+                if (key != CatalogConfigurationKey()) return;
+                foreach (var row in rows.Where(r => r.Items.Count > 0))
+                {
+                    AddHomeCatalogShelf(row.Option, row.Items);
+                    AddFeaturedItems(row.Items);
                 }
-                var empty = MovieGrid.Items.Count + TrendingMoviesGrid.Items.Count + SeriesGrid.Items.Count + ContinueWatchingGrid.Items.Count == 0;
-                HomeShelves.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-                HomeUnavailablePanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-                HomeStateTitle.Text = "No titles found yet";
-                HomeStateText.Text = "Try refreshing the catalog in a moment.";
+                var hasRows = InstalledHomeShelves.Children.Count > 0;
+                var hasHistory = ContinueWatchingGrid.Items.Count > 0;
+                FeaturedHero.Visibility = hasRows ? Visibility.Visible : Visibility.Collapsed;
+                HomeShelves.Visibility = hasRows || hasHistory ? Visibility.Visible : Visibility.Collapsed;
+                HomeUnavailablePanel.Visibility = hasRows || hasHistory ? Visibility.Collapsed : Visibility.Visible;
+                HomeStateTitle.Text = catalogs.Count == 0 ? "No browseable catalogues" : "No titles available";
+                HomeStateText.Text = catalogs.Count == 0
+                    ? "Install an add-on with a catalogue to populate Home."
+                    : "Try refreshing or check your installed add-ons and connection.";
+                NetworkStatusText.Text = $"Loaded {rows.Count(r => r.Items.Count > 0)} catalogues";
+                if (rows.All(r => r.Items.Count > 0) || catalogs.Count == 0) _homeCatalogKey = key;
             }
             catch (OperationCanceledException) { }
-            catch (Exception exception)
+            catch (Exception ex)
             {
-                NetworkStatusText.Text = "Catalog unavailable";
-                DiagnosticsService.Current.Error("catalog", exception.Message);
-                HomeStateTitle.Text = "We couldn't load your movies and series";
-                HomeStateText.Text = "Check your internet connection, then try again.";
-                HomeUnavailablePanel.Visibility = Visibility.Visible;
-                HomeShelves.Visibility = ContinueWatchingGrid.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (ContinueWatchingGrid.Items.Count > 0)
-                {
-                    HomeUnavailablePanel.Visibility = Visibility.Collapsed;
-                    PageSubtitle.Text = "Your saved progress is available. Use Refresh to retry popular titles.";
-                }
+                DiagnosticsService.Current.Warn("catalog", "Home refresh failed: " + ex.GetType().Name);
+                HomeUnavailablePanel.Visibility = ContinueWatchingGrid.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+                HomeStateTitle.Text = "Couldn't load catalogues";
+                HomeStateText.Text = "Check your connection and try again.";
             }
             finally
             {
-                // A newer navigation or refresh may already own _request. Only the
-                // request that is still current may hide the shared loading state.
-                if (ReferenceEquals(_request, request))
+                if (ReferenceEquals(_homeCatalogRequest, request))
                 {
+                    _homeCatalogRequest = null;
                     HomeLoadingPanel.Visibility = Visibility.Collapsed;
-                    EndRequest();
                 }
+                request.Dispose();
             }
+        }
+
+        private void AddHomeCatalogShelf(DiscoverCatalogOption option, IReadOnlyList<MetaItem> items)
+        {
+            // Keep the provider identity on the row so its header opens the same catalogue.
+            var header = new Button
+            {
+                Content = option.Label, Tag = option, HorizontalAlignment = HorizontalAlignment.Left,
+                Style = (Style)Application.Current.Resources["HomeSectionHeaderButtonStyle"]
+            };
+            header.Click += OpenHomeCatalog;
+            var grid = new GridView
+            {
+                Tag = option, ItemsSource = items, Height = 330,
+                ItemsPanel = (ItemsPanelTemplate)Resources["ContinueItemsPanel"],
+                ItemTemplate = (DataTemplate)Resources["PosterTemplate"],
+                ItemContainerStyle = (Style)Resources["ContinueWatchingItemStyle"],
+                IsItemClickEnabled = true, SelectionMode = ListViewSelectionMode.None
+            };
+            ScrollViewer.SetHorizontalScrollMode(grid, ScrollMode.Enabled);
+            ScrollViewer.SetHorizontalScrollBarVisibility(grid, ScrollBarVisibility.Auto);
+            ScrollViewer.SetVerticalScrollMode(grid, ScrollMode.Disabled);
+            grid.ItemClick += OpenItem;
+            grid.ContainerContentChanging += PosterContainerChanging;
+            var shelf = new StackPanel();
+            shelf.Children.Add(header);
+            shelf.Children.Add(grid);
+            InstalledHomeShelves.Children.Add(shelf);
+            if (InstalledHomeShelves.Children.Count == 1 && ContinueWatchingGrid.Items.Count == 0)
+            {
+                FeaturedPlayButton.XYFocusDown = header;
+                FeaturedDetailsButton.XYFocusDown = header;
+                PreviousFeaturedButton.XYFocusDown = header;
+                NextFeaturedButton.XYFocusDown = header;
+            }
+        }
+
+        private async void OpenHomeCatalog(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button { Tag: DiscoverCatalogOption option }) return;
+            ShowDiscover(this, new RoutedEventArgs());
+            await LoadDiscoverFiltersAsync();
+            var match = _browseCatalogs.FirstOrDefault(c => c.Addon.ManifestUri == option.Addon.ManifestUri &&
+                c.Catalog.Type == option.Catalog.Type && c.Catalog.Id == option.Catalog.Id);
+            if (match is null) return;
+            DiscoverTypePicker.SelectedItem = match.Catalog.Type;
+            DiscoverCatalogPicker.SelectedItem = match;
+            await BrowseCatalogAsync(false);
         }
 
         /// <summary>
@@ -428,6 +515,8 @@ namespace Open_Stream
         /// </summary>
         private async Task SearchAsync()
         {
+            _browseRequest?.Cancel();
+            DiscoverMoreButton.Visibility = Visibility.Collapsed;
             var query = SearchBox.Text.Trim();
             if (query.Length == 0)
             {
@@ -544,8 +633,8 @@ namespace Open_Stream
             switch (section)
             {
                 case "Home": ShowHome(this, args); break;
-                case "Search": ShowDiscover(this, args); break;
-                case "Discover": ShowDiscover(this, args); DiscoverMovieCollectionButton.Focus(FocusState.Programmatic); break;
+                case "Search": ShowDiscover(this, args); SearchBox.Focus(FocusState.Programmatic); break;
+                case "Discover": ShowDiscover(this, args); DiscoverTypePicker.Focus(FocusState.Programmatic); break;
                 case "Library": ShowLibrary(this, args); break;
                 case "Add-ons": ShowAddons(this, args); break;
                 case "Profile": ShowAccount(this, args); break;
@@ -658,8 +747,7 @@ namespace Open_Stream
             if (args.Item is MetaItem item)
                 Windows.UI.Xaml.Automation.AutomationProperties.SetName(container, item.Name);
             if (args.Phase == 0) args.RegisterUpdateCallback(PosterContainerChanging);
-            else if (ReferenceEquals(sender, MovieGrid) || ReferenceEquals(sender, TrendingMoviesGrid) ||
-                     ReferenceEquals(sender, SeriesGrid) || ReferenceEquals(sender, DiscoverGrid) ||
+            else if (sender.Tag is DiscoverCatalogOption || ReferenceEquals(sender, DiscoverGrid) ||
                      ReferenceEquals(sender, LibraryGrid) || ReferenceEquals(sender, ContinueWatchingGrid))
                 FindPosterCard(container)?.SetCardWidth(
                     TvLayout.GetHomeGridCardWidth(sender.ActualWidth), ReferenceEquals(sender, ContinueWatchingGrid));
@@ -667,6 +755,16 @@ namespace Open_Stream
             // Let the wrap panel handle movement between poster rows. Only the
             // first row returns to its section heading and the last row advances to
             // the next section, so D-pad navigation never skips an entire row.
+            if (sender.Tag is DiscoverCatalogOption)
+            {
+                if (args.ItemIndex == 0 && GetSectionHeader(sender) is Button header)
+                {
+                    container.XYFocusUp = header;
+                    header.XYFocusDown = container;
+                }
+                container.XYFocusDown = GetNextSectionHeader(sender);
+                return;
+            }
             if (!ReferenceEquals(sender, ContinueWatchingGrid) &&
                 GetSectionHeader(sender) is Button sectionHeader)
             {
@@ -690,7 +788,7 @@ namespace Open_Stream
                 (ReferenceEquals(sender, ContinueWatchingGrid) || ContinueWatchingGrid.Items.Count == 0))
             {
                 var firstSection = ContinueWatchingGrid.Items.Count > 0
-                    ? ContinueWatchingHeader : RecommendedHeader;
+                    ? ContinueWatchingHeader : FirstHomeHeader();
                 FeaturedPlayButton.XYFocusDown = firstSection;
                 FeaturedDetailsButton.XYFocusDown = firstSection;
                 PreviousFeaturedButton.XYFocusDown = firstSection;
@@ -704,29 +802,23 @@ namespace Open_Stream
         /// <summary>
         /// Get section header.
         /// </summary>
+        private Button? FirstHomeHeader() => InstalledHomeShelves.Children.OfType<StackPanel>()
+            .FirstOrDefault()?.Children.OfType<Button>().FirstOrDefault();
+
         private Button? GetSectionHeader(ListViewBase grid)
         {
             if (ReferenceEquals(grid, ContinueWatchingGrid)) return ContinueWatchingHeader;
-            if (ReferenceEquals(grid, MovieGrid)) return RecommendedHeader;
-            if (ReferenceEquals(grid, TrendingMoviesGrid)) return TrendingMoviesHeader;
-            if (ReferenceEquals(grid, SeriesGrid)) return PopularSeriesHeader;
-            return null;
+            return (grid.Parent as StackPanel)?.Children.OfType<Button>().FirstOrDefault();
         }
 
-        /// <summary>
-        /// Get next section header.
-        /// </summary>
         private Button? GetNextSectionHeader(ListViewBase grid)
         {
-            if (ReferenceEquals(grid, ContinueWatchingGrid)) return RecommendedHeader;
-            if (ReferenceEquals(grid, MovieGrid))
-            {
-                if (TrendingMoviesShelf.Visibility == Visibility.Visible) return TrendingMoviesHeader;
-                if (PopularSeriesShelf.Visibility == Visibility.Visible) return PopularSeriesHeader;
-            }
-            if (ReferenceEquals(grid, TrendingMoviesGrid) && PopularSeriesShelf.Visibility == Visibility.Visible)
-                return PopularSeriesHeader;
-            return null;
+            if (ReferenceEquals(grid, ContinueWatchingGrid)) return FirstHomeHeader();
+            if (grid.Parent is not StackPanel shelf) return null;
+            var index = InstalledHomeShelves.Children.IndexOf(shelf);
+            return index >= 0 && index + 1 < InstalledHomeShelves.Children.Count &&
+                InstalledHomeShelves.Children[index + 1] is StackPanel next
+                ? next.Children.OfType<Button>().FirstOrDefault() : null;
         }
 
         /// <summary>
@@ -787,12 +879,12 @@ namespace Open_Stream
         /// </summary>
         private void UpdateHomeGridColumns(double width)
         {
-            foreach (var grid in new[] { MovieGrid, TrendingMoviesGrid, SeriesGrid })
-            {
-                var gridWidth = grid.ActualWidth > 0 ? grid.ActualWidth : width;
-                UpdateGridColumns(grid, gridWidth);
-                UpdateHomeShelfLayout(grid);
-            }
+            // Installed rows scroll horizontally and keep a consistent poster size.
+            foreach (var grid in InstalledHomeShelves.Children.OfType<StackPanel>()
+                         .SelectMany(shelf => shelf.Children.OfType<GridView>()))
+                for (var index = 0; index < grid.Items.Count; index++)
+                    if (grid.ContainerFromIndex(index) is DependencyObject container)
+                        FindPosterCard(container)?.SetCardWidth(Math.Clamp(width / 6, 160, 210));
         }
 
         /// <summary>
@@ -859,21 +951,18 @@ namespace Open_Stream
                 Grid.SetRow(button, compactSearch ? 1 : 0);
                 button.Margin = new Thickness(compactSearch ? 8 : 10, compactSearch ? 8 : 0, 0, 0);
             }
-            // Reflow category shortcuts into rows instead of shrinking their labels.
-            var categoryColumns = contentWidth >= 960 ? 6 : contentWidth >= 580 ? 3 : 2;
-            DiscoverCategoryGrid.RowSpacing = 10;
-            while (DiscoverCategoryGrid.RowDefinitions.Count < 3)
-                DiscoverCategoryGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            for (var index = 0; index < DiscoverCategoryGrid.ColumnDefinitions.Count; index++)
-                DiscoverCategoryGrid.ColumnDefinitions[index].Width = index < categoryColumns
-                    ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-            var categories = new[] { DiscoverAllCategoryButton, DiscoverMoviesCategoryButton, DiscoverSeriesCategoryButton,
-                DiscoverAnimeCategoryButton, DiscoverDocsCategoryButton, DiscoverKidsCategoryButton };
-            for (var index = 0; index < categories.Length; index++)
-            {
-                Grid.SetColumn(categories[index], index % categoryColumns);
-                Grid.SetRow(categories[index], index / categoryColumns);
-            }
+            // Stack catalogue filters on narrow screens for readable controller targets.
+            var compactFilters = contentWidth < 680;
+            DiscoverFilterGrid.ColumnSpacing = compactFilters ? 0 : 12;
+            Grid.SetColumn(DiscoverCatalogPicker, compactFilters ? 0 : 1);
+            Grid.SetRow(DiscoverCatalogPicker, compactFilters ? 1 : 0);
+            Grid.SetColumn(DiscoverGenrePicker, compactFilters ? 0 : 2);
+            Grid.SetRow(DiscoverGenrePicker, compactFilters ? 2 : 0);
+            Grid.SetRow(BrowseCatalogButton, compactFilters ? 3 : 1);
+            Grid.SetRow(DiscoverAddonsButton, compactFilters ? 4 : 1);
+            Grid.SetColumn(DiscoverAddonsButton, compactFilters ? 0 : 1);
+            while (DiscoverFilterGrid.RowDefinitions.Count < 5)
+                DiscoverFilterGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             // Stack setting labels and values in compact windows, retaining the same controls and bindings.
             var compactSettings = contentWidth < 720;
             StreamingSettingsGrid.ColumnSpacing = compactSettings ? 0 : 24;
@@ -893,12 +982,6 @@ namespace Open_Stream
             }
             while (StreamingSettingsGrid.RowDefinitions.Count > settingRows)
                 StreamingSettingsGrid.RowDefinitions.RemoveAt(StreamingSettingsGrid.RowDefinitions.Count - 1);
-            var stackCollections = contentWidth < 620;
-            DiscoverBrowseActions.RowSpacing = stackCollections ? 16 : 0;
-            Grid.SetColumnSpan(DiscoverMovieCollectionButton, stackCollections ? 2 : 1);
-            Grid.SetColumn(DiscoverSeriesCollectionButton, stackCollections ? 0 : 1);
-            Grid.SetColumnSpan(DiscoverSeriesCollectionButton, stackCollections ? 2 : 1);
-            Grid.SetRow(DiscoverSeriesCollectionButton, stackCollections ? 1 : 0);
             SearchKeyboardPanel.MaxHeight = Math.Max(90, Math.Min(260, height * 0.34));
 
             // The hero remains prominent without consuming the entire short window.
@@ -994,7 +1077,7 @@ namespace Open_Stream
         /// <summary>
         /// Retry home.
         /// </summary>
-        private async void RetryHome(object sender, RoutedEventArgs e) => await LoadHomeAsync();
+        private async void RetryHome(object sender, RoutedEventArgs e) => await LoadHomeAsync(force: true);
 
         /// <summary>
         /// Populate the native item collection directly to avoid marshaling a managed collection as ItemsSource.
@@ -1136,6 +1219,7 @@ namespace Open_Stream
                 AddonSaveStatus.Text = $"Saved {accepted.Count}: {string.Join(", ", accepted.Select(addon => addon.Name))}.";
                 UpdateAddonSummary();
                 RenderAddonCards();
+                InvalidateCatalogues();
                 DiagnosticsService.Current.Info("settings", $"Validated and saved {accepted.Count} stream add-ons");
             }
             catch (OperationCanceledException) { }
@@ -1519,9 +1603,19 @@ namespace Open_Stream
             RefreshContinueWatching();
         }
 
-        /// <summary>
-        /// Refresh account collections.
-        /// </summary>
+        /// <summary>Discard catalogue state when the installed providers change.</summary>
+        private void InvalidateCatalogues()
+        {
+            // Never retain catalogues from a removed add-on or a different profile.
+            _homeCatalogKey = null;
+            _filterKey = null;
+            _homeCatalogRequest?.Cancel();
+            _filterRequest?.Cancel();
+            _browseRequest?.Cancel();
+            if (HomePanel.Visibility == Visibility.Visible) _ = LoadHomeAsync();
+        }
+
+        /// <summary>Refresh account collections.</summary>
         private void RefreshAccountCollections()
         {
             UpdateAddonSummary();
@@ -1540,6 +1634,7 @@ namespace Open_Stream
 
             var addonCount = await AccountAddonSync.SyncAsync(_accountClient, _client, accountId, authKey, cancellationToken,
                 allowWrites: _canManageAccountAddons);
+            InvalidateCatalogues();
 
             AddonUrlsBox.Text = "";
             UpdateAddonSummary();
@@ -1585,7 +1680,7 @@ namespace Open_Stream
                 {
                     Text = "Your library and add-ons will sync after switching.",
                     FontSize = 17,
-                    Foreground = (Brush)Application.Current.Resources["MutedTextBrush"],
+                    Foreground = Services.ThemePalette.Brush("MutedTextBrush"),
                     TextWrapping = TextWrapping.Wrap
                 });
                 stack.Children.Add(new ScrollViewer
@@ -1609,8 +1704,8 @@ namespace Open_Stream
                     },
                     // Leave the modal's outer host unconstrained so its native overlay centers the panel.
                     Content = stack,
-                    Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 15, 24, 38)),
-                    BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 53, 72, 92)),
+                    Background = Services.ThemePalette.Brush("PanelBrush"),
+                    BorderBrush = Services.ThemePalette.Brush("SubtleBorderBrush"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(18),
                     PrimaryButtonStyle = (Style)Resources["ProfilePickerConfirmStyle"],
@@ -1646,7 +1741,7 @@ namespace Open_Stream
                         {
                             Text = "PIN required",
                             FontSize = 15,
-                            Foreground = (Brush)Application.Current.Resources["MutedTextBrush"],
+                            Foreground = Services.ThemePalette.Brush("MutedTextBrush"),
                             TextWrapping = TextWrapping.Wrap
                         });
                     }
@@ -1660,13 +1755,13 @@ namespace Open_Stream
                         Text = GetProfileInitials(profile.Name), FontSize = 23,
                         FontWeight = Windows.UI.Text.FontWeights.SemiBold,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                        Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 213, 244, 255))
+                        Foreground = Services.ThemePalette.Brush("AccentTextBrush")
                     };
                     choiceRow.Children.Add(new Border
                     {
                         Width = 60, Height = 60, CornerRadius = new CornerRadius(30),
                         VerticalAlignment = VerticalAlignment.Center,
-                        Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 36, 75, 99)),
+                        Background = Services.ThemePalette.Brush("AccentSoftBrush"),
                         Child = initials
                     });
                     Grid.SetColumn(labels, 1);
@@ -1762,7 +1857,7 @@ namespace Open_Stream
             SetAccountStatus("Signed out.", AccountStatus.Neutral);
             Shell?.SelectSection("Home");
             ShowPanel(HomePanel, "Home", "Pick up where you left off or find your next favourite");
-            if (MovieGrid.Items.Count + SeriesGrid.Items.Count == 0) await LoadHomeAsync();
+            await LoadHomeAsync();
         }
 
         /// <summary>
@@ -1773,7 +1868,7 @@ namespace Open_Stream
             RefreshContinueWatching();
             Shell?.SelectSection("Home");
             ShowPanel(HomePanel, "Home", "Pick up where you left off or find your next favourite");
-            if (MovieGrid.Items.Count + SeriesGrid.Items.Count == 0) await LoadHomeAsync();
+            await LoadHomeAsync();
         }
 
         /// <summary>
@@ -1782,78 +1877,164 @@ namespace Open_Stream
         private void ShowDiscover(object sender, RoutedEventArgs e)
         {
             Shell?.SelectSection("Discover");
-            ShowPanel(DiscoverPanel, "Discover", "Find your next movie or series");
+            ShowPanel(DiscoverPanel, "Discover", "Browse your installed catalogues by genre");
             SearchBox.Text = "";
-            DiscoverStatusText.Text = "Search for a title or browse a popular collection.";
             SetDiscoverResultsVisible(false);
-            SearchBox.Focus(FocusState.Programmatic);
+            DiscoverMoreButton.Visibility = Visibility.Collapsed;
+            _ = LoadDiscoverFiltersAsync();
         }
 
-        /// <summary>
-        /// Show movie catalog.
-        /// </summary>
-        private async void ShowMovieCatalog(object sender, RoutedEventArgs e) => await ShowCatalogAsync("movie");
-        /// <summary>
-        /// Show series catalog.
-        /// </summary>
-        private async void ShowSeriesCatalog(object sender, RoutedEventArgs e) => await ShowCatalogAsync("series");
-
-        /// <summary>
-        /// Show catalog asynchronously.
-        /// </summary>
-        private async Task ShowCatalogAsync(string type)
+        private Task LoadDiscoverFiltersAsync()
         {
-            ShowDiscover(this, new RoutedEventArgs());
-            SearchKeyboardPanel.Visibility = Visibility.Collapsed;
-            SetDiscoverResultsVisible(true);
-            SearchBox.Text = "";
-            var label = type == "movie" ? "Popular movies" : "Popular series";
-            BeginRequest("Loading " + label.ToLowerInvariant());
-            var request = _request!;
-            DiscoverGrid.Items.Clear();
-            DiscoverStatusText.Text = "Loading " + label.ToLowerInvariant() + "...";
+            var key = CatalogConfigurationKey();
+            if (_filterKey == key) return Task.CompletedTask;
+            if (_filterLoadingKey == key && _filterLoadTask is not null) return _filterLoadTask;
+            _filterRequest?.Cancel();
+            _filterLoadingKey = key;
+            return _filterLoadTask = LoadFiltersCoreAsync(key);
+        }
+
+        private async Task LoadFiltersCoreAsync(string key)
+        {
+            var request = new CancellationTokenSource();
+            _filterRequest = request;
+            DiscoverStatusText.Text = "Loading installed catalogues...";
             try
             {
-                var items = await _client.GetCatalogAsync(type, cancellationToken: request.Token);
+                var options = await GetInstalledCatalogsAsync(request.Token);
                 request.Token.ThrowIfCancellationRequested();
-                ReplaceItems(DiscoverGrid, items);
-                DiscoverStatusText.Text = items.Count == 0 ? "No titles yet. Try again in a moment." : label;
-                if (items.Count > 0) DiscoverGrid.Focus(FocusState.Programmatic);
+                if (key != CatalogConfigurationKey()) return;
+                _browseCatalogs = options;
+                _updatingFilters = true;
+                try
+                {
+                    var types = options.Select(o => o.Catalog.Type).Distinct().ToList();
+                    DiscoverTypePicker.ItemsSource = types;
+                    DiscoverTypePicker.SelectedIndex = types.Count > 0 ? 0 : -1;
+                    UpdateCatalogPicker();
+                    UpdateGenrePicker();
+                }
+                finally { _updatingFilters = false; }
+                _filterKey = options.Count > 0 ? key : null;
+                DiscoverStatusText.Text = options.Count > 0
+                    ? "Choose a catalogue and genre, then select Browse."
+                    : "No browseable catalogues found. Install an add-on or check its connection.";
             }
             catch (OperationCanceledException) { }
-            catch (Exception exception)
+            catch (Exception ex)
             {
-                DiagnosticsService.Current.Error("catalog", exception.Message);
-                DiscoverStatusText.Text = "We couldn't load these titles. Check your internet connection and try again.";
+                DiagnosticsService.Current.Warn("discover", "Catalogue discovery failed: " + ex.GetType().Name);
+                DiscoverStatusText.Text = "Couldn't load catalogues. Reopen Discover to retry.";
             }
-            finally { if (ReferenceEquals(_request, request)) EndRequest(); }
+            finally
+            {
+                if (ReferenceEquals(_filterRequest, request))
+                {
+                    _filterRequest = null;
+                    _filterLoadingKey = null;
+                    _filterLoadTask = null;
+                }
+                request.Dispose();
+            }
         }
 
-        /// <summary>
-        /// Discover category click.
-        /// </summary>
-        private async void DiscoverCategoryClick(object sender, RoutedEventArgs e)
+        private void UpdateCatalogPicker()
         {
-            if (sender is not Button button || button.Tag is not string category)
-                return;
+            var type = DiscoverTypePicker.SelectedItem as string;
+            var options = _browseCatalogs.Where(o => o.Catalog.Type == type).ToList();
+            DiscoverCatalogPicker.ItemsSource = options;
+            DiscoverCatalogPicker.SelectedIndex = options.Count > 0 ? 0 : -1;
+        }
 
-            switch (category)
+        private void UpdateGenrePicker()
+        {
+            var option = DiscoverCatalogPicker.SelectedItem as DiscoverCatalogOption;
+            var extra = option?.Catalog.Extra.FirstOrDefault(e => e.Name == "genre");
+            var genres = extra?.Options.Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>();
+            if (extra?.IsRequired != true) genres.Insert(0, "All genres");
+            DiscoverGenrePicker.ItemsSource = genres;
+            DiscoverGenrePicker.SelectedIndex = genres.Count > 0 ? 0 : -1;
+            DiscoverGenrePicker.IsEnabled = extra?.Options.Count > 0;
+            BrowseCatalogButton.IsEnabled = option is not null;
+        }
+
+        private void DiscoverTypeChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingFilters) return;
+            _updatingFilters = true;
+            try { UpdateCatalogPicker(); UpdateGenrePicker(); }
+            finally { _updatingFilters = false; }
+            ResetBrowseResults();
+        }
+
+        private void DiscoverCatalogChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_updatingFilters) return;
+            UpdateGenrePicker();
+            ResetBrowseResults();
+        }
+
+        private void ResetBrowseResults()
+        {
+            _browseRequest?.Cancel();
+            _activeBrowse = null;
+            DiscoverMoreButton.Visibility = Visibility.Collapsed;
+            SetDiscoverResultsVisible(false);
+        }
+
+        private async void BrowseSelectedCatalog(object sender, RoutedEventArgs e) => await BrowseCatalogAsync(false);
+        private async void BrowseMoreCatalog(object sender, RoutedEventArgs e) => await BrowseCatalogAsync(true);
+
+        private async Task BrowseCatalogAsync(bool append)
+        {
+            var option = append ? _activeBrowse : DiscoverCatalogPicker.SelectedItem as DiscoverCatalogOption;
+            if (option is null) return;
+            var genre = append ? _activeGenre : DiscoverGenrePicker.SelectedItem as string;
+            var extra = option.Catalog.Extra.FirstOrDefault(e => e.Name == "genre");
+            if (extra is null || extra.IsRequired == false && DiscoverGenrePicker.SelectedIndex == 0) genre = null;
+            _browseRequest?.Cancel();
+            var request = new CancellationTokenSource();
+            _browseRequest = request;
+            _request?.Cancel();
+            if (!append)
             {
-                case "all":
-                    ShowDiscover(this, new RoutedEventArgs());
-                    return;
-                case "movie":
-                    await ShowCatalogAsync("movie");
-                    return;
-                case "series":
-                    await ShowCatalogAsync("series");
-                    return;
-                default:
-                    SearchBox.Text = category;
-                    Search(this, new RoutedEventArgs());
-                    return;
+                _activeBrowse = option;
+                _activeGenre = genre;
+                _browseOffset = 0;
+                DiscoverGrid.Items.Clear();
+            }
+            SearchKeyboardPanel.Visibility = Visibility.Collapsed;
+            SetDiscoverResultsVisible(true);
+            DiscoverMoreButton.Visibility = Visibility.Collapsed;
+            DiscoverStatusText.Text = "Loading " + option.Label + "...";
+            try
+            {
+                var items = await _client.GetProviderCatalogAsync(option, genre, _browseOffset, request.Token);
+                request.Token.ThrowIfCancellationRequested();
+                var existing = DiscoverGrid.Items.OfType<MetaItem>().Select(i => (i.Type, i.Id)).ToHashSet();
+                var fresh = items.Where(i => existing.Add((i.Type, i.Id))).ToList();
+                foreach (var item in fresh) DiscoverGrid.Items.Add(item);
+                _browseOffset += items.Count;
+                _browseHasMore = fresh.Count > 0 && option.Catalog.Extra.Any(e => e.Name == "skip");
+                DiscoverMoreButton.Visibility = _browseHasMore ? Visibility.Visible : Visibility.Collapsed;
+                DiscoverStatusText.Text = DiscoverGrid.Items.Count == 0 ? "No titles found for this selection." :
+                    option.Label + (genre is null ? "" : " · " + genre);
+                if (!append && DiscoverGrid.Items.Count > 0) DiscoverGrid.Focus(FocusState.Programmatic);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                DiagnosticsService.Current.Warn("discover", "Catalogue request failed: " + ex.GetType().Name);
+                if (ReferenceEquals(_browseRequest, request))
+                    DiscoverStatusText.Text = "Couldn't load this catalogue. Try again or choose another.";
+            }
+            finally
+            {
+                if (ReferenceEquals(_browseRequest, request)) _browseRequest = null;
+                request.Dispose();
             }
         }
+
         /// <summary>
         /// Refresh the saved titles and their empty-state visibility from a single snapshot.
         /// </summary>
@@ -2174,6 +2355,7 @@ namespace Open_Stream
             _addonMetadata.Remove(addon.ManifestUrl);
             UpdateAddonSummary();
             AddonSummaryText.Text = $"Removed {addon.Name}.";
+            InvalidateCatalogues();
             AddonCards.Focus(FocusState.Programmatic);
         }
 
@@ -2213,6 +2395,7 @@ namespace Open_Stream
                 _addonMetadata.Remove(addon.ManifestUrl);
                 UpdateAddonSummary();
                 AddonSummaryText.Text = $"Removed {addon.Name}.";
+                InvalidateCatalogues();
             }
         }
 
@@ -2335,6 +2518,7 @@ namespace Open_Stream
             _focusedCard = null;
             if (!ReferenceEquals(panel, DiscoverPanel))
             {
+                _browseRequest?.Cancel();
                 _voiceRequest?.Cancel();
                 SearchKeyboardPanel.Visibility = Visibility.Collapsed;
                 SetDiscoverResultsVisible(_discoverHasResults);
@@ -2478,6 +2662,4 @@ namespace Open_Stream
         public BitmapImage? LogoSource { get; }
     }
 }
-
-
 

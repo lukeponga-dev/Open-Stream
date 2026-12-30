@@ -794,8 +794,8 @@ public sealed partial class PlayerPage : Page
             Padding = new Thickness(16, 8, 16, 8),
             FontSize = 17,
             FontWeight = selected ? Windows.UI.Text.FontWeights.Bold : Windows.UI.Text.FontWeights.SemiBold,
-            Background = selected ? new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 0, 175, 255))
-                : new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 35, 47, 64)),
+            Background = selected ? new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 173, 140, 255))
+                : new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, 48, 34, 63)),
             Foreground = selected ? new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.Black)
                 : new Windows.UI.Xaml.Media.SolidColorBrush(Windows.UI.Colors.White)
         };

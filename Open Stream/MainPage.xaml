@@ -23,8 +23,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Style x:Key="ProfileSurfaceStyle" TargetType="Border" BasedOn="{StaticResource SurfaceBorderStyle}">
                 <Setter Property="CornerRadius" Value="20" />
                 <Setter Property="Padding" Value="24" />
-                <Setter Property="Background" Value="#111B2B" />
-                <Setter Property="BorderBrush" Value="#304056" />
+                <Setter Property="Background" Value="{ThemeResource PanelBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource SubtleBorderBrush}" />
             </Style>
             <Style x:Key="ProfileActionStyle" TargetType="Button" BasedOn="{StaticResource TvButtonStyle}">
                 <Setter Property="MinHeight" Value="70" />
@@ -35,9 +35,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="FontSize" Value="19" />
             </Style>
             <Style x:Key="ProfilePrimaryActionStyle" TargetType="Button" BasedOn="{StaticResource ProfileActionStyle}">
-                <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                <Setter Property="Foreground" Value="#0A1421" />
+                <Setter Property="Background" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource OnAccentBrush}" />
             </Style>
             <Style x:Key="ProfileSectionTitleStyle" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="{StaticResource HeadingFont}" />
@@ -47,7 +47,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             </Style>
             <Style x:Key="ProfileLabelStyle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="15" />
-                <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+                <Setter Property="Foreground" Value="{ThemeResource MutedTextBrush}" />
                 <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
             <!-- Keep native radio selection and automation while making the whole profile card a focus target. -->
@@ -56,8 +56,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="MinHeight" Value="90" />
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
-                <Setter Property="FocusVisualPrimaryBrush" Value="White" />
-                <Setter Property="FocusVisualSecondaryBrush" Value="{StaticResource AccentBrush}" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource PrimaryTextBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource AccentBrush}" />
                 <Setter Property="FocusVisualPrimaryThickness" Value="3" />
                 <Setter Property="FocusVisualSecondaryThickness" Value="2" />
                 <Setter Property="FocusVisualMargin" Value="2" />
@@ -70,12 +70,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                         <VisualState x:Name="Normal" />
                                         <VisualState x:Name="PointerOver">
                                             <VisualState.Setters>
-                                                <Setter Target="ChoiceSurface.Background" Value="#22354A" />
+                                                <Setter Target="ChoiceSurface.Background" Value="{ThemeResource PanelHoverBrush}" />
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="Pressed">
                                             <VisualState.Setters>
-                                                <Setter Target="ChoiceSurface.Background" Value="#29465B" />
+                                                <Setter Target="ChoiceSurface.Background" Value="{ThemeResource ElevatedPanelBrush}" />
                                             </VisualState.Setters>
                                         </VisualState>
                                         <VisualState x:Name="Disabled">
@@ -88,7 +88,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                         <VisualState x:Name="Unchecked" />
                                         <VisualState x:Name="Checked">
                                             <VisualState.Setters>
-                                                <Setter Target="ChoiceSurface.BorderBrush" Value="#00B4FF" />
+                                                <Setter Target="ChoiceSurface.BorderBrush" Value="{ThemeResource AccentBrush}" />
                                                 <Setter Target="SelectedFill.Visibility" Value="Visible" />
                                                 <Setter Target="SelectionMark.Visibility" Value="Visible" />
                                             </VisualState.Setters>
@@ -96,10 +96,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                         <VisualState x:Name="Indeterminate" />
                                     </VisualStateGroup>
                                 </VisualStateManager.VisualStateGroups>
-                                <Border x:Name="ChoiceSurface" Background="#152234" BorderBrush="#35485C"
+                                <Border x:Name="ChoiceSurface" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}"
                                         BorderThickness="2" CornerRadius="14">
                                     <Grid>
-                                        <Border x:Name="SelectedFill" Background="#143349" CornerRadius="12" Visibility="Collapsed" />
+                                        <Border x:Name="SelectedFill" Background="{ThemeResource AccentSoftBrush}" CornerRadius="12" Visibility="Collapsed" />
                                         <Grid Padding="14,12" ColumnSpacing="12">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
@@ -109,7 +109,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                               ContentTemplate="{TemplateBinding ContentTemplate}"
                                                               HorizontalAlignment="Stretch" VerticalAlignment="Center" />
                                             <FontIcon x:Name="SelectionMark" Grid.Column="1" FontFamily="Segoe MDL2 Assets"
-                                                      Glyph="&#xE73E;" FontSize="22" Foreground="{StaticResource AccentBrush}"
+                                                      Glyph="&#xE73E;" FontSize="22" Foreground="{ThemeResource AccentBrush}"
                                                       VerticalAlignment="Center" Visibility="Collapsed" />
                                         </Grid>
                                     </Grid>
@@ -146,8 +146,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             </ItemsPanelTemplate>
             <Style x:Key="ContinueWatchingItemStyle" TargetType="GridViewItem">
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
-                <Setter Property="FocusVisualPrimaryBrush" Value="#00B4FF" />
-                <Setter Property="FocusVisualSecondaryBrush" Value="#00B4FF" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource AccentBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource AccentBrush}" />
                 <Setter Property="FocusVisualPrimaryThickness" Value="3" />
                 <Setter Property="FocusVisualSecondaryThickness" Value="2" />
                 <Setter Property="Padding" Value="0" />
@@ -155,29 +155,29 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             </Style>
             <DataTemplate x:Key="ContinueWatchingTemplate" x:DataType="models:MetaItem">
                 <Border Width="380" Height="126" Margin="0,6,18,10" Padding="10" CornerRadius="12"
-                Background="{StaticResource PanelBrush}" BorderBrush="#30465D" BorderThickness="1">
+                Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="94" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Border Width="94" Height="106" CornerRadius="8" Background="#202A38">
+                        <Border Width="94" Height="106" CornerRadius="8" Background="{ThemeResource ElevatedPanelBrush}">
                             <Image Loaded="ContinuePosterLoaded" DataContextChanged="ContinuePosterChanged" Stretch="UniformToFill" />
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="5">
                             <TextBlock Text="{x:Bind Name}" FontSize="19" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxLines="1" />
-                            <TextBlock Text="{x:Bind WatchProgress.RemainingText}" FontSize="15" Foreground="{StaticResource MutedTextBrush}" />
-                            <ProgressBar Height="7" Minimum="0" Maximum="100" Value="{x:Bind WatchProgress.Percent}" Foreground="#00B4FF" Background="#667080" />
-                            <TextBlock Text="Resume watching" FontSize="14" Foreground="{StaticResource AccentTextBrush}" />
+                            <TextBlock Text="{x:Bind WatchProgress.RemainingText}" FontSize="15" Foreground="{ThemeResource MutedTextBrush}" />
+                            <ProgressBar Height="7" Minimum="0" Maximum="100" Value="{x:Bind WatchProgress.Percent}" Foreground="{ThemeResource AccentBrush}" Background="#667080" />
+                            <TextBlock Text="Resume watching" FontSize="14" Foreground="{ThemeResource AccentTextBrush}" />
                         </StackPanel>
                     </Grid>
                 </Border>
             </DataTemplate>
             <DataTemplate x:Key="SkeletonTemplate">
                 <StackPanel Width="240" Padding="12,14,12,0" Spacing="18" Height="446" AutomationProperties.Name="Loading title">
-                    <Border Height="324" CornerRadius="14" Background="{StaticResource PanelHoverBrush}" />
-                    <Border Height="20" Width="160" HorizontalAlignment="Left" CornerRadius="5" Background="{StaticResource PanelBrush}" />
-                    <Border Height="14" Width="110" HorizontalAlignment="Left" CornerRadius="4" Background="{StaticResource PanelBrush}" />
+                    <Border Height="324" CornerRadius="14" Background="{ThemeResource PanelHoverBrush}" />
+                    <Border Height="20" Width="160" HorizontalAlignment="Left" CornerRadius="5" Background="{ThemeResource PanelBrush}" />
+                    <Border Height="14" Width="110" HorizontalAlignment="Left" CornerRadius="4" Background="{ThemeResource PanelBrush}" />
                 </StackPanel>
             </DataTemplate>
             <Style x:Key="AddonCardItemStyle" TargetType="ListViewItem">
@@ -185,17 +185,17 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 <Setter Property="Margin" Value="0" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="VerticalContentAlignment" Value="Stretch" />
-                <Setter Property="Foreground" Value="#F4F7FB" />
+                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
                 <Setter Property="UseSystemFocusVisuals" Value="True" />
-                <Setter Property="FocusVisualPrimaryBrush" Value="White" />
-                <Setter Property="FocusVisualSecondaryBrush" Value="#00B4FF" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource PrimaryTextBrush}" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource AccentBrush}" />
                 <Setter Property="FocusVisualPrimaryThickness" Value="4" />
                 <Setter Property="FocusVisualSecondaryThickness" Value="3" />
             </Style>
         </Page.Resources>
 
         <Grid x:Name="LayoutRoot" XYFocusKeyboardNavigation="Enabled" KeyDown="MainPageKeyDown" SizeChanged="ViewportSizeChanged">
-            <Grid x:Name="ContentSurface" Background="{StaticResource HomeSurfaceBrush}" Padding="36,8,36,10">
+            <Grid x:Name="ContentSurface" Background="{ThemeResource HomeSurfaceBrush}" Padding="36,8,36,10">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
@@ -214,7 +214,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     <StackPanel x:Name="HeaderText" Grid.Row="1" Spacing="6" Margin="0,0,24,0">
 
                         <TextBlock x:Name="PageTitle" Text="Discover something great to watch today" FontFamily="{StaticResource HeadingFont}" FontSize="34" LineHeight="52" CharacterSpacing="-20" FontWeight="Bold" TextWrapping="Wrap" />
-                        <TextBlock x:Name="PageSubtitle" Text="Pick up where you left off or find your next favourite" FontSize="16" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                        <TextBlock x:Name="PageSubtitle" Text="Pick up where you left off or find your next favourite" FontSize="16" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
                     </StackPanel>
                     <StackPanel x:Name="HeaderActions" Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Top">
                         <ProgressRing x:Name="BusyIndicator" Width="28" Height="28" IsActive="False" />
@@ -233,7 +233,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         <Button x:Name="AccountButton" Visibility="Collapsed" Style="{StaticResource HomeHeaderButtonStyle}" Click="ShowAccount">
                             <Grid>
                                 <TextBlock x:Name="AccountNavLabel" Text="Login" Margin="0,0,28,0" VerticalAlignment="Center" />
-                                <Border x:Name="ProfileInitialBadge" Width="23" Height="23" CornerRadius="12" HorizontalAlignment="Right" Background="{StaticResource AccentBrush}" Visibility="Collapsed">
+                                <Border x:Name="ProfileInitialBadge" Width="23" Height="23" CornerRadius="12" HorizontalAlignment="Right" Background="{ThemeResource AccentBrush}" Visibility="Collapsed">
                                     <TextBlock x:Name="ProfileInitialText" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" />
                                 </Border>
                             </Grid>
@@ -253,7 +253,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock x:Name="HomeConnectionText" Text="Playback server offline"
-                                       FontSize="20" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource MutedTextBrush}" Margin="0,0,16,0" />
+                                       FontSize="20" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource MutedTextBrush}" Margin="0,0,16,0" />
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                     <Button Content="Details" Style="{StaticResource HeaderButtonStyle}" Click="ShowConnectionDetails" />
                                     <Button x:Name="HomeReconnectButton" Content="Reconnect" Style="{StaticResource HeaderButtonStyle}" Click="ReconnectServer" />
@@ -263,16 +263,16 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         <Grid Grid.Row="1">
                             <ScrollViewer x:Name="HomeShelves" XYFocusKeyboardNavigation="Enabled" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" Visibility="Collapsed">
                                 <StackPanel Spacing="14">
-                                    <Border x:Name="FeaturedHero" Height="285" CornerRadius="20" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1">
+                                    <Border x:Name="FeaturedHero" Height="285" CornerRadius="20" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
                                         <Grid>
                                             <Image x:Name="FeaturedArtwork" Stretch="UniformToFill" Opacity="0.96" />
                                             <Rectangle>
                                                 <Rectangle.Fill>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#F20B111C" Offset="0" />
-                                                        <GradientStop Color="#D90B111C" Offset="0.32" />
-                                                        <GradientStop Color="#400B111C" Offset="0.66" />
-                                                        <GradientStop Color="#100B111C" Offset="1" />
+                                                        <GradientStop Color="#F21C102B" Offset="0" />
+                                                        <GradientStop Color="#D91C102B" Offset="0.32" />
+                                                        <GradientStop Color="#401C102B" Offset="0.66" />
+                                                        <GradientStop Color="#101C102B" Offset="1" />
                                                     </LinearGradientBrush>
                                                 </Rectangle.Fill>
                                             </Rectangle>
@@ -282,7 +282,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
                                                 <StackPanel HorizontalAlignment="Left" MaxWidth="610" Spacing="6">
-                                                    <TextBlock x:Name="FeaturedLabel" Text="Featured" FontSize="14" Foreground="{StaticResource AccentTextBrush}" FontWeight="SemiBold" />
+                                                    <TextBlock x:Name="FeaturedLabel" Text="Featured" FontSize="14" Foreground="#D7C5FF" FontWeight="SemiBold" />
                                                     <TextBlock x:Name="FeaturedTitleText" Text="{x:Bind ViewModel.Home.Title, Mode=OneWay}"
                                                                FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="Bold" Foreground="#F5F8FC"
                                                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
@@ -332,39 +332,13 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                               ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollMode="Enabled"
                                               ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" />
                                     </StackPanel>
-                                    <StackPanel>
-                                        <Grid Margin="0,0,12,0">
-                                            <Button x:Name="RecommendedHeader" Content="Discover" Style="{StaticResource HomeSectionHeaderButtonStyle}" Click="ShowMovieCatalog" HorizontalAlignment="Left" />
-                                        </Grid>
-                                        <GridView x:Name="MovieGrid"  XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
-                                              IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
-                                              ItemsPanel="{StaticResource HomeGridItemsPanel}" ItemTemplate="{StaticResource PosterTemplate}"
-                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
-                                              ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" />
-                                    </StackPanel>
-                                    <StackPanel x:Name="TrendingMoviesShelf">
-                                        <Button x:Name="TrendingMoviesHeader" Content="Trending" Style="{StaticResource HomeSectionHeaderButtonStyle}" Click="ShowMovieCatalog" HorizontalAlignment="Left" />
-                                        <GridView x:Name="TrendingMoviesGrid"  XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
-                                              IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
-                                              ItemsPanel="{StaticResource HomeGridItemsPanel}" ItemTemplate="{StaticResource PosterTemplate}"
-                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
-                                              ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" />
-                                    </StackPanel>
-                                    <StackPanel x:Name="PopularSeriesShelf" Visibility="Collapsed">
-                                        <Grid Margin="0,0,12,0">
-                                            <Button x:Name="PopularSeriesHeader" Content="Popular Series" Style="{StaticResource HomeSectionHeaderButtonStyle}" Click="ShowSeriesCatalog" HorizontalAlignment="Left" />
-                                        </Grid>
-                                        <GridView x:Name="SeriesGrid"  XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
-                                              IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
-                                              ItemsPanel="{StaticResource HomeGridItemsPanel}" ItemTemplate="{StaticResource PosterTemplate}"
-                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollMode="Disabled"
-                                              ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" />
-                                    </StackPanel>
+                                    <!-- Installed add-on catalogues are added in their configured order. -->
+                                    <StackPanel x:Name="InstalledHomeShelves" Spacing="14" />
                                 </StackPanel>
                             </ScrollViewer>
                             <ScrollViewer x:Name="HomeLoadingPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="14">
-                                    <TextBlock Text="Finding something good to watch..." FontSize="18" Foreground="{StaticResource MutedTextBrush}" />
+                                    <TextBlock Text="Finding something good to watch..." FontSize="18" Foreground="{ThemeResource MutedTextBrush}" />
                                     <StackPanel>
                                         <TextBlock Text="Popular movies" Style="{StaticResource SectionTitleStyle}" />
                                         <ItemsControl x:Name="MovieSkeletons" ItemTemplate="{StaticResource SkeletonTemplate}">
@@ -389,8 +363,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             </ScrollViewer>
                             <StackPanel x:Name="HomeUnavailablePanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="18" MaxWidth="660">
                                 <TextBlock x:Name="HomeStateTitle" Text="We couldn't load your movies and series" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <TextBlock x:Name="HomeStateText" Text="Check your internet connection, then try again." FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                <TextBlock x:Name="HomeStateText" Text="Check your internet connection, then try again." FontSize="18" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
                                 <Button Content="Try again" Style="{StaticResource PrimaryButtonStyle}" Click="RetryHome" />
+                                <Button Content="Manage add-ons" Click="ShowAddons" />
                             </StackPanel>
                         </Grid>
                     </Grid>
@@ -399,7 +374,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
                         <Grid x:Name="SearchInputGrid">
                             <Grid.RowDefinitions>
@@ -426,102 +403,42 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <StackPanel x:Name="KeyboardRows" Spacing="6" />
                             </ScrollViewer>
                         </Border>
-                        <TextBlock x:Name="DiscoverStatusText" Grid.Row="2" Text="Find something great to watch. Search a title or explore a collection below." FontSize="18" Margin="0,12,0,10" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
-                        <ScrollViewer x:Name="DiscoverSuggestions" Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled">
-                            <StackPanel Spacing="22" Margin="0,10,0,18">
-                                <Border BorderBrush="{StaticResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="18" Padding="26">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#0B1120" Offset="0" /><GradientStop Color="#12304B" Offset="1" /></LinearGradientBrush>
-                                    </Border.Background>
-                                    <Grid ColumnSpacing="24">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel VerticalAlignment="Center" Spacing="8">
-                                            <TextBlock Text="DISCOVER SOMETHING NEW" FontSize="14" FontWeight="Bold" CharacterSpacing="150" Foreground="{StaticResource SecondaryBrush}" />
-                                            <TextBlock Text="Your next favourite starts here." FontSize="30" FontWeight="Bold" TextWrapping="Wrap" />
-                                            <TextBlock Text="Explore films and series from the catalogues provided by your installed add-ons." FontSize="18" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" MaxWidth="760" />
-                                        </StackPanel>
-                                        <Border Grid.Column="1" Width="104" Height="104" CornerRadius="18" Background="{StaticResource AccentSoftBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" VerticalAlignment="Center">
-                                            <FontIcon Glyph="&#xE768;" FontSize="46" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Border>
-                                    </Grid>
-                                </Border>
-                                <StackPanel Spacing="12">
-                                    <TextBlock Text="Browse by category" FontSize="24" FontWeight="SemiBold" />
-                                    <Grid x:Name="DiscoverCategoryGrid" ColumnSpacing="10">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button x:Name="DiscoverAllCategoryButton" Grid.Column="0" Tag="all" Content="All titles" MinHeight="58" Style="{StaticResource PrimaryButtonStyle}" Click="DiscoverCategoryClick" />
-                                        <Button x:Name="DiscoverMoviesCategoryButton" Grid.Column="1" Tag="movie" Content="Movies" MinHeight="58" Style="{StaticResource TvButtonStyle}" Click="DiscoverCategoryClick" />
-                                        <Button x:Name="DiscoverSeriesCategoryButton" Grid.Column="2" Tag="series" Content="TV shows" MinHeight="58" Style="{StaticResource TvButtonStyle}" Click="DiscoverCategoryClick" />
-                                        <Button x:Name="DiscoverAnimeCategoryButton" Grid.Column="3" Tag="Anime" Content="Anime" MinHeight="58" Style="{StaticResource TvButtonStyle}" Click="DiscoverCategoryClick" />
-                                        <Button x:Name="DiscoverDocsCategoryButton" Grid.Column="4" Tag="Documentaries" Content="Documentaries" MinHeight="58" Style="{StaticResource TvButtonStyle}" Click="DiscoverCategoryClick" />
-                                        <Button x:Name="DiscoverKidsCategoryButton" Grid.Column="5" Tag="Kids" Content="Kids" MinHeight="58" Style="{StaticResource TvButtonStyle}" Click="DiscoverCategoryClick" />
-                                    </Grid>
-                                </StackPanel>
-                                <StackPanel Spacing="12">
-                                    <TextBlock Text="Popular collections" FontSize="24" FontWeight="SemiBold" />
-                                    <Grid x:Name="DiscoverBrowseActions" ColumnSpacing="16">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <Button x:Name="DiscoverMovieCollectionButton" HorizontalAlignment="Stretch" MinHeight="126" HorizontalContentAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowMovieCatalog">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center" Spacing="6">
-                                                    <TextBlock Text="POPULAR MOVIES" FontSize="13" FontWeight="Bold" Foreground="{StaticResource SecondaryBrush}" />
-                                                    <TextBlock Text="Trending films" FontSize="23" TextWrapping="Wrap" FontWeight="Bold" />
-                                                    <TextBlock Text="Explore the most-watched movies" FontSize="16" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
-                                                </StackPanel>
-                                                <FontIcon Grid.Column="1" Glyph="&#xE768;" FontSize="28" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="16,0,8,0" />
-                                            </Grid>
-                                        </Button>
-                                        <Button x:Name="DiscoverSeriesCollectionButton" Grid.Column="1" HorizontalAlignment="Stretch" MinHeight="126" HorizontalContentAlignment="Stretch" Style="{StaticResource TvButtonStyle}" Click="ShowSeriesCatalog">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel VerticalAlignment="Center" Spacing="6">
-                                                    <TextBlock Text="POPULAR SERIES" FontSize="13" FontWeight="Bold" Foreground="{StaticResource SecondaryBrush}" />
-                                                    <TextBlock Text="Binge-worthy shows" FontSize="23" TextWrapping="Wrap" FontWeight="Bold" />
-                                                    <TextBlock Text="Find your next series to follow" FontSize="16" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
-                                                </StackPanel>
-                                                <FontIcon Grid.Column="1" Glyph="&#xE768;" FontSize="28" Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="16,0,8,0" />
-                                            </Grid>
-                                        </Button>
-                                    </Grid>
-                                </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
-                        <GridView x:Name="DiscoverGrid" Grid.Row="3" SizeChanged="CatalogSizeChanged" ItemsPanel="{StaticResource HomeGridItemsPanel}" Visibility="Collapsed" IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None" ContainerContentChanging="PosterContainerChanging" ItemTemplate="{StaticResource PosterTemplate}" />
+                        <!-- Browse only catalogues and genres declared by installed add-ons. -->
+                        <Grid x:Name="DiscoverFilterGrid" Grid.Row="2" ColumnSpacing="12" RowSpacing="10" Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ComboBox x:Name="DiscoverTypePicker" HorizontalAlignment="Stretch" Header="Media type" SelectionChanged="DiscoverTypeChanged" />
+                            <ComboBox x:Name="DiscoverCatalogPicker" Grid.Column="1" HorizontalAlignment="Stretch" Header="Catalogue" DisplayMemberPath="Label" SelectionChanged="DiscoverCatalogChanged" />
+                            <ComboBox x:Name="DiscoverGenrePicker" Grid.Column="2" HorizontalAlignment="Stretch" Header="Genre" />
+                            <Button x:Name="BrowseCatalogButton" Grid.Row="1" Content="Browse" Style="{StaticResource PrimaryButtonStyle}" Click="BrowseSelectedCatalog" />
+                            <Button x:Name="DiscoverAddonsButton" Grid.Row="1" Grid.Column="1" Content="Manage add-ons" Click="ShowAddons" />
+                        </Grid>
+                        <TextBlock x:Name="DiscoverStatusText" Grid.Row="3" Text="Find something great to watch. Search a title or explore a collection below." FontSize="18" Margin="0,12,0,10" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
+                        <StackPanel x:Name="DiscoverSuggestions" Grid.Row="4" Spacing="12" VerticalAlignment="Top" Margin="0,16,0,0">
+                            <TextBlock Text="Explore installed catalogues" FontSize="24" FontWeight="SemiBold" />
+                            <TextBlock Text="Choose a media type, catalogue and available genre, then select Browse." TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
+                        </StackPanel>
+                        <GridView x:Name="DiscoverGrid" Grid.Row="4" SizeChanged="CatalogSizeChanged" ItemsPanel="{StaticResource HomeGridItemsPanel}" Visibility="Collapsed" IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None" ContainerContentChanging="PosterContainerChanging" ItemTemplate="{StaticResource PosterTemplate}" />
+                        <Button x:Name="DiscoverMoreButton" Grid.Row="5" Content="Load more" Visibility="Collapsed" Click="BrowseMoreCatalog" />
                     </Grid>
                     <Grid x:Name="LibraryPanel" Visibility="Collapsed">
                         <StackPanel VerticalAlignment="Top" Margin="0,0,0,16">
                             <TextBlock Text="Local library" FontSize="20" FontWeight="SemiBold" />
                             <TextBlock Text="Your saved movies and series"
-                                   Foreground="{StaticResource MutedTextBrush}" FontSize="18" />
+                                   Foreground="{ThemeResource MutedTextBrush}" FontSize="18" />
                         </StackPanel>
                         <GridView x:Name="LibraryGrid" SizeChanged="CatalogSizeChanged" ItemsPanel="{StaticResource HomeGridItemsPanel}" ContainerContentChanging="PosterContainerChanging" Margin="0,58,0,0" IsItemClickEnabled="True" ItemClick="OpenItem"
                               SelectionMode="None" ItemTemplate="{StaticResource PosterTemplate}" />
                         <TextBlock x:Name="EmptyLibraryText" Text="Your library is empty. Open a title and choose Add to library." TextWrapping="Wrap" Visibility="{x:Bind ViewModel.Library.EmptyVisibility, Mode=OneWay}"
-                               FontSize="22" Foreground="{StaticResource MutedTextBrush}"
+                               FontSize="22" Foreground="{ThemeResource MutedTextBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Grid>
 
@@ -534,7 +451,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                  Text="https://open-stream-certification.vercel.app/media/BigBuckBunny_320x180.mp4" />
                             <Button Content="Play direct stream" Style="{StaticResource PrimaryButtonStyle}"
                                 Width="260" Click="PlayDirectUrl" />
-                            <Border Background="{StaticResource PanelBrush}" CornerRadius="10" Padding="22" Margin="0,18,0,0">
+                            <Border Background="{ThemeResource PanelBrush}" CornerRadius="10" Padding="22" Margin="0,18,0,0">
                                 <StackPanel Spacing="10">
                                     <TextBlock Text="This path measures" FontSize="22" FontWeight="SemiBold" />
                                     <TextBlock Text="- Media open time and failures&#x0a;- Buffering transitions&#x0a;- Playback end and interruption&#x0a;- App memory usage"
@@ -558,7 +475,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <TextBlock Text="Add-ons" FontFamily="{StaticResource HeadingFont}" FontSize="44"
                                        FontWeight="Bold" />
                                 <TextBlock x:Name="AddonCountText" VerticalAlignment="Center"
-                                       Foreground="{StaticResource MutedTextBrush}" FontSize="21"
+                                       Foreground="{ThemeResource MutedTextBrush}" FontSize="21"
                                        FontWeight="SemiBold" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
@@ -573,23 +490,23 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
 
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Spacing="10">
-                                <Border x:Name="AddProviderForm" Visibility="Collapsed" Background="#101A28"
-                                    BorderBrush="#34465C" BorderThickness="1" CornerRadius="14" Padding="20">
+                                <Border x:Name="AddProviderForm" Visibility="Collapsed" Background="{ThemeResource PanelBrush}"
+                                    BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20">
                                     <StackPanel Spacing="12">
                                         <TextBlock Text="Import stream or subtitle add-on manifest" FontSize="23" FontWeight="SemiBold" />
                                         <TextBlock Text="Paste compatible add-on manifest URLs. Providers are validated before they are saved."
-                                               FontSize="16" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                               FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
                                         <TextBox x:Name="AddonUrlsBox" Header="Manifest URLs" PlaceholderText="https://example.com/manifest.json"
                                              AcceptsReturn="True" TextWrapping="Wrap" Height="130" />
                                         <StackPanel x:Name="AddonImportActions" Orientation="Horizontal" Spacing="12">
                                             <Button x:Name="SaveProvidersButton" Content="Import providers" Style="{StaticResource PrimaryButtonStyle}" Click="SaveAddons" />
                                             <Button x:Name="SyncProvidersButton" Content="Sync from Stremio account" Style="{StaticResource TvButtonStyle}" Click="ShowAccount" />
                                         </StackPanel>
-                                        <TextBlock x:Name="AddonSaveStatus" FontSize="16" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="AddonSaveStatus" FontSize="16" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
                                     </StackPanel>
                                 </Border>
 
-                                <TextBlock x:Name="AddonSummaryText" FontSize="14" Foreground="{StaticResource MutedTextBrush}"
+                                <TextBlock x:Name="AddonSummaryText" FontSize="14" Foreground="{ThemeResource MutedTextBrush}"
                                        TextWrapping="Wrap" Margin="2,0,0,0" />
                                 <ListView x:Name="AddonCards" IsItemClickEnabled="True" ItemClick="AddonTileClicked"
                                       SelectionMode="None" Background="Transparent" BorderThickness="0"
@@ -604,7 +521,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     </ListView.ItemsPanel>
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="local:AddonCardView">
-                                            <Border Background="#111C2A" BorderBrush="#30445B" BorderThickness="1"
+                                            <Border Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1"
                                                 CornerRadius="14" Padding="14,10" Margin="0,0,0,7" MinHeight="88">
                                                 <Grid ColumnSpacing="16">
                                                     <Grid.ColumnDefinitions>
@@ -613,24 +530,24 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                         <ColumnDefinition Width="Auto" />
                                                         <ColumnDefinition Width="54" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="62" Height="62" Background="#17283B"
-                                                        BorderBrush="#38516D" BorderThickness="1" CornerRadius="12"
+                                                    <Border Width="62" Height="62" Background="{ThemeResource ElevatedPanelBrush}"
+                                                        BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="12"
                                                         VerticalAlignment="Center">
                                                         <Grid>
                                                             <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE7FC;"
-                                                                  FontSize="26" Foreground="#8CCFFF"
+                                                                  FontSize="26" Foreground="{ThemeResource AccentTextBrush}"
                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                             <Image Source="{x:Bind LogoSource}" Stretch="Uniform" Margin="6" />
                                                         </Grid>
                                                     </Border>
                                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                                                         <TextBlock Text="{x:Bind Name}" FontSize="21" FontWeight="Bold"
-                                                               Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                                               Foreground="{ThemeResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                         <TextBlock Text="{x:Bind Description}" FontSize="14"
-                                                               Foreground="#B8CBE1" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{ThemeResource MutedTextBrush}" TextTrimming="CharacterEllipsis"
                                                                MaxLines="2" />
                                                         <TextBlock Text="{x:Bind CategoryLine}" FontSize="12"
-                                                               Foreground="#819BB6" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{ThemeResource MutedTextBrush}" TextTrimming="CharacterEllipsis"
                                                                MaxLines="1" />
                                                     </StackPanel>
                                                     <Border Grid.Column="2" Background="{x:Bind StatusBackground}"
@@ -643,7 +560,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                     <Button Grid.Column="3" Content="•••" Tag="{x:Bind}"
                                                         Visibility="{x:Bind RemoveVisibility}"
                                                         Style="{StaticResource AddonCardActionStyle}"
-                                                        BorderBrush="#53657B" BorderThickness="1"
+                                                        BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1"
                                                         Padding="8,8" MinWidth="50" MinHeight="46"
                                                         AutomationProperties.Name="More options and remove provider"
                                                         Click="RemoveAddonCard" VerticalAlignment="Center" />
@@ -653,7 +570,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     </ListView.ItemTemplate>
                                 </ListView>
                                 <TextBlock x:Name="AddonEmptyDetail" Visibility="Collapsed" FontSize="17"
-                                       Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                       Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
@@ -716,7 +633,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <StackPanel Spacing="14">
                                     <TextBlock Text="Torrent playback" FontSize="24" FontWeight="SemiBold" />
                                     <TextBlock Text="Play directly on this device without a laptop. Torrent peers can see your IP address and receive pieces while you watch. Use a remote server below if you prefer."
-                                           FontSize="18" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                                           FontSize="18" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
                                     <Button Content="Play on this device" Style="{StaticResource PrimaryButtonStyle}" Click="UseDevicePlayback" />
                                     <TextBox x:Name="StreamingServiceUrlBox" Header="Streaming service URL"
                                          PlaceholderText="https://your-service.example/" />
@@ -726,7 +643,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                         <Button Content="Forget server" Style="{StaticResource TvButtonStyle}" Click="DisconnectServer" />
                                     </StackPanel>
                                     <TextBlock x:Name="StreamingServiceStatus" FontSize="18"
-                                           Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                           Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -747,7 +664,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                             <TextBlock Text="Sign in to Stremio" FontFamily="{StaticResource HeadingFont}"
                                                        FontSize="32" FontWeight="SemiBold" TextWrapping="Wrap" />
                                             <TextBlock Text="Use your existing account to sync your library, add-ons and profiles."
-                                                       FontSize="18" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                                       FontSize="18" Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <StackPanel Spacing="13">
                                             <TextBox x:Name="AccountEmailBox" Header="Email address" InputScope="EmailSmtpAddress" />
@@ -761,9 +678,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Height="1" VerticalAlignment="Center" Background="{StaticResource SubtleBorderBrush}" />
+                                            <Border Height="1" VerticalAlignment="Center" Background="{ThemeResource SubtleBorderBrush}" />
                                             <TextBlock Grid.Column="1" Text="or" Style="{StaticResource ProfileLabelStyle}" />
-                                            <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{StaticResource SubtleBorderBrush}" />
+                                            <Border Grid.Column="2" Height="1" VerticalAlignment="Center" Background="{ThemeResource SubtleBorderBrush}" />
                                         </Grid>
                                         <Button Content="Continue with Facebook" Style="{StaticResource ProfileActionStyle}"
                                                 HorizontalContentAlignment="Center" Click="SignInWithFacebook" />
@@ -788,9 +705,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     <Border x:Name="ProfileDetailsPanel" Grid.Row="0" Grid.Column="0" Style="{StaticResource ProfileSurfaceStyle}" Padding="28">
                                         <Border.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                <GradientStop Color="#193249" Offset="0" />
-                                                <GradientStop Color="#142236" Offset="0.45" />
-                                                <GradientStop Color="#101927" Offset="1" />
+                                                <GradientStop Color="{ThemeResource HomeStartColor}" Offset="0" />
+                                                <GradientStop Color="{ThemeResource HomeEndColor}" Offset="0.45" />
+                                                <GradientStop Color="{ThemeResource HomeEndColor}" Offset="1" />
                                             </LinearGradientBrush>
                                         </Border.Background>
                                         <StackPanel Spacing="20">
@@ -800,17 +717,17 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <Border Width="76" Height="76" CornerRadius="38" VerticalAlignment="Center"
-                                                        Background="#244B63" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2">
+                                                        Background="{ThemeResource AccentSoftBrush}" BorderBrush="{ThemeResource AccentBrush}" BorderThickness="2">
                                                     <TextBlock x:Name="ProfileAvatarInitialText" FontFamily="{StaticResource HeadingFont}"
-                                                               FontSize="28" FontWeight="SemiBold" Foreground="#E1F6FF"
+                                                               FontSize="28" FontWeight="SemiBold" Foreground="{ThemeResource PrimaryTextBrush}"
                                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <StackPanel Grid.Column="1" Spacing="5" VerticalAlignment="Center">
                                                     <TextBlock x:Name="ProfileNameText" FontFamily="{StaticResource HeadingFont}"
                                                                FontSize="32" FontWeight="Bold" TextWrapping="Wrap" />
                                                     <StackPanel Orientation="Horizontal" Spacing="7">
-                                                        <Ellipse Width="8" Height="8" Fill="{StaticResource SecondaryBrush}" VerticalAlignment="Center" />
-                                                        <TextBlock Text="Active profile" FontSize="15" Foreground="#8DEBDF" />
+                                                        <Ellipse Width="8" Height="8" Fill="{ThemeResource SecondaryBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="Active profile" FontSize="15" Foreground="{ThemeResource AccentTextBrush}" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Grid>
@@ -818,25 +735,25 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                 <TextBlock Text="Stremio account" Style="{StaticResource ProfileLabelStyle}" />
                                                 <TextBlock x:Name="ProfileEmailText" FontSize="18" TextWrapping="Wrap" />
                                             </StackPanel>
-                                            <Border Height="1" Background="{StaticResource SubtleBorderBrush}" />
+                                            <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
                                             <Grid ColumnSpacing="14">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto" />
                                                     <ColumnDefinition Width="*" />
                                                 </Grid.ColumnDefinitions>
                                                 <TextBlock x:Name="ProfileAddonCountText" FontFamily="{StaticResource HeadingFont}"
-                                                           FontSize="42" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
+                                                           FontSize="42" FontWeight="SemiBold" Foreground="{ThemeResource AccentBrush}"
                                                            VerticalAlignment="Center" />
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                                                     <TextBlock Text="Synced media add-ons" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                     <TextBlock x:Name="ProfilePermissionText" Style="{StaticResource ProfileLabelStyle}" />
                                                 </StackPanel>
                                             </Grid>
-                                            <Border Height="1" Background="{StaticResource SubtleBorderBrush}" />
+                                            <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" />
                                             <StackPanel Spacing="4">
                                                 <TextBlock Text="Profile ID" Style="{StaticResource ProfileLabelStyle}" />
                                                 <TextBlock x:Name="ProfileIdText" FontSize="15" TextWrapping="Wrap"
-                                                           Foreground="{StaticResource MutedTextBrush}" />
+                                                           Foreground="{ThemeResource MutedTextBrush}" />
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -851,7 +768,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE77B;" FontSize="24"
-                                                              Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                                                              Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
                                                     <StackPanel Grid.Column="1" Spacing="3">
                                                         <TextBlock Text="Switch profile" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                         <TextBlock Text="Choose another Stremio profile" Style="{StaticResource ProfileLabelStyle}" />
@@ -866,7 +783,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                         <ColumnDefinition Width="*" />
                                                     </Grid.ColumnDefinitions>
                                                     <FontIcon FontFamily="Segoe MDL2 Assets" Glyph="&#xE72C;" FontSize="24"
-                                                              Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                                                              Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
                                                     <StackPanel Grid.Column="1" Spacing="3">
                                                         <TextBlock Text="Sync account" FontSize="20" FontWeight="SemiBold" />
                                                         <TextBlock Text="Refresh your add-ons and library" Style="{StaticResource ProfileLabelStyle}" />
@@ -874,7 +791,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                 </Grid>
                                             </Button>
                                             <!-- Separate destructive account actions from everyday controller shortcuts. -->
-                                            <Border Height="1" Background="{StaticResource SubtleBorderBrush}" Margin="0,4,0,0" />
+                                            <Border Height="1" Background="{ThemeResource SubtleBorderBrush}" Margin="0,4,0,0" />
                                             <Button Style="{StaticResource ProfileActionStyle}" Click="SignOut"
                                                     AutomationProperties.Name="Sign out">
                                                 <Grid ColumnSpacing="14">
@@ -892,10 +809,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     </Border>
                                 </Grid>
                             </StackPanel>
-                            <Border Grid.Row="1" x:Name="AccountStatusBanner" Background="{StaticResource PanelBrush}"
+                            <Border Grid.Row="1" x:Name="AccountStatusBanner" Background="{ThemeResource PanelBrush}"
                                     MaxWidth="580" HorizontalAlignment="Stretch" CornerRadius="12" Padding="18,14" Margin="0,18,0,0">
                                 <TextBlock x:Name="AccountStatusText" Text="Not signed in" FontSize="18"
-                                           Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+                                           Foreground="{ThemeResource MutedTextBrush}" TextWrapping="Wrap" />
                             </Border>
                         </Grid>
                     </ScrollViewer>
@@ -904,10 +821,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         <StackPanel Spacing="14">
                             <TextBlock Text="Display and accessibility" Style="{StaticResource SectionTitleStyle}" />
                             <ToggleSwitch x:Name="PosterAnimationsToggle" Header="Animate focused posters" OnContent="4% focus zoom" OffContent="Border only" Toggled="PosterAnimationsChanged" FontSize="20" />
-                            <TextBlock Text="Turn off zoom animations if you prefer less motion. The bright focus border remains visible." FontSize="20" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBlock Text="Turn off zoom animations if you prefer less motion. The bright focus border remains visible." FontSize="20" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
                             <Button Content="Manage Stremio account" Style="{StaticResource TvButtonStyle}" Click="ShowAccount" />
                             <TextBlock Text="Advanced" Style="{StaticResource SectionTitleStyle}" Margin="0,12,0,0" />
-                            <TextBlock Text="Manage your playback server and troubleshooting tools." FontSize="20" TextWrapping="Wrap" Foreground="{StaticResource MutedTextBrush}" />
+                            <TextBlock Text="Manage your playback server and troubleshooting tools." FontSize="20" TextWrapping="Wrap" Foreground="{ThemeResource MutedTextBrush}" />
                             <Button x:Name="ServerButton" Content="Playback server" Style="{StaticResource TvButtonStyle}" Click="ShowServer" />
                             <Button x:Name="PlaybackLabButton" Content="Playback Lab" Style="{StaticResource TvButtonStyle}" Click="ShowPlaybackLab" />
                             <Button x:Name="DiagnosticsButton" Content="Diagnostics" Style="{StaticResource TvButtonStyle}" Click="ShowDiagnostics" />
@@ -918,7 +835,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Border Background="{StaticResource PanelBrush}" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                        <Border Background="{ThemeResource PanelBrush}" CornerRadius="10" Padding="18" Margin="0,0,0,18">
                             <StackPanel Spacing="12">
                                 <TextBlock x:Name="MemoryText" Text="Memory: measuring..." FontFamily="Consolas" FontSize="18" />
                                 <TextBlock x:Name="NetworkStatusText" Text="Ready" FontSize="18" TextWrapping="Wrap" />
@@ -926,11 +843,11 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         </Border>
                         <ListView x:Name="DiagnosticsList" Grid.Row="1"
                               Background="Transparent" BorderThickness="0"
-                              Foreground="#F4F7FB" SelectionMode="None"
+                              Foreground="{ThemeResource PrimaryTextBrush}" SelectionMode="None"
                               PointerMoved="AddonCardsPointerMoved">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem">
-                                    <Setter Property="Foreground" Value="#F4F7FB" />
+                                    <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
                                     <Setter Property="Background" Value="#111C2A" />
                                     <Setter Property="Padding" Value="12,8" />
                                     <Setter Property="Margin" Value="0,0,0,6" />
@@ -940,13 +857,13 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <TextBlock Text="{x:Bind}" FontFamily="Consolas" FontSize="18"
-                                           Foreground="#F4F7FB" TextWrapping="Wrap" Margin="0,4" />
+                                           Foreground="{ThemeResource PrimaryTextBrush}" TextWrapping="Wrap" Margin="0,4" />
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
                     </Grid>
                 </Grid>
-                <Border x:Name="BottomControllerBar" Grid.Row="2" Background="#E60A1119" BorderBrush="#263648" BorderThickness="0,1,0,0" Padding="4,10" Margin="0,12,0,0">
+                <Border x:Name="BottomControllerBar" Grid.Row="2" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,1,0,0" Padding="4,10" Margin="0,12,0,0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -978,12 +895,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                 <TextBlock Text="View Details" FontSize="14" VerticalAlignment="Center" />
                             </StackPanel>
                         </StackPanel>
-                        <TextBlock Grid.Column="1" Text="All Your Streams. One Place." Foreground="#CBD5E1" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="24,0,0,0" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                        <TextBlock Grid.Column="1" Text="All Your Streams. One Place." Foreground="{ThemeResource MutedTextBrush}" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="24,0,0,0" TextTrimming="CharacterEllipsis" MaxLines="1" />
                     </Grid>
                 </Border>
             </Grid>
         </Grid>
 
 </Page>
-
-

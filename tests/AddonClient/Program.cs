@@ -14,6 +14,22 @@ var plain = (Uri)method.Invoke(null, [new Uri("https://example.test/config/manif
 Check(plain.AbsoluteUri == "https://example.test/config/stream/series/tt123.json", "Plain resource URI changed");
 var escaped = (Uri)method.Invoke(null, [new Uri("https://example.test/config/manifest.json?token=a%2Fb&scope=x%26y"), "meta/series/custom%3A123.json"])!;
 Check(escaped.AbsoluteUri == "https://example.test/config/meta/series/custom%3A123.json?token=a%2Fb&scope=x%26y", "Escaped path or query changed");
+// Browse requests must use the selected provider, genre and paging extras.
+var catalogHandler = new FakeHandler();
+var catalogClient = new StremioAddonClient(new HttpClient(catalogHandler));
+var catalogAddon = new AddonEndpoint("catalog", new Uri("https://catalog.example/config/manifest.json?token=abc"));
+var catalogManifest = await catalogClient.GetManifestAsync(catalogAddon.ManifestUri);
+var catalogOption = new DiscoverCatalogOption(catalogAddon, catalogManifest.Catalogs.Single(), "catalog");
+var catalogItems = await catalogClient.GetProviderCatalogAsync(catalogOption, "Science Fiction", 100);
+Check(catalogItems.Single().Id == "tt456", "Provider catalogue response was not parsed");
+Check(catalogHandler.Requests.Any(u => u.AbsolutePath.Contains("catalog/movie/custom/genre=Science%20Fiction&skip=100.json")
+    && u.Query == "?token=abc"), "Genre, paging or provider configuration was lost");
+try
+{
+    await catalogClient.GetProviderCatalogAsync(catalogOption, "Unknown genre");
+    throw new Exception("Undeclared genre was accepted");
+}
+catch (ArgumentException) { }
 var handler = new FakeHandler();
 var client = new StremioAddonClient(new HttpClient(handler));
 PrototypeSettings.Meta = [new("bad", new Uri("https://bad.example/manifest.json")), new("good", new Uri("https://good.example/config/manifest.json?token=abc"))];
@@ -170,7 +186,10 @@ sealed class FakeHandler : HttpMessageHandler
         const string episodes = """{"meta":{"id":"tt123","type":"series","name":"good","videos":[{"id":"tt123:1:1","season":1,"episode":1}]}}""";
         const string subtitleManifest = """{"id":"test","version":"1.0.0","name":"test","resources":[{"name":"subtitles","types":["series"],"idPrefixes":["tt"]}],"types":["series"]}""";
         const string subtitleResponse = """{"subtitles":[{"id":"1","url":"https://example.test/test.srt","lang":"eng"},{"id":"2","url":"file:///bad","lang":"eng"}]}""";
-        var body = uri.Host == "other-subtitles.example"
+        const string catalogManifest = """{"id":"catalog-test","version":"1.0.0","name":"catalog","resources":["catalog"],"types":["movie"],"catalogs":[{"type":"movie","id":"custom","name":"Custom","extra":[{"name":"genre","options":["Science Fiction"]},{"name":"skip"}]}]}""";
+        const string catalogResponse = """{"metas":[{"id":"tt456","type":"movie","name":"Test"}]}""";
+        var body = uri.Host == "catalog.example" ? (uri.AbsolutePath.EndsWith("manifest.json") ? catalogManifest : catalogResponse)
+            : uri.Host == "other-subtitles.example"
             ? (uri.AbsolutePath.EndsWith("manifest.json") ? subtitleManifest.Replace("\"name\":\"test\"", "\"name\":\"other\"") :
                 subtitleResponse.Replace("https://example.test/test.srt", "https://example.test/other.srt"))
             : uri.Host == "subtitles.example"

@@ -454,7 +454,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     <StackPanel Spacing="14">
                                         <StackPanel Spacing="4">
                                             <TextBlock Text="Browse catalogues" Style="{StaticResource DiscoverHeadingStyle}" />
-                                            <TextBlock Text="Choose a source and genre from your installed add-ons."
+                                            <TextBlock Text="Results update automatically when you change a filter."
                                                        Style="{StaticResource DiscoverCaptionStyle}" />
                                         </StackPanel>
                                         <Grid x:Name="DiscoverFilterGrid" ColumnSpacing="12" RowSpacing="10">
@@ -479,13 +479,13 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                                           AutomationProperties.Name="Catalogue" SelectionChanged="DiscoverCatalogChanged" />
                                             </StackPanel>
                                             <StackPanel x:Name="DiscoverGenreField" Grid.Column="2" Spacing="6">
-                                                <TextBlock Text="Genre" Style="{StaticResource DiscoverLabelStyle}" />
+                                                <TextBlock x:Name="DiscoverGenreLabel" Text="Genre" Style="{StaticResource DiscoverLabelStyle}" />
                                                 <ComboBox x:Name="DiscoverGenrePicker" Style="{StaticResource DiscoverPickerStyle}"
-                                                          AutomationProperties.Name="Genre" />
+                                                          AutomationProperties.Name="Genre" SelectionChanged="DiscoverGenreChanged" />
                                             </StackPanel>
                                         </Grid>
                                         <StackPanel x:Name="DiscoverFilterActions" Orientation="Horizontal" Spacing="10">
-                                            <Button x:Name="BrowseCatalogButton" Content="Browse" MinWidth="140" MinHeight="52"
+                                            <Button x:Name="BrowseCatalogButton" Content="Refresh" MinWidth="140" MinHeight="52"
                                                     Style="{StaticResource PrimaryButtonStyle}" Click="BrowseSelectedCatalog" />
                                             <Button x:Name="DiscoverAddonsButton" Content="Manage add-ons" MinHeight="52"
                                                     Style="{StaticResource TvButtonStyle}" Click="ShowAddons" />
@@ -497,8 +497,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                         <TextBlock x:Name="DiscoverStatusText" Grid.Row="1" Text="Choose a catalogue to browse."
                                    Style="{StaticResource DiscoverCaptionStyle}" Margin="0,12,0,8" AutomationProperties.LiveSetting="Polite" />
                         <StackPanel x:Name="DiscoverSuggestions" Grid.Row="2" Spacing="8" VerticalAlignment="Top" Margin="0,8,0,0">
-                            <TextBlock Text="Your results will appear here" Style="{StaticResource DiscoverHeadingStyle}" />
-                            <TextBlock Text="Browse a catalogue or search for a title above." Style="{StaticResource DiscoverCaptionStyle}" />
+                            <TextBlock Text="Search across installed add-ons" Style="{StaticResource DiscoverHeadingStyle}" />
+                            <TextBlock Text="Enter a movie or series title above." Style="{StaticResource DiscoverCaptionStyle}" />
                         </StackPanel>
                         <GridView x:Name="DiscoverGrid" Grid.Row="2" SizeChanged="CatalogSizeChanged"
                                   ItemsPanel="{StaticResource HomeGridItemsPanel}" Visibility="Collapsed" IsItemClickEnabled="True"

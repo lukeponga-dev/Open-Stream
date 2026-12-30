@@ -20,6 +20,13 @@ var catalogClient = new StremioAddonClient(new HttpClient(catalogHandler));
 var catalogAddon = new AddonEndpoint("catalog", new Uri("https://catalog.example/config/manifest.json?token=abc"));
 var catalogManifest = await catalogClient.GetManifestAsync(catalogAddon.ManifestUri);
 var catalogOption = new DiscoverCatalogOption(catalogAddon, catalogManifest.Catalogs.Single(), "catalog");
+Check(new DiscoverTypeOption("movie").Label == "Movies" && new DiscoverTypeOption("series").Label == "TV Series",
+    "Discover type labels changed");
+Check(DiscoverCatalogOption.UsesYears(["2026", "1999"]) && !DiscoverCatalogOption.UsesYears(["2026", "Drama"])
+    && !DiscoverCatalogOption.UsesYears([]), "Year filters must contain only four-digit years");
+Check(catalogOption.SelectionKey == (catalogOption with { Provider = "Renamed" }).SelectionKey &&
+    catalogOption.SelectionKey != (catalogOption with { Addon = new AddonEndpoint("other", new Uri("https://other.example/manifest.json")) }).SelectionKey,
+    "Discover preferences should follow the configured provider, not its display name");
 var catalogItems = await catalogClient.GetProviderCatalogAsync(catalogOption, "Science Fiction", 100);
 Check(catalogItems.Single().Id == "tt456", "Provider catalogue response was not parsed");
 Check(catalogHandler.Requests.Any(u => u.AbsolutePath.Contains("catalog/movie/custom/genre=Science%20Fiction&skip=100.json")

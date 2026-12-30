@@ -55,6 +55,8 @@ namespace Open_Stream
         private int _browseOffset;
         private DiscoverCatalogOption? _activeBrowse;
         private string? _activeGenre;
+        private int _discoverVersion;
+        private List<string> _discoverTypes = new();
         private List<DiscoverCatalogOption> _visibleCatalogs = new();
         private DiscoverCatalogOption? SelectedCatalog => _visibleCatalogs.ElementAtOrDefault(DiscoverCatalogPicker.SelectedIndex);
         private IReadOnlyList<DiscoverCatalogOption> _browseCatalogs = Array.Empty<DiscoverCatalogOption>();
@@ -455,14 +457,7 @@ namespace Open_Stream
         private async void OpenHomeCatalog(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: DiscoverCatalogOption option }) return;
-            ShowDiscover(this, new RoutedEventArgs());
-            await LoadDiscoverFiltersAsync();
-            var match = _browseCatalogs.FirstOrDefault(c => c.Addon.ManifestUri == option.Addon.ManifestUri &&
-                c.Catalog.Type == option.Catalog.Type && c.Catalog.Id == option.Catalog.Id);
-            if (match is null) return;
-            DiscoverTypePicker.SelectedItem = match.Catalog.Type;
-            DiscoverCatalogPicker.SelectedIndex = _visibleCatalogs.IndexOf(match);
-            await BrowseCatalogAsync(false);
+            await OpenDiscoverAsync(option);
         }
 
         /// <summary>
@@ -517,6 +512,7 @@ namespace Open_Stream
         /// </summary>
         private async Task SearchAsync()
         {
+            _discoverVersion++;
             _browseRequest?.Cancel();
             DiscoverMoreButton.Visibility = Visibility.Collapsed;
             var query = SearchBox.Text.Trim();
@@ -1886,14 +1882,22 @@ namespace Open_Stream
         /// <summary>
         /// Show discover.
         /// </summary>
-        private void ShowDiscover(object sender, RoutedEventArgs e)
+        private async void ShowDiscover(object sender, RoutedEventArgs e) => await OpenDiscoverAsync(null);
+
+        private async Task OpenDiscoverAsync(DiscoverCatalogOption? requested)
         {
+            int version = ++_discoverVersion;
             Shell?.SelectSection("Discover");
-            ShowPanel(DiscoverPanel, "Discover", "Browse your installed catalogues by genre");
+            ShowPanel(DiscoverPanel, "Discover", "Browse your installed catalogues");
             SearchBox.Text = "";
+            _browseRequest?.Cancel();
             SetDiscoverResultsVisible(false);
             DiscoverMoreButton.Visibility = Visibility.Collapsed;
-            _ = LoadDiscoverFiltersAsync();
+            await LoadDiscoverFiltersAsync();
+            if (version != _discoverVersion || _filterKey != CatalogConfigurationKey()) return;
+            if (requested is not null)
+                SelectDiscoverFilters(requested.SelectionKey, null);
+            await BrowseCatalogAsync(false, automatic: true);
         }
 
         private Task LoadDiscoverFiltersAsync()
@@ -1902,6 +1906,9 @@ namespace Open_Stream
             if (_filterKey == key) return Task.CompletedTask;
             if (_filterLoadingKey == key && _filterLoadTask is not null) return _filterLoadTask;
             _filterRequest?.Cancel();
+            _filterKey = null;
+            DiscoverTypePicker.IsEnabled = DiscoverCatalogPicker.IsEnabled = DiscoverGenrePicker.IsEnabled = false;
+            BrowseCatalogButton.IsEnabled = false;
             _filterLoadingKey = key;
             return _filterLoadTask = LoadFiltersCoreAsync(key);
         }
@@ -1909,6 +1916,7 @@ namespace Open_Stream
         private async Task LoadFiltersCoreAsync(string key)
         {
             var request = new CancellationTokenSource();
+            int version = _discoverVersion;
             _filterRequest = request;
             DiscoverStatusText.Text = "Loading installed catalogues...";
             try
@@ -1917,26 +1925,19 @@ namespace Open_Stream
                 request.Token.ThrowIfCancellationRequested();
                 if (key != CatalogConfigurationKey()) return;
                 _browseCatalogs = options;
-                _updatingFilters = true;
-                try
-                {
-                    var types = options.Select(o => o.Catalog.Type).Distinct().ToList();
-                    DiscoverTypePicker.ItemsSource = types;
-                    DiscoverTypePicker.SelectedIndex = types.Count > 0 ? 0 : -1;
-                    UpdateCatalogPicker();
-                    UpdateGenrePicker();
-                }
-                finally { _updatingFilters = false; }
+                _discoverTypes = options.Select(o => o.Catalog.Type).Distinct().ToList();
+                var saved = PrototypeSettings.DiscoverSelection?.Split('\n', 2);
+                SelectDiscoverFilters(saved?.FirstOrDefault(), saved?.ElementAtOrDefault(1));
+                DiscoverTypePicker.IsEnabled = DiscoverCatalogPicker.IsEnabled = options.Count > 0;
                 _filterKey = options.Count > 0 ? key : null;
-                DiscoverStatusText.Text = options.Count > 0
-                    ? "Choose a catalogue and genre, then select Browse."
-                    : "No browseable catalogues found. Install an add-on or check its connection.";
+                if (options.Count == 0 && version == _discoverVersion)
+                    DiscoverStatusText.Text = "No browseable catalogues found. Install an add-on or check its connection.";
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
                 DiagnosticsService.Current.Warn("discover", "Catalogue discovery failed: " + ex.GetType().Name);
-                DiscoverStatusText.Text = "Couldn't load catalogues. Reopen Discover to retry.";
+                if (version == _discoverVersion) DiscoverStatusText.Text = "Couldn't load catalogues. Reopen Discover to retry.";
             }
             finally
             {
@@ -1950,54 +1951,84 @@ namespace Open_Stream
             }
         }
 
-        private void UpdateCatalogPicker()
+        private void SelectDiscoverFilters(string? key, string? genre)
         {
-            var type = DiscoverTypePicker.SelectedItem as string;
-            _visibleCatalogs = _browseCatalogs.Where(o => o.Catalog.Type == type).ToList();
-            DiscoverCatalogPicker.ItemsSource = _visibleCatalogs.Select(option => option.Label).ToList();
-            DiscoverCatalogPicker.SelectedIndex = _visibleCatalogs.Count > 0 ? 0 : -1;
+            var saved = _browseCatalogs.FirstOrDefault(o => o.SelectionKey == key);
+            var choice = saved ?? _browseCatalogs.FirstOrDefault(o =>
+                o.Catalog.Name?.Contains("popular", StringComparison.OrdinalIgnoreCase) == true ||
+                o.Catalog.Id.Equals("popular", StringComparison.OrdinalIgnoreCase)) ?? _browseCatalogs.FirstOrDefault();
+            _updatingFilters = true;
+            try
+            {
+                DiscoverTypePicker.ItemsSource = _discoverTypes.Select(t => new DiscoverTypeOption(t).Label).ToList();
+                DiscoverTypePicker.SelectedIndex = choice is null ? -1 : _discoverTypes.IndexOf(choice.Catalog.Type);
+                UpdateCatalogPicker(choice);
+                UpdateGenrePicker(saved is null ? null : genre);
+            }
+            finally { _updatingFilters = false; }
         }
 
-        private void UpdateGenrePicker()
+        private void UpdateCatalogPicker(DiscoverCatalogOption? choice = null)
+        {
+            var type = _discoverTypes.ElementAtOrDefault(DiscoverTypePicker.SelectedIndex);
+            _visibleCatalogs = _browseCatalogs.Where(o => o.Catalog.Type == type).ToList();
+            DiscoverCatalogPicker.ItemsSource = _visibleCatalogs.Select(option => option.Label).ToList();
+            DiscoverCatalogPicker.SelectedIndex = choice is not null ? _visibleCatalogs.IndexOf(choice)
+                : _visibleCatalogs.Count > 0 ? 0 : -1;
+        }
+
+        private void UpdateGenrePicker(string? saved = null)
         {
             var option = SelectedCatalog;
             var extra = option?.Catalog.Extra.FirstOrDefault(e => e.Name == "genre");
-            var genres = extra?.Options.Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>();
-            if (extra?.IsRequired != true) genres.Insert(0, "All genres");
+            var genres = extra?.Options.Where(g => !string.IsNullOrWhiteSpace(g))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToList() ?? new List<string>();
+            bool years = DiscoverCatalogOption.UsesYears(genres);
+            DiscoverGenreLabel.Text = years ? "Year" : "Genre";
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(DiscoverGenrePicker, DiscoverGenreLabel.Text);
+            DiscoverGenrePicker.IsEnabled = genres.Count > 0;
+            if (extra?.IsRequired != true) genres.Insert(0, years ? "All years" : "All genres");
             DiscoverGenrePicker.ItemsSource = genres;
-            DiscoverGenrePicker.SelectedIndex = genres.Count > 0 ? 0 : -1;
-            DiscoverGenrePicker.IsEnabled = extra?.Options.Count > 0;
+            DiscoverGenrePicker.SelectedIndex = genres.Count == 0 ? -1 :
+                Math.Max(0, genres.FindIndex(g => g.Equals(saved, StringComparison.OrdinalIgnoreCase)));
             BrowseCatalogButton.IsEnabled = option is not null;
         }
 
-        private void DiscoverTypeChanged(object sender, SelectionChangedEventArgs e)
+        private void DiscoverTypeChanged(object sender, SelectionChangedEventArgs e) => ChangeFilters(true);
+        private void DiscoverCatalogChanged(object sender, SelectionChangedEventArgs e) => ChangeFilters(false);
+
+        private void ChangeFilters(bool typeChanged)
         {
             if (_updatingFilters) return;
             _updatingFilters = true;
-            try { UpdateCatalogPicker(); UpdateGenrePicker(); }
+            try
+            {
+                if (typeChanged) UpdateCatalogPicker();
+                UpdateGenrePicker();
+            }
             finally { _updatingFilters = false; }
-            ResetBrowseResults();
+            BrowseChangedFilters();
         }
 
-        private void DiscoverCatalogChanged(object sender, SelectionChangedEventArgs e)
+        private void DiscoverGenreChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_updatingFilters) return;
-            UpdateGenrePicker();
-            ResetBrowseResults();
+            if (!_updatingFilters) BrowseChangedFilters();
         }
 
-        private void ResetBrowseResults()
+        private async void BrowseChangedFilters()
         {
-            _browseRequest?.Cancel();
-            _activeBrowse = null;
-            DiscoverMoreButton.Visibility = Visibility.Collapsed;
-            SetDiscoverResultsVisible(false);
+            if (_filterKey != CatalogConfigurationKey() || SelectedCatalog is not { } option) return;
+            _discoverVersion++;
+            SearchBox.Text = "";
+            var selection = option.SelectionKey + "\n" + DiscoverGenrePicker.SelectedItem;
+            if (selection.Length < 4000) PrototypeSettings.DiscoverSelection = selection;
+            await BrowseCatalogAsync(false, automatic: true);
         }
 
         private async void BrowseSelectedCatalog(object sender, RoutedEventArgs e) => await BrowseCatalogAsync(false);
         private async void BrowseMoreCatalog(object sender, RoutedEventArgs e) => await BrowseCatalogAsync(true);
 
-        private async Task BrowseCatalogAsync(bool append)
+        private async Task BrowseCatalogAsync(bool append, bool automatic = false)
         {
             var option = append ? _activeBrowse : SelectedCatalog;
             if (option is null) return;
@@ -2015,7 +2046,7 @@ namespace Open_Stream
                 _browseOffset = 0;
                 DiscoverGrid.Items.Clear();
             }
-            SearchKeyboardPanel.Visibility = Visibility.Collapsed;
+            if (!automatic) SearchKeyboardPanel.Visibility = Visibility.Collapsed;
             SetDiscoverResultsVisible(true);
             DiscoverMoreButton.Visibility = Visibility.Collapsed;
             DiscoverStatusText.Text = "Loading " + option.Label + "...";
@@ -2031,7 +2062,7 @@ namespace Open_Stream
                 DiscoverMoreButton.Visibility = _browseHasMore ? Visibility.Visible : Visibility.Collapsed;
                 DiscoverStatusText.Text = DiscoverGrid.Items.Count == 0 ? "No titles found for this selection." :
                     option.Label + (genre is null ? "" : " · " + genre);
-                if (!append && DiscoverGrid.Items.Count > 0) DiscoverGrid.Focus(FocusState.Programmatic);
+                if (!automatic && !append && DiscoverGrid.Items.Count > 0) DiscoverGrid.Focus(FocusState.Programmatic);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
@@ -2530,6 +2561,7 @@ namespace Open_Stream
             _focusedCard = null;
             if (!ReferenceEquals(panel, DiscoverPanel))
             {
+                _discoverVersion++;
                 _browseRequest?.Cancel();
                 _voiceRequest?.Cancel();
                 SearchKeyboardPanel.Visibility = Visibility.Collapsed;

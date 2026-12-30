@@ -15,6 +15,14 @@ try
 {
     ApplicationData.Current.LocalFolder.Path = folder.FullName;
     var legacy = ApplicationData.Current.LocalSettings.Values;
+    PrototypeSettings.ActiveAccountId = "discover-first";
+    PrototypeSettings.DiscoverSelection = "catalogue-a\n2026";
+    PrototypeSettings.ActiveAccountId = "discover-second";
+    Check(PrototypeSettings.DiscoverSelection is null, "Discover filters leaked across profiles");
+    PrototypeSettings.DiscoverSelection = "catalogue-b\nDrama";
+    PrototypeSettings.ActiveAccountId = "discover-first";
+    Check(PrototypeSettings.DiscoverSelection == "catalogue-a\n2026", "Discover filters were not restored");
+    PrototypeSettings.ActiveAccountId = null;
     // Existing signed-out provider data must survive an upgrade.
     legacy["StreamAddons"] = "https://legacy.example/manifest.json";
     // A blocked file write must leave the legacy value readable and available for retry.

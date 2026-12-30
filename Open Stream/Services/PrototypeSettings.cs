@@ -25,6 +25,12 @@ public static class PrototypeSettings
     private const string StreamAddonsKey = "StreamAddons";
     private const string LibraryKey = "Library";
     public static string? ActiveAccountId { get; set; }
+
+    public static string? DiscoverSelection
+    {
+        get => ApplicationData.Current.LocalSettings.Values[AccountKey("DiscoverSelection", null)] as string;
+        set => ApplicationData.Current.LocalSettings.Values[AccountKey("DiscoverSelection", null)] = value ?? "";
+    }
     private const string RemovedAddonUrlsKey = "RemovedAddonUrls";
     private const string StreamingServiceUrlKey = "StreamingServiceUrl";
     private const string PosterAnimationsKey = "PosterAnimations";

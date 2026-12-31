@@ -10,7 +10,13 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Default">
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#110E19" />
-            <SolidColorBrush x:Key="SidebarBrush" Color="#171320" />
+            <SolidColorBrush x:Key="HomeAccentBrush" Color="#EC3D49" />
+            <SolidColorBrush x:Key="HomeActiveBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="DetailsSurfaceBrush" Color="#10151B" />
+            <SolidColorBrush x:Key="StreamCardBrush" Color="#19222B" />
+            <SolidColorBrush x:Key="StreamBorderBrush" Color="#42515E" />
+            <SolidColorBrush x:Key="StreamFocusBrush" Color="#55D8FF" />
+            <SolidColorBrush x:Key="SidebarBrush" Color="#121212" />
             <SolidColorBrush x:Key="PanelBrush" Color="#211B2F" />
             <SolidColorBrush x:Key="PanelHoverBrush" Color="#382D50" />
             <SolidColorBrush x:Key="ElevatedPanelBrush" Color="#2C2440" />
@@ -72,8 +78,8 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Color x:Key="DetailFadeColor">#A617111F</Color>
             <Color x:Key="DetailEndColor">#F217111F</Color>
             <LinearGradientBrush x:Key="HomeSurfaceBrush" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#241A36" Offset="0" />
-                <GradientStop Color="#110E19" Offset="1" />
+                <GradientStop Color="#111111" Offset="0" />
+                <GradientStop Color="#111111" Offset="1" />
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="PosterFallbackBrush" StartPoint="0,0" EndPoint="1,1">
                 <GradientStop Color="#2A1D39" Offset="0" />
@@ -87,6 +93,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
         </ResourceDictionary>
         <ResourceDictionary x:Key="Light">
             <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F8F6FC" />
+            <SolidColorBrush x:Key="HomeAccentBrush" Color="#BF2431" />
+            <SolidColorBrush x:Key="HomeActiveBrush" Color="#191919" />
+            <SolidColorBrush x:Key="DetailsSurfaceBrush" Color="#F1F5F9" />
+            <SolidColorBrush x:Key="StreamCardBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="StreamBorderBrush" Color="#A2B3C2" />
+            <SolidColorBrush x:Key="StreamFocusBrush" Color="#006A8C" />
             <SolidColorBrush x:Key="SidebarBrush" Color="#F0EAF9" />
             <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="PanelHoverBrush" Color="#E6D9F7" />

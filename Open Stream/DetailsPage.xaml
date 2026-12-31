@@ -45,32 +45,19 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Setter Property="MinWidth" Value="190" />
             <Setter Property="FontSize" Value="19" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource StreamFocusBrush}" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="10,8" />
         </Style>
     </Page.Resources>
 
-    <Grid Background="{ThemeResource AppBackgroundBrush}" SizeChanged="DetailsViewportSizeChanged" KeyDown="DetailsPageKeyDown" XYFocusKeyboardNavigation="Enabled">
-        <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity="0.38" />
-        <Rectangle IsHitTestVisible="False">
-            <Rectangle.Fill>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                    <GradientStop Color="{ThemeResource DetailScrimColor}" Offset="0" />
-                    <GradientStop Color="{ThemeResource DetailFadeColor}" Offset="0.38" />
-                    <GradientStop Color="{ThemeResource DetailEndColor}" Offset="1" />
-                </LinearGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
-
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
-        <Grid x:Name="DetailsContent" Margin="48,27,48,27" RowSpacing="8">
+    <Grid Background="{ThemeResource DetailsSurfaceBrush}" SizeChanged="DetailsViewportSizeChanged" KeyDown="DetailsPageKeyDown" XYFocusKeyboardNavigation="Enabled">
+        <Grid x:Name="DetailsContent" Margin="48,27" RowSpacing="14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-
             <!-- Compact application bar -->
             <Grid Grid.Row="0">
                 <Grid.ColumnDefinitions>
@@ -80,240 +67,246 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <FontIcon Glyph="&#xE8B7;" FontSize="25" Foreground="{ThemeResource AccentBrush}" />
-                    <TextBlock Text="Open Stream" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="23"
+                    <TextBlock Text="Media details" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="23"
                                FontWeight="Bold" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock x:Name="BreadcrumbText" Grid.Column="1" Text="Discover  &gt;  Details"
-                           Foreground="{ThemeResource PrimaryTextBrush}" Opacity="0.78" FontSize="16"
-                           VerticalAlignment="Center" HorizontalAlignment="Center" />
-                <Button x:Name="BackButton" Grid.Column="2" Content="Back" MinWidth="104"
+                <Button x:Name="BackButton" Grid.Column="2" Content="Back" MinWidth="84"
                         Style="{StaticResource OpenStreamActionButtonStyle}" Click="GoBack"
                         VerticalAlignment="Center" />
             </Grid>
 
-            <!-- Compact left-aligned hero -->
-            <Grid Grid.Row="1" Margin="0,4,0,0">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left"
-                            MaxWidth="820" Spacing="6">
-                    <TextBlock x:Name="TitleText" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="38"
-                               FontWeight="Bold" TextWrapping="Wrap" MaxLines="2" />
-                    <TextBlock x:Name="SubtitleText" Foreground="{ThemeResource PrimaryTextBrush}" Opacity="0.9"
-                               FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                    <TextBlock x:Name="SelectedEpisodeText" Foreground="{ThemeResource AccentTextBrush}"
-                               FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
-                               Visibility="Collapsed" />
-                    <TextBlock x:Name="DescriptionText" Foreground="{ThemeResource PrimaryTextBrush}" Opacity="0.88"
-                               FontSize="15" LineHeight="19" TextWrapping="Wrap"
-                               MaxLines="2" TextTrimming="CharacterEllipsis" />
-                    <StackPanel x:Name="DetailsActions" Orientation="Horizontal" Spacing="14" Margin="0,5,0,0">
-                        <Button x:Name="LoadStreamsButton" Content="Play" 
-                                Background="{ThemeResource AccentBrush}" Foreground="{ThemeResource OnAccentBrush}"
-                                BorderBrush="{ThemeResource AccentBrush}" BorderThickness="2"
-                                MinWidth="220" MinHeight="54" FontSize="20"
-                                FontWeight="Bold" Click="PlayFirstStream" />
-                        <Button x:Name="LibraryButton" Content="Add to Library"
-                                Style="{StaticResource OpenStreamActionButtonStyle}"
-                                Click="ToggleLibrary" />
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
-
-            <!-- Horizontal season pills: D-pad left/right, A selects -->
-            <Grid x:Name="SeriesSelectionPanel" Grid.Row="2" Visibility="Collapsed">
-                <ListView x:Name="SeasonRail" GotFocus="ShelfFocusChanged" LostFocus="ShelfFocusChanged" SelectionMode="Single" IsItemClickEnabled="True"
-                          ItemClick="SeasonItemClick" SelectionChanged="SeasonSelectionChanged"
-                          ItemContainerStyle="{StaticResource SeasonPillItemStyle}"
-                          Background="Transparent" BorderThickness="0" IsTabStop="True"
-                          TabNavigation="Once" XYFocusKeyboardNavigation="Enabled"
-                          ScrollViewer.HorizontalScrollMode="Enabled"
-                          ScrollViewer.HorizontalScrollBarVisibility="Hidden"
-                          ScrollViewer.VerticalScrollMode="Disabled"
-                          ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                    <ListView.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ItemsStackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ListView.ItemsPanel>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="models1:SeasonOption">
-                            <Border Width="126" Height="44" CornerRadius="22" Padding="10,0"
-                                    Background="{x:Bind PillBackground, Mode=OneWay}"
-                                    BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
-                                <TextBlock Text="{x:Bind Label}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                           FontSize="17" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </Grid>
-
-            <!-- Horizontal episode cards -->
-            <Grid x:Name="EpisodeRailPanel" Grid.Row="3" Visibility="Collapsed">
-                <ListView x:Name="EpisodeRail" GotFocus="ShelfFocusChanged" LostFocus="ShelfFocusChanged" SelectionMode="Single" IsItemClickEnabled="True"
-                          ItemClick="EpisodeItemClick" SelectionChanged="EpisodeSelectionChanged"
-                          ItemContainerStyle="{StaticResource EpisodeCardItemStyle}"
-                          Background="Transparent" BorderThickness="0" IsTabStop="True"
-                          TabNavigation="Once" XYFocusKeyboardNavigation="Enabled"
-                          ScrollViewer.HorizontalScrollMode="Enabled"
-                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                          ScrollViewer.VerticalScrollMode="Disabled"
-                          ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                    <ListView.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <ItemsStackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ListView.ItemsPanel>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="models:EpisodeOption">
-                            <Border Width="252" Height="204" Background="{ThemeResource PanelBrush}"
-                                    BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="9">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="141.75" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <Grid>
-                                        <Image Source="{x:Bind ThumbnailImage}" Stretch="UniformToFill" />
-                                        <Rectangle Fill="#770B0F14" />
-                                        <StackPanel Orientation="Horizontal" Spacing="10"
-                                                    VerticalAlignment="Bottom" Margin="10,0,10,8">
-                                            <TextBlock Text="{x:Bind EpisodeBadge}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                       FontSize="14" FontWeight="Bold" />
-                                            <TextBlock Text="{x:Bind EpisodeRuntimeText}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                       FontSize="13" />
-                                        </StackPanel>
-                                        <ProgressBar VerticalAlignment="Bottom" Height="4" Value="{x:Bind Progress}" Visibility="{x:Bind ProgressVisibility}" />
-                                    </Grid>
-                                    <StackPanel Grid.Row="1" Padding="10,6" Spacing="2">
-                                        <TextBlock Text="{x:Bind EpisodeBadge}" Foreground="{ThemeResource AccentTextBrush}"
-                                                   FontSize="12" FontWeight="Bold" />
-                                        <TextBlock Text="{x:Bind EpisodeCardTitle}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                   FontSize="14" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{x:Bind EpisodeOverview}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                   Opacity="0.78" FontSize="11" LineHeight="13"
-                                                   TextWrapping="Wrap" MaxLines="1"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-            </Grid>
-
-            <!-- Stream sources and title metadata -->
-            <Grid x:Name="DetailsSections" Grid.Row="4" RowSpacing="18">
-                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-
-                <Grid x:Name="StreamsPanel" RowSpacing="8">
+            <ScrollViewer x:Name="DetailsScroll" SizeChanged="DetailsBodySizeChanged" Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                <Grid x:Name="DetailsSections" ColumnSpacing="32" RowSpacing="20">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="StreamsColumn" Width="*" />
+                    </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
+                        <RowDefinition x:Name="MediaRow" Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-                    <Grid Grid.Row="0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="StreamsHeading" Text="Streams" Foreground="{ThemeResource PrimaryTextBrush}"
-                                   FontSize="24" FontWeight="Bold" />
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right"
-                                    Spacing="10">
-                            <ProgressRing x:Name="BusyIndicator" Width="24" Height="24" />
-                            <TextBlock x:Name="StreamStatusText" Foreground="{ThemeResource PrimaryTextBrush}" Opacity="0.82"
-                                       FontSize="14" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
-                    </Grid>
-                    <ListView x:Name="StreamList" Grid.Row="1" SelectionMode="Single" IsItemClickEnabled="True"
-                              ScrollViewer.HorizontalScrollMode="Enabled" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                              ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                              IsTabStop="True" ItemClick="PlayStream"
-                              ContainerContentChanging="StreamContainerChanging"
-                              Background="Transparent" BorderThickness="0" Foreground="{ThemeResource PrimaryTextBrush}"
-                              XYFocusKeyboardNavigation="Enabled">
-                        <ListView.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <ItemsStackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ListView.ItemsPanel>
-                        <ListView.ItemContainerStyle>
-                            <Style TargetType="ListViewItem">
-                                <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
-                                <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                <Setter Property="Padding" Value="0" />
-                                <Setter Property="Margin" Value="4,4,10,6" />
-                                <Setter Property="MinHeight" Value="76" />
-                                <Setter Property="IsTabStop" Value="True" />
-                                <Setter Property="UseSystemFocusVisuals" Value="True" />
-                                <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource AccentBrush}" />
-                                <Setter Property="FocusVisualPrimaryThickness" Value="3" />
-                            </Style>
-                        </ListView.ItemContainerStyle>
-                        <ListView.ItemTemplate>
-                            <DataTemplate x:DataType="models:StreamItem">
-                                <Border Width="320" MinHeight="108" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}"
-                                        BorderThickness="1" CornerRadius="9" Padding="12,8">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Spacing="4">
-                                            <Button Content="Download" Click="DownloadSource" FontSize="13" Padding="8,2"/>
-                                            <TextBlock Text="{x:Bind CardProvider}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                       FontSize="13" FontWeight="Bold" />
-                                            <TextBlock Text="{x:Bind CardTitle}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                       FontSize="17" FontWeight="SemiBold"
-                                                       TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Orientation="Horizontal" Spacing="16">
-                                                <TextBlock Text="{x:Bind CardMetrics}" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="13" />
-                                                <TextBlock Text="{x:Bind CardQuality}" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                           FontSize="13" FontWeight="SemiBold" />
-                                            </StackPanel>
+                    <ScrollViewer x:Name="MediaScroll" SizeChanged="MediaSizeChanged" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12">
+                            <Border x:Name="ArtworkFrame" CornerRadius="12" Background="{ThemeResource StreamCardBrush}">
+                                <Image x:Name="Backdrop" Stretch="UniformToFill" />
+                            </Border>
+                            <Grid Margin="0,4,0,0">
+                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left"
+                                            Spacing="9">
+                                    <TextBlock x:Name="TitleText" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="38"
+                                               FontWeight="Bold" TextWrapping="Wrap" MaxLines="2" />
+                                    <TextBlock x:Name="SubtitleText" Foreground="{ThemeResource PrimaryTextBrush}" Opacity="0.9"
+                                               FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="SelectedEpisodeText" Foreground="{ThemeResource AccentTextBrush}"
+                                               FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"
+                                               Visibility="Collapsed" />
+                                    <StackPanel x:Name="DetailsActions" Orientation="Horizontal" Spacing="10" Margin="0,5,0,0">
+                                        <Button x:Name="LoadStreamsButton" Content="Play"
+                                                Background="{ThemeResource StreamFocusBrush}" Foreground="#FF10151B"
+                                                BorderBrush="{ThemeResource StreamFocusBrush}" BorderThickness="2"
+                                                MinWidth="170" MinHeight="54" FontSize="20"
+                                                FontWeight="Bold" Style="{StaticResource OpenStreamActionButtonStyle}" Click="PlayFirstStream" />
+                                        <Button x:Name="LibraryButton" Content="Add to Library"
+                                                Style="{StaticResource OpenStreamActionButtonStyle}"
+                                                Click="ToggleLibrary" />
+                                        <Button x:Name="ViewStreamsButton" Content="Streams" MinWidth="140" Style="{StaticResource OpenStreamActionButtonStyle}"
+                                                Click="FocusStreams" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Horizontal season pills: D-pad left/right, A selects -->
+                            <Grid x:Name="SeriesSelectionPanel" Visibility="Collapsed">
+                                <ListView x:Name="SeasonRail" GotFocus="ShelfFocusChanged" LostFocus="ShelfFocusChanged" SelectionMode="Single" IsItemClickEnabled="True"
+                                          ItemClick="SeasonItemClick" SelectionChanged="SeasonSelectionChanged"
+                                          ItemContainerStyle="{StaticResource SeasonPillItemStyle}"
+                                          Background="Transparent" BorderThickness="0" IsTabStop="True"
+                                          TabNavigation="Once" XYFocusKeyboardNavigation="Enabled"
+                                          ScrollViewer.HorizontalScrollMode="Enabled"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                                          ScrollViewer.VerticalScrollMode="Disabled"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                    <ListView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsStackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ListView.ItemsPanel>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="models1:SeasonOption">
+                                            <Border Width="126" Height="44" CornerRadius="22" Padding="10,0"
+                                                    Background="{x:Bind PillBackground, Mode=OneWay}"
+                                                    BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
+                                                <TextBlock Text="{x:Bind Label}" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                           FontSize="17" FontWeight="Bold"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Grid>
+
+                            <!-- Horizontal episode cards -->
+                            <Grid x:Name="EpisodeRailPanel" Visibility="Collapsed">
+                                <ListView x:Name="EpisodeRail" GotFocus="ShelfFocusChanged" LostFocus="ShelfFocusChanged" SelectionMode="Single" IsItemClickEnabled="True"
+                                          ItemClick="EpisodeItemClick" SelectionChanged="EpisodeSelectionChanged"
+                                          ItemContainerStyle="{StaticResource EpisodeCardItemStyle}"
+                                          Background="Transparent" BorderThickness="0" IsTabStop="True"
+                                          TabNavigation="Once" XYFocusKeyboardNavigation="Enabled"
+                                          ScrollViewer.HorizontalScrollMode="Enabled"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                          ScrollViewer.VerticalScrollMode="Disabled"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                    <ListView.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <ItemsStackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ListView.ItemsPanel>
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate x:DataType="models:EpisodeOption">
+                                            <Border Width="252" Height="204" Background="{ThemeResource PanelBrush}"
+                                                    BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="9">
+                                                <Grid>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="141.75" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <Grid>
+                                                        <Image Source="{x:Bind ThumbnailImage}" Stretch="UniformToFill" />
+                                                        <Rectangle Fill="#770B0F14" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="10"
+                                                                    VerticalAlignment="Bottom" Margin="10,0,10,8">
+                                                            <TextBlock Text="{x:Bind EpisodeBadge}" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                                       FontSize="14" FontWeight="Bold" />
+                                                            <TextBlock Text="{x:Bind EpisodeRuntimeText}" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                                       FontSize="13" />
+                                                        </StackPanel>
+                                                        <ProgressBar VerticalAlignment="Bottom" Height="4" Value="{x:Bind Progress}" Visibility="{x:Bind ProgressVisibility}" />
+                                                    </Grid>
+                                                    <StackPanel Padding="10,6" Spacing="2">
+                                                        <TextBlock Text="{x:Bind EpisodeBadge}" Foreground="{ThemeResource AccentTextBrush}"
+                                                                   FontSize="12" FontWeight="Bold" />
+                                                        <TextBlock Text="{x:Bind EpisodeCardTitle}" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                                   FontSize="14" FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind EpisodeOverview}" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                                   Opacity="0.78" FontSize="11" LineHeight="13"
+                                                                   TextWrapping="Wrap" MaxLines="1"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+                            </Grid>
+
+                                <StackPanel x:Name="AboutPanel" Spacing="8">
+                                    <Border Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}"
+                                            BorderThickness="1" CornerRadius="10" Padding="16">
+                                        <StackPanel Spacing="9">
+                                            <TextBlock Text="Synopsis" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15"
+                                                       FontWeight="Bold" />
+                                            <TextBlock x:Name="AboutDescriptionText" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                       FontSize="18" LineHeight="25" TextWrapping="Wrap" />
+                                            <Rectangle Height="1" Fill="{ThemeResource SubtleBorderBrush}" />
+                                            <TextBlock x:Name="AboutMetadataText" Foreground="{ThemeResource PrimaryTextBrush}"
+                                                       FontSize="16" LineHeight="22" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <Border Grid.Column="1" Background="{ThemeResource AccentBrush}" CornerRadius="7"
-                                                Padding="15,7" VerticalAlignment="Center">
-                                            <TextBlock Text="Play" Foreground="{ThemeResource PrimaryTextBrush}"
-                                                       FontSize="15" FontWeight="Bold" />
-                                        </Border>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ListView.ItemTemplate>
-                    </ListView>
-                </Grid>
+                                    </Border>
+                                </StackPanel>
 
-                <StackPanel x:Name="AboutPanel" Grid.Row="1" Spacing="8">
-                    <TextBlock Text="About" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="24" FontWeight="Bold" />
-                    <Border Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}"
-                            BorderThickness="1" CornerRadius="10" Padding="16">
-                        <StackPanel Spacing="9">
-                            <TextBlock Text="Synopsis" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15"
-                                       FontWeight="Bold" />
-                            <TextBlock x:Name="AboutDescriptionText" Foreground="{ThemeResource PrimaryTextBrush}"
-                                       FontSize="14" LineHeight="19" TextWrapping="Wrap" />
-                            <Rectangle Height="1" Fill="{ThemeResource SubtleBorderBrush}" />
-                            <TextBlock x:Name="AboutMetadataText" Foreground="{ThemeResource PrimaryTextBrush}"
-                                       FontSize="14" LineHeight="20" TextWrapping="Wrap" />
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Grid>
+                    </ScrollViewer>
+                    <Grid x:Name="StreamsPanel" Grid.Column="1" SizeChanged="StreamsSizeChanged" RowSpacing="12">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid RowSpacing="6">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="StreamsHeading" Text="Available streams" Foreground="{ThemeResource PrimaryTextBrush}"
+                                       FontSize="24" FontWeight="Bold" />
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Left"
+                                        Spacing="10">
+                                <ProgressRing x:Name="BusyIndicator" Width="24" Height="24" />
+                                <TextBlock x:Name="StreamStatusText" TextWrapping="Wrap" MaxLines="2" Foreground="{ThemeResource PrimaryTextBrush}" Opacity="0.82"
+                                           FontSize="16" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <ListView x:Name="StreamList" Grid.Row="1" SelectionMode="Single" IsItemClickEnabled="True"
+                                  ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                  IsTabStop="True" ItemClick="PlayStream"
+                                  ContainerContentChanging="StreamContainerChanging"
+                                  Background="Transparent" BorderThickness="0" Foreground="{ThemeResource PrimaryTextBrush}"
+                                  XYFocusKeyboardNavigation="Enabled">
+                            <ListView.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ItemsStackPanel Orientation="Vertical" />
+                                </ItemsPanelTemplate>
+                            </ListView.ItemsPanel>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Foreground" Value="{ThemeResource PrimaryTextBrush}" />
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Margin" Value="5,5,12,8" />
+                                    <Setter Property="MinHeight" Value="76" />
+                                    <Setter Property="IsTabStop" Value="True" />
+                                    <Setter Property="UseSystemFocusVisuals" Value="True" />
+                                    <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource StreamFocusBrush}" />
+                                    <Setter Property="FocusVisualPrimaryThickness" Value="3" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="models:StreamItem">
+                                    <Border MinHeight="102" Background="{ThemeResource StreamCardBrush}" BorderBrush="{ThemeResource StreamBorderBrush}"
+                                            BorderThickness="2" CornerRadius="12" Padding="16,12">
+                                        <Grid ColumnSpacing="12">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border VerticalAlignment="Center" CornerRadius="7" Padding="10,6"
+                                                    BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="2">
+                                                <TextBlock Text="{x:Bind QualityBadge}" FontSize="18" FontWeight="SemiBold" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <TextBlock Text="{x:Bind CardProvider}" FontSize="19" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind CardTitle}" FontSize="16" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{x:Bind StreamDetails}" Foreground="{ThemeResource MutedTextBrush}"
+                                                           FontSize="15" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" Click="DownloadSource" AutomationProperties.Name="Download"
+                                                    ToolTipService.ToolTip="Download" MinHeight="42" Padding="10,6" VerticalAlignment="Center">
+                                                <FontIcon Glyph="&#xE896;" FontSize="20" />
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </Grid>
 
+                </Grid>
+            </ScrollViewer>
             <!-- Persistent Xbox controller legend -->
-            <Grid Grid.Row="5" VerticalAlignment="Bottom">
-                <StackPanel Orientation="Horizontal" Spacing="30" HorizontalAlignment="Center">
+            <Grid x:Name="DetailsFooter" Grid.Row="2" VerticalAlignment="Bottom">
+                <StackPanel Orientation="Horizontal" Spacing="30" HorizontalAlignment="Right">
                     <TextBlock Text="Ⓐ  Select / Play" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" />
                     <TextBlock Text="Ⓑ  Back" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Text="LB / RB  Switch Season" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" />
-                    <TextBlock Text="D-Pad  Navigate" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock x:Name="SeasonHint" Text="LB / RB  Switch Season" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" />
+                    <TextBlock Text="Ⓨ  Streams" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="15" FontWeight="SemiBold" />
                 </StackPanel>
             </Grid>
         </Grid>
-        </ScrollViewer>
     </Grid>
 </Page>

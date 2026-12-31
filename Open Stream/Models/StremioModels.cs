@@ -616,6 +616,18 @@ public sealed class StreamItem
     }
 
     [JsonIgnore]
+    public string QualityBadge => CardQuality.Split("  ·  ")[0] switch
+    {
+        "4K" => "4K",
+        "1080p" => "1080p",
+        "720p" => "720p",
+        _ => "Video"
+    };
+
+    [JsonIgnore]
+    public string StreamDetails => CardQuality == "Quality not specified" ? CardMetrics : $"{CardQuality}  ·  {CardMetrics}";
+
+    [JsonIgnore]
     public string CardMetrics
     {
         get

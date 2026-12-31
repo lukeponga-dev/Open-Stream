@@ -44,6 +44,7 @@ namespace Open_Stream
         private CancellationTokenSource? _voiceRequest;
         private PosterCard? _focusedCard;
         private MetaItem? _featuredItem; 
+        private readonly DispatcherTimer _clockTimer = new() { Interval = TimeSpan.FromSeconds(15) };
         private readonly DispatcherTimer _featuredTimer = new() { Interval = TimeSpan.FromSeconds(8) };
         private readonly List<MetaItem> _featuredItems = new();
         private int _featuredIndex;
@@ -107,7 +108,7 @@ namespace Open_Stream
 
         private void UpdateFeaturedNavigation()
         {
-            FeaturedNavigation.Visibility = _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            FeaturedNavigation.Visibility = FeaturedHero.ActualWidth >= 840 && _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             FeaturedIndicators.Children.Clear();
             for (int i = 0; i < _featuredItems.Count; i++)
                 FeaturedIndicators.Children.Add(new Border {
@@ -121,9 +122,11 @@ namespace Open_Stream
             _featuredIndex = index;
             var featured = _featuredItems[index];
             _featuredItem = featured;
-            _viewModel.Home.Title = featured.Name;
+            _viewModel.Home.Title = featured.Name.ToUpperInvariant();
+            UpdateFeaturedLibrary();
             _viewModel.Home.Metadata = string.Join("  |  ", new[] { featured.ReleaseInfo, featured.Runtime, featured.Type == "series" ? "Series" : "Movie", string.IsNullOrWhiteSpace(featured.ImdbRating) ? null : "Rating " + featured.ImdbRating, string.Join(", ", (featured.Genres ?? new()).Take(3)) }.Where(value => !string.IsNullOrWhiteSpace(value)));
-            _viewModel.Home.Description = string.IsNullOrWhiteSpace(featured.Description) ? "Explore more from your configured add-ons." : featured.Description;
+            _viewModel.Home.Description = featured.Description ?? "";
+            FeaturedArtwork.Stretch = string.IsNullOrWhiteSpace(featured.Background) ? Stretch.Uniform : Stretch.UniformToFill;
             FeaturedArtwork.Source = null;
             if (Uri.TryCreate(featured.Background ?? featured.Poster, UriKind.Absolute, out var artworkUri) &&
                 (artworkUri.Scheme == Uri.UriSchemeHttp || artworkUri.Scheme == Uri.UriSchemeHttps))
@@ -214,7 +217,8 @@ namespace Open_Stream
                 LayoutRoot.PreviewKeyDown += HandleDashboardKeys;
                 Unloaded += (_,_) => _pulse?.Stop();
                 _featuredTimer.Tick += RotateFeatured;
-                Unloaded += (_, _) => { _featuredActive = false; _featuredTimer.Stop(); };
+                _clockTimer.Tick += (_, _) => HomeClock.Text = DateTime.Now.ToString("t");
+                Unloaded += (_, _) => { _featuredActive = false; _featuredTimer.Stop(); _clockTimer.Stop(); };
             }
             catch (Exception ex)
             {
@@ -230,6 +234,9 @@ namespace Open_Stream
         {
             base.OnNavigatedTo(e);
             _featuredActive = true; _featuredTimer.Start();
+            HomeClock.Text = DateTime.Now.ToString("t");
+            _clockTimer.Start();
+            UpdateFeaturedLibrary();
             RefreshContinueWatching();
             // Details can add or remove saved titles while this page is cached.
             // Keep unchanged item containers intact so controller focus can be restored.
@@ -271,8 +278,10 @@ namespace Open_Stream
             _browseRequest?.Cancel();
             _serverRequest?.Cancel();
             _posterRequest?.Cancel();
+            _resumeArtworkRequest?.Cancel();
             _voiceRequest?.Cancel();
             _featuredActive = false; _featuredTimer.Stop();
+            _clockTimer.Stop();
             base.OnNavigatedFrom(e);
         }
 
@@ -416,14 +425,20 @@ namespace Open_Stream
                 var hidden = ShelfKeys("Hidden").ToHashSet();
                 var visible = rows.Where(r => r.Items.Count > 0 && !hidden.Contains(r.Option.SelectionKey))
                     .OrderBy(r => ShelfRank(order,r.Option.SelectionKey)).ToList();
-                AddPersonalShelves(visible.SelectMany(r => r.Items));
+                var trending = visible.Where(row => TrendingPriority(row.Option) > 0)
+                    .OrderByDescending(row => TrendingPriority(row.Option))
+                    .FirstOrDefault();
+                if (trending.Option is not null)
+                    AddHomeCatalogShelf(trending.Option, trending.Items, Caption("Trending Now"));
+                AddRecommendations(visible.SelectMany(r => r.Items));
                 foreach (var row in rows.Where(r => r.Items.Count > 0))
                 {
                     // Spotlight is independent of hidden Home shelves.
                     if (spotlightEnabled && InterfacePreferences.IncludesCatalog(spotlightCatalogs, row.Option.SelectionKey))
                         AddFeaturedItems(row.Items);
                 }
-                foreach (var row in visible) AddHomeCatalogShelf(row.Option, row.Items);
+                foreach (var row in visible)
+                    if (row.Option != trending.Option) AddHomeCatalogShelf(row.Option, row.Items);
                 var hasRows = InstalledHomeShelves.Children.Count > 0 || _featuredItems.Count > 0;
                 var hasHistory = ContinueWatchingGrid.Items.Count > 0;
                 FeaturedHero.Visibility = _featuredItems.Count > 0 && spotlightEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -468,22 +483,16 @@ namespace Open_Stream
             else header.Click += (_,_) => { if (header.XYFocusDown is Control first) first.Focus(FocusState.Keyboard); };
             var grid = new GridView
             {
-                Tag = (object?)option ?? "personal", ItemsSource = items, Height = 322,
+                Tag = (object?)option ?? "personal", ItemsSource = items, Height = 220,
                 ItemsPanel = (ItemsPanelTemplate)Resources["ContinueItemsPanel"],
-                ItemTemplate = (DataTemplate)Resources["PosterTemplate"],
+                ItemTemplate = (DataTemplate)Resources["LandscapeTemplate"],
                 ItemContainerStyle = (Style)Resources["ContinueWatchingItemStyle"],
                 IsItemClickEnabled = true, SelectionMode = ListViewSelectionMode.None
             };
             ScrollViewer.SetHorizontalScrollMode(grid, ScrollMode.Enabled);
             ScrollViewer.SetHorizontalScrollBarVisibility(grid, ScrollBarVisibility.Auto);
             ScrollViewer.SetVerticalScrollMode(grid, ScrollMode.Disabled);
-            grid.SizeChanged += (_,args) =>
-            {
-                double width = ShelfWidth(args.NewSize.Width);
-                grid.Height = (width-28)*1.42+92;
-                for (int n=0;n<grid.Items.Count;n++)
-                    if (grid.ContainerFromIndex(n) is DependencyObject c) FindPosterCard(c)?.SetCardWidth(width);
-            };
+            grid.SizeChanged += ShelfSizeChanged;
             grid.ItemClick += OpenItem;
             grid.ContainerContentChanging += PosterContainerChanging;
             var shelf = new StackPanel();
@@ -493,6 +502,7 @@ namespace Open_Stream
             if (InstalledHomeShelves.Children.Count == 1 && ContinueWatchingGrid.Items.Count == 0)
             {
                 FeaturedPlayButton.XYFocusDown = header;
+                FeaturedLibraryButton.XYFocusDown = header;
                 FeaturedDetailsButton.XYFocusDown = header;
                 PreviousFeaturedButton.XYFocusDown = header;
                 NextFeaturedButton.XYFocusDown = header;
@@ -896,6 +906,7 @@ namespace Open_Stream
                 var firstSection = ContinueWatchingGrid.Items.Count > 0
                     ? ContinueWatchingHeader : FirstHomeHeader();
                 FeaturedPlayButton.XYFocusDown = firstSection;
+                FeaturedLibraryButton.XYFocusDown = firstSection;
                 FeaturedDetailsButton.XYFocusDown = firstSection;
                 PreviousFeaturedButton.XYFocusDown = firstSection;
                 NextFeaturedButton.XYFocusDown = firstSection;
@@ -932,22 +943,19 @@ namespace Open_Stream
         /// </summary>
         private void ShelfSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            var shelf = (GridView)sender;
-            if (ReferenceEquals(shelf, ContinueWatchingGrid))
-            {
-                var width = ShelfWidth(e.NewSize.Width);
-                shelf.Height = (width - 28) * 1.42 + 92;
-                for (var n = 0; n < shelf.Items.Count; n++)
-                    if (shelf.ContainerFromIndex(n) is DependencyObject c) FindPosterCard(c)?.SetCardWidth(width);
-                return;
-            }
-
-            UpdateHomeShelfLayout(shelf);
+            if (e.NewSize.Width != e.PreviousSize.Width) ResizeShelf((GridView)sender);
         }
 
-        /// <summary>
-        /// Update home shelf layout.
-        /// </summary>
+        private void ResizeShelf(GridView shelf)
+        {
+            if (shelf.ActualWidth <= 0) return;
+            var width = ShelfWidth(shelf.ActualWidth);
+            shelf.Height = PosterCard.LandscapeHeight(width);
+            for (var index = 0; index < shelf.Items.Count; index++)
+                if (shelf.ContainerFromIndex(index) is DependencyObject container)
+                    FindPosterCard(container)?.SetCardWidth(width);
+        }
+
         // Results grids scroll independently, so resize their cards without forcing a shelf height.
         private void CatalogSizeChanged(object sender, SizeChangedEventArgs e)
         {
@@ -960,42 +968,6 @@ namespace Open_Stream
             for (var index = 0; index < grid.Items.Count; index++)
                 if (grid.ContainerFromIndex(index) is DependencyObject container)
                     FindPosterCard(container)?.SetCardWidth(cardWidth);
-        }
-
-        private void UpdateHomeShelfLayout(GridView shelf)
-        {
-            var width = shelf.ActualWidth;
-            if (!double.IsFinite(width) || width <= 0) return;
-
-            var columns = TvLayout.GetHomeGridColumnCount(width);
-            var cardWidth = TvLayout.GetHomeGridCardWidth(width);
-            var panel = FindItemsWrapGrid(shelf);
-            if (panel is not null)
-                panel.MaximumRowsOrColumns = columns;
-
-            // The parent ScrollViewer owns vertical scrolling. Size each GridView
-            // for every wrapped row so its final posters are never clipped by a
-            // fixed-height inner viewport.
-            var rows = shelf.Items.Count == 0 ? 1 : (int)Math.Ceiling(shelf.Items.Count / (double)columns);
-            var cardHeight = (cardWidth - 28) * 1.42 + 80;
-            shelf.Height = rows * cardHeight + Math.Max(0, rows - 1) * 12 + 12;
-
-            for (var index = 0; index < shelf.Items.Count; index++)
-                if (shelf.ContainerFromIndex(index) is DependencyObject container)
-                    FindPosterCard(container)?.SetCardWidth(cardWidth);
-        }
-
-        /// <summary>
-        /// Update home grid columns.
-        /// </summary>
-        private void UpdateHomeGridColumns(double width)
-        {
-            // Installed rows scroll horizontally and keep a consistent poster size.
-            foreach (var grid in InstalledHomeShelves.Children.OfType<StackPanel>()
-                         .SelectMany(shelf => shelf.Children.OfType<GridView>()))
-                for (var index = 0; index < grid.Items.Count; index++)
-                    if (grid.ContainerFromIndex(index) is DependencyObject container)
-                        FindPosterCard(container)?.SetCardWidth(ShelfWidth(grid.ActualWidth));
         }
 
         /// <summary>
@@ -1064,7 +1036,6 @@ namespace Open_Stream
             var width = Math.Max(1, e.NewSize.Width);
             var height = Math.Max(1, e.NewSize.Height);
             var layout = TvLayout.GetViewportLayout(width, height);
-            UpdateHomeGridColumns(width);
             var horizontalInset = layout.HorizontalInset;
 
             // Recalculate all safe areas from the effective viewport rather than
@@ -1146,17 +1117,9 @@ namespace Open_Stream
 
             // The hero remains prominent without consuming the entire short window.
             // Keep the poster art visible to the right and allow the action row to breathe.
-            SpotlightCopy.MaxWidth = Math.Clamp(contentWidth * 0.55, 315, 670);
-            SpotlightContent.Margin = contentWidth < 650 ? new Thickness(16,12,16,12) : new Thickness(32,18,24,18);
-            FeaturedHero.Height = Math.Clamp(height * 0.43, 260, 460);
+            SpotlightCopy.MaxWidth = Math.Clamp(contentWidth * 0.54, 315, 800);
+            SpotlightContent.Margin = contentWidth < 650 ? new Thickness(16,12,16,12) : new Thickness(24,12,24,12);
             UpdateControllerStrip();
-            var compactHero = FeaturedHero.Height < 300 || contentWidth < 520;
-            FeaturedTitleText.FontSize = Math.Clamp(width * 0.032, 25, compactHero ? 34 : 44);
-            FeaturedLabel.Visibility = compactHero ? Visibility.Collapsed : Visibility.Visible;
-            FeaturedDescriptionText.FontSize = width < 1000 ? 14 : 17;
-            FeaturedDescriptionText.Visibility = compactHero ? Visibility.Collapsed : Visibility.Visible;
-            // Avoid carousel indicators overlapping the title or actions on small windows.
-            FeaturedIndicators.Visibility = contentWidth < 580 ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>
@@ -1272,6 +1235,7 @@ namespace Open_Stream
                 return progress.Item;
             }).ToList();
             ReplaceItems(ContinueWatchingGrid, items);
+            LoadResumeArtwork(items);
             ContinueWatchingShelf.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Local history remains available even when the public catalog is offline.
             if (items.Count > 0 && HomeLoadingPanel.Visibility != Visibility.Visible)
@@ -1299,7 +1263,7 @@ namespace Open_Stream
         {
             if (_featuredItem is null) return;
             _lastFocusedItem = FocusManager.GetFocusedElement() as Control;
-            Frame.Navigate(typeof(DetailsPage), _featuredItem);
+            Frame.Navigate(typeof(DetailsPage), new DetailsPage.FeaturedRequest(_featuredItem, ReferenceEquals(sender, FeaturedPlayButton)));
         }
 
         /// <summary>
@@ -2677,6 +2641,8 @@ namespace Open_Stream
             AccountNavLabel.Text = isSignedIn ? "Profile" : "Login";
             ProfileInitialBadge.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
             ProfileInitialText.Text = isSignedIn ? ProfileAvatarInitialText.Text : "";
+            HeroInitials.Text = ProfileInitialText.Text;
+            GuestIcon.Visibility = isSignedIn ? Visibility.Collapsed : Visibility.Visible;
             SignedOutAccountContent.Visibility = isSignedIn ? Visibility.Collapsed : Visibility.Visible;
             SignedInProfileContent.Visibility = isSignedIn ? Visibility.Visible : Visibility.Collapsed;
             ProfileEmailText.Text = isSignedIn && !string.IsNullOrWhiteSpace(email) ? email : "";
@@ -2712,6 +2678,7 @@ namespace Open_Stream
                 "Star" => "\u2605", "Diamond" => "\u25C6", "Circle" => "\u25CF", _ => GetProfileInitials(name) };
             ProfileAvatarInitialText.Text = initials;
             ProfileInitialText.Text = initials;
+            HeroInitials.Text = _isSignedIn ? initials : "";
         }
 
         /// <summary>
@@ -2788,7 +2755,7 @@ namespace Open_Stream
             UpdateControllerStrip();
             PageTitle.Text = Caption(title);
             PageSubtitle.Text = Caption(subtitle);
-            MainHeader.Visibility = Visibility.Visible;
+            MainHeader.Visibility = ReferenceEquals(panel, HomePanel) ? Visibility.Collapsed : Visibility.Visible;
             HeaderText.Visibility = ReferenceEquals(panel, HomePanel) ? Visibility.Collapsed : Visibility.Visible;
             HeaderActions.Visibility = Visibility.Collapsed;
             HeaderSearchButton.Visibility = ReferenceEquals(panel, DiscoverPanel) ? Visibility.Collapsed : Visibility.Visible;

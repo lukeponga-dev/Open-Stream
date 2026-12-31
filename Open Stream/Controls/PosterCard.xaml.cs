@@ -19,6 +19,7 @@ public sealed partial class PosterCard : UserControl
         nameof(Item), typeof(MetaItem), typeof(PosterCard), new PropertyMetadata(null, ItemChanged));
     private Storyboard? _animation;
     private bool _isFeatured;
+    public bool IsLandscape { get; set; }
     public bool IsPosterFocused { get; private set; }
 
     public MetaItem? Item
@@ -34,11 +35,16 @@ public sealed partial class PosterCard : UserControl
     {
         InitializeComponent();
         // Delay image allocation until the virtualized card is actually displayed.
-        Loaded += (_, _) => RefreshArtwork(this);
+        Loaded += (_, _) =>
+        {
+            if (IsLandscape) SetCardWidth(Width);
+            RefreshArtwork(this);
+        };
         Unloaded += (_, _) => { SetFocused(false); Artwork.Background = null; };
         ActualThemeChanged += (_, _) =>
         {
             // Preserve provider artwork when refreshing the fallback palette.
+            if (IsLandscape) SetCardWidth(Width);
             if (Artwork.Background is not ImageBrush)
                 Artwork.Background = ThemePalette.Brush(Item?.WatchProgress is not null ? "PosterFallbackBrush" : "PanelBrush", ActualTheme);
         };
@@ -63,6 +69,16 @@ public sealed partial class PosterCard : UserControl
         card.WatchedBadge.Visibility = item?.IsWatched == true ? Visibility.Visible : Visibility.Collapsed;
         card.ResumingBadge.Visibility = item?.WatchProgress is null ? Visibility.Collapsed : Visibility.Visible;
         card.WatchProgressBar.Value = item?.WatchProgress?.Percent ?? 0;
+        if (card.IsLandscape)
+        {
+            card.SetCardWidth(card.Width);
+            if (item?.WatchProgress is { } progress && item.Type == "series")
+            {
+                var episode = item.Videos.FirstOrDefault(video => video.Id == progress.VideoId)
+                    ?? new VideoItem { Id = progress.VideoId };
+                if (episode.EpisodeBadge != "S0  •  E0") card.TitleText.Text = $"{item.Name}  ·  {episode.EpisodeBadge}";
+            }
+        }
         card.SetFocused(false);
         Windows.UI.Xaml.Automation.AutomationProperties.SetName(card, item?.Name ?? "Title");
     }
@@ -70,12 +86,25 @@ public sealed partial class PosterCard : UserControl
     /// <summary>
     /// Set details.
     /// </summary>
-    private static void RefreshArtwork(PosterCard card)
+    internal void RefreshArtwork() => RefreshArtwork(this);
+
+    private static void RefreshArtwork(PosterCard card, bool usePoster = false)
     {
-        if (!Uri.TryCreate(card.Item?.Poster, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) return;
-        var image = new BitmapImage { DecodePixelWidth = 360 };
+        var landscape = !usePoster && card.IsLandscape && !string.IsNullOrWhiteSpace(card.Item?.Background);
+        var url = landscape ? card.Item?.Background : card.Item?.Poster;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http"))
+        {
+            if (landscape) RefreshArtwork(card, usePoster: true);
+            return;
+        }
+        var image = new BitmapImage { DecodePixelWidth = card.IsLandscape ? 640 : 360 };
         var brush = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill };
-        image.ImageFailed += (_,_) => { if (ReferenceEquals(card.Artwork.Background,brush)) card.FallbackTitle.Visibility = Visibility.Visible; };
+        image.ImageFailed += (_, _) =>
+        {
+            if (!ReferenceEquals(card.Artwork.Background, brush)) return;
+            if (landscape) RefreshArtwork(card, usePoster: true);
+            else card.FallbackTitle.Visibility = Visibility.Visible;
+        };
         card.Artwork.Background = brush;
         card.FallbackTitle.Visibility = Visibility.Collapsed;
         image.UriSource = uri;
@@ -90,6 +119,13 @@ public sealed partial class PosterCard : UserControl
             Item?.Type == "series" ? "Series · Open for streams" : "Movie · Open for streams";
     }
 
+    private const double LandscapeTitleSpace = 58;
+    private const double HorizontalPadding = 28;
+    internal static double LandscapeHeight(double width) =>
+        Math.Max(1, width - HorizontalPadding) * 9 / 16 + LandscapeTitleSpace;
+    internal static double WidthForLandscapeHeight(double height) =>
+        (height - LandscapeTitleSpace) * 16 / 9 + HorizontalPadding;
+
     /// <summary>
     /// Set card width.
     /// </summary>
@@ -97,8 +133,30 @@ public sealed partial class PosterCard : UserControl
     {
         _isFeatured = featured;
         Width = width;
-        PosterFrame.Width = Math.Max(1, width - 28);
-        PosterFrame.Height = PosterFrame.Width * 1.42;
+        PosterFrame.Width = Math.Max(1, width - HorizontalPadding);
+        PosterFrame.Height = PosterFrame.Width * (IsLandscape ? 9d / 16 : 1.42);
+        if (IsLandscape)
+        {
+            TitleText.TextAlignment = TextAlignment.Left;
+            TitleText.FontSize = Math.Clamp(width / 16, 16, 18);
+            TitleText.TextWrapping = TextWrapping.Wrap;
+            TitleText.MaxLines = 2;
+            TitleText.LineHeight = 21;
+            TitleText.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            MetadataText.Visibility = Visibility.Collapsed;
+            ResumingBadge.Visibility = Visibility.Collapsed;
+            RemainingBadge.Visibility = Item?.WatchProgress is null ? Visibility.Collapsed : Visibility.Visible;
+            RemainingText.Text = Item?.WatchProgress?.RemainingText ?? "";
+            WatchProgressBar.Margin = new Thickness(12, 0, 12, 9);
+            WatchProgressBar.Height = 6;
+            WatchProgressBar.Foreground = ThemePalette.Brush("HomeAccentBrush", ActualTheme);
+            FocusGlow.BorderBrush = ThemePalette.Brush("HomeAccentBrush", ActualTheme);
+            FocusGlow.Background = null;
+            CardLayout.Padding = new Thickness(14, 6, 14, 6);
+            FocusDetails.Margin = new Thickness(0, 4, 0, 0);
+            Height = LandscapeHeight(width);
+            return;
+        }
         TitleText.FontSize = featured ? 19 : Math.Clamp(width / 10, 14, 19);
         MetadataText.FontSize = featured ? 15 : Math.Clamp(width / 13, 12, 14);
         TypeText.FontSize = featured ? 15 : 13;
@@ -127,7 +185,7 @@ public sealed partial class PosterCard : UserControl
         var targetScale = focused && animationsEnabled ? 1.04 : 1;
         var targetOpacity = focused ? 1 : 0;
         // Keep poster information visible and stable; animate only the artwork's focus cue.
-        TitleText.MaxLines = 1;
+        TitleText.MaxLines = IsLandscape ? 2 : 1;
         TitleText.TextTrimming = TextTrimming.CharacterEllipsis;
         Artwork.Opacity = 1;
         ProgressGlow.Opacity = focused && Item?.WatchProgress is not null ? 1 : 0;

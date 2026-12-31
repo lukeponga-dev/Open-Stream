@@ -69,6 +69,7 @@ public sealed partial class MainPage
         ["More info"] = "M\u00e1s informaci\u00f3n",
         ["Play"] = "Reproducir",
         ["Continue Watching"] = "Seguir viendo",
+        ["Trending Now"] = "Tendencias",
         ["Movie or series title"] = "T\u00edtulo de pel\u00edcula o serie",
         ["Load more"] = "Cargar m\u00e1s",
         ["Theme, zoom and Spotlight are saved per profile on this device."] = "El tema, el zoom y los destacados se guardan por perfil en este dispositivo.",

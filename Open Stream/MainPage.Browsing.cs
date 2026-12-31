@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 using Open_Stream.Models;
+using Open_Stream.Controls;
 using Open_Stream.Services;
 using Windows.System;
 using Windows.UI.Xaml;
@@ -17,15 +18,57 @@ public sealed partial class MainPage
     // Cache only a few provider pages. Explicit Refresh always bypasses the cache.
     private readonly BoundedCache<(string?,string,string?,int),List<MetaItem>> _pageCache =
         new(8,TimeSpan.FromMinutes(3));
-    private static double ShelfWidth(double width) => Math.Clamp(width / Math.Max(1,Math.Ceiling(width/190)),136,190);
+    private double _maxShelfWidth = 350;
 
-    private void AddPersonalShelves(IEnumerable<MetaItem> available)
+    private double ShelfWidth(double width) =>
+        Math.Clamp(width / 5, Math.Min(180, Math.Max(1, width)), _maxShelfWidth);
+
+    private void HomeShelvesSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var snapshot = PrototypeSettings.RecentTitles();
-        var history = snapshot.Select(p => p.Item).ToList();
-        var continuing = snapshot.Where(WatchHistoryMerge.IsResumable).Take(12).Select(w => (w.Item.Type,w.Item.Id)).ToHashSet();
-        var recent = history.Where(i => !continuing.Contains((i.Type,i.Id))).Take(10).ToList();
-        if (recent.Count > 0) AddHomeCatalogShelf(null,recent,"Recently watched");
+        var viewport = e.NewSize;
+        if (viewport.Width <= 0 || viewport.Height <= 0) return;
+
+        // Reserve space for both headings and both rows of cards, including their titles.
+        var headings = 2 * (ContinueWatchingHeader.MinHeight + HomeRows.Spacing);
+        var available = viewport.Height - headings - 4;
+        var heroHeight = Math.Clamp(viewport.Height * 0.35, 230, 470);
+        _maxShelfWidth = Math.Clamp(PosterCard.WidthForLandscapeHeight((available - heroHeight) / 2), 180, 350);
+        var rowHeight = PosterCard.LandscapeHeight(ShelfWidth(viewport.Width));
+        FeaturedHero.Height = Math.Max(230, Math.Min(heroHeight, available - 2 * rowHeight));
+
+        var compact = FeaturedHero.Height < 270 || viewport.Width < 520;
+        FeaturedTitleText.FontSize = Math.Clamp(viewport.Width * 0.033, 25, compact ? 34 : FeaturedHero.Height * 0.13);
+        FeaturedTitleText.LineHeight = FeaturedTitleText.FontSize * 1.16;
+        FeaturedLabel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        FeaturedDescriptionText.FontSize = viewport.Width < 1000 ? 16 : 18;
+        FeaturedDescriptionText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        FeaturedIndicators.Visibility = viewport.Width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+
+        ResizeShelf(ContinueWatchingGrid);
+        foreach (var shelf in InstalledHomeShelves.Children.OfType<StackPanel>())
+            foreach (var grid in shelf.Children.OfType<GridView>())
+                ResizeShelf(grid);
+    }
+
+    private static int TrendingPriority(DiscoverCatalogOption option)
+    {
+        var catalog = option.Catalog;
+        if (catalog.Type is not ("movie" or "series") || catalog.Extra.Any(extra => extra.IsRequired))
+            return 0;
+
+        var label = $"{catalog.Id} {catalog.Name}";
+        if (label.Contains("trending", StringComparison.OrdinalIgnoreCase))
+            return label.Contains("day", StringComparison.OrdinalIgnoreCase) ||
+                   label.Contains("today", StringComparison.OrdinalIgnoreCase) ? 3 : 2;
+        if (label.Contains("popular", StringComparison.OrdinalIgnoreCase) ||
+            (option.Addon.ManifestUri == StremioAddonClient.CinemetaManifest && catalog.Id == "top"))
+            return 1;
+        return 0;
+    }
+
+    private void AddRecommendations(IEnumerable<MetaItem> available)
+    {
+        var history = PrototypeSettings.RecentTitles().Select(p => p.Item);
         var saved = PrototypeSettings.GetLibrary().Take(40).ToList();
         var known = history.Concat(saved).Select(i => (i.Type,i.Id)).ToHashSet();
         var titles = available.DistinctBy(i => (i.Type,i.Id)).ToList();
@@ -113,7 +156,13 @@ public sealed partial class MainPage
             menu.Items.Add(details);
             var save = new MenuFlyoutItem { Text = PrototypeSettings.IsInLibrary(item.Id) ? "Remove from library" : "Add to library" };
             save.Click += async (_,_) => {
-                try { PrototypeSettings.ToggleLibrary(item); if (LibraryPanel.Visibility == Visibility.Visible) RefreshLibrary(); }
+                try
+                {
+                    PrototypeSettings.ToggleLibrary(item);
+                    UpdateFeaturedLibrary();
+                    if (LibraryPanel.Visibility == Visibility.Visible) RefreshLibrary();
+                    await AccountLibrarySync.SyncChangeAsync(_accountClient);
+                }
                 catch (Exception) { await ShowErrorAsync("Library","Could not save this change."); }
             };
             menu.Items.Add(save);

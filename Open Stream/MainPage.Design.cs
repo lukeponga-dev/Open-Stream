@@ -3,6 +3,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Open_Stream.Models;
 using Open_Stream.Services;
 using Windows.UI.Xaml;
@@ -14,10 +16,95 @@ namespace Open_Stream;
 public sealed partial class MainPage
 {
     private MetaItem? _previewItem;
+    private CancellationTokenSource? _resumeArtworkRequest;
 
-    // Leave the full width to Spotlight copy on narrow windows.
-    private void HeroSizeChanged(object sender, SizeChangedEventArgs e) =>
-        HeroActions.Visibility = e.NewSize.Width >= 920 ? Visibility.Visible : Visibility.Collapsed;
+    // Older watch history contains only a portrait poster. Keep the shelf usable while backdrops load.
+    private async void LoadResumeArtwork(IReadOnlyList<MetaItem> items)
+    {
+        _resumeArtworkRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _resumeArtworkRequest = request;
+        using var limit = new SemaphoreSlim(4);
+        try
+        {
+            await Task.WhenAll(items.Where(item => string.IsNullOrWhiteSpace(item.Background))
+                .Select(async item =>
+                {
+                    await limit.WaitAsync(request.Token);
+                    try
+                    {
+                        var key = $"{item.Type}/{item.Id}";
+                        if (!_metadataCache.TryGetValue(key, out var details))
+                        {
+                            details = await _client.GetMetaAsync(item.Type, item.Id, request.Token);
+                            request.Token.ThrowIfCancellationRequested();
+                            if (details is null) return;
+                            _metadataCache.Set(key, details);
+                        }
+                        if (string.IsNullOrWhiteSpace(details.Background)) return;
+                        item.Background = details.Background;
+                        if (ContinueWatchingGrid.ContainerFromItem(item) is DependencyObject container &&
+                            FindPosterCard(container) is { } card && ReferenceEquals(card.Item, item))
+                            card.RefreshArtwork();
+                    }
+                    finally { limit.Release(); }
+                }));
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
+        catch (Exception error) { DiagnosticsService.Current.Warn("resume-artwork", error.Message); }
+        finally
+        {
+            if (ReferenceEquals(_resumeArtworkRequest, request)) _resumeArtworkRequest = null;
+        }
+    }
+
+    private void HeroSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var width = e.NewSize.Width;
+        HeroActions.Visibility = width >= 860 ? Visibility.Visible : Visibility.Collapsed;
+        FeaturedArtwork.Width = width * 0.78;
+        var compact = width < 500;
+        var large = width >= 840 && e.NewSize.Height >= 270;
+        var buttonHeight = large ? Math.Clamp(e.NewSize.Height * 0.22, 60, 72) : 54;
+        var fontSize = compact ? 15 : large ? 23 : 19;
+        var available = width - SpotlightContent.Margin.Left - SpotlightContent.Margin.Right;
+        if (width >= 840) available -= 240;
+        HeroButtons.Width = Math.Max(1, Math.Min(available, Math.Clamp(width * 0.35, 490, 600)));
+        HeroButtons.ColumnSpacing = compact ? 4 : large ? 20 : 12;
+        FeaturedPlayLabel.FontSize = fontSize;
+        FeaturedPlayIcon.FontSize = fontSize;
+        foreach (var button in HeroButtons.Children.OfType<Button>())
+        {
+            button.FontSize = fontSize;
+            button.Height = buttonHeight;
+            button.CornerRadius = new CornerRadius(buttonHeight / 2);
+            button.Padding = new Thickness(compact ? 2 : 10, 6, compact ? 2 : 10, 6);
+        }
+        FeaturedLibraryButton.Visibility = width < 350 ? Visibility.Collapsed : Visibility.Visible;
+        HeroButtons.ColumnDefinitions[1].Width = width < 350 ? new GridLength(0) : new GridLength(1.2, GridUnitType.Star);
+        FeaturedNavigation.Visibility = width >= 840 && _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void UpdateFeaturedLibrary()
+    {
+        if (_featuredItem is null) return;
+        FeaturedLibraryButton.Content = PrototypeSettings.IsInLibrary(_featuredItem.Id) ? "✓ My List" : "+ My List";
+    }
+
+    private async void ToggleFeaturedLibrary(object sender, RoutedEventArgs e)
+    {
+        if (_featuredItem is not { } item) return;
+        try
+        {
+            PrototypeSettings.ToggleLibrary(item);
+            UpdateFeaturedLibrary();
+            await AccountLibrarySync.SyncChangeAsync(_accountClient);
+        }
+        catch (Exception)
+        {
+            await ShowErrorAsync("Library", "Could not save this change.");
+        }
+    }
 
     private void UpdatePreview(MetaItem? selected = null, MetaItem? details = null)
     {

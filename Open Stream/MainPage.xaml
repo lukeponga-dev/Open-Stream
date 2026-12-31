@@ -195,6 +195,19 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <DataTemplate x:Key="PosterTemplate">
                 <controls:PosterCard Item="{Binding}" />
             </DataTemplate>
+            <DataTemplate x:Key="LandscapeTemplate">
+                <controls:PosterCard Item="{Binding}" IsLandscape="True" />
+            </DataTemplate>
+            <Style x:Key="HeroButton" TargetType="Button" BasedOn="{StaticResource HeaderButtonStyle}">
+                <Setter Property="CornerRadius" Value="30" />
+                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                <Setter Property="Background" Value="#E52A2A2A" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="BorderBrush" Value="#55FFFFFF" />
+                <Setter Property="FocusVisualSecondaryBrush" Value="#E53843" />
+                <Setter Property="FocusVisualPrimaryBrush" Value="White" />
+                <Setter Property="Padding" Value="12,8" />
+            </Style>
             <ItemsPanelTemplate x:Key="ContinueItemsPanel">
                 <ItemsStackPanel Orientation="Horizontal" />
             </ItemsPanelTemplate>
@@ -296,18 +309,18 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             </Grid>
                         </Border>
                         <Grid Grid.Row="1">
-                            <ScrollViewer x:Name="HomeShelves" XYFocusKeyboardNavigation="Enabled" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" Visibility="Collapsed">
-                                <StackPanel Spacing="14">
-                                    <Border x:Name="FeaturedHero" Height="285" CornerRadius="16" SizeChanged="HeroSizeChanged" Background="{ThemeResource PanelBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="1">
+                            <ScrollViewer x:Name="HomeShelves" SizeChanged="HomeShelvesSizeChanged" XYFocusKeyboardNavigation="Enabled" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" Visibility="Collapsed">
+                                <StackPanel x:Name="HomeRows" Spacing="4">
+                                    <Border x:Name="FeaturedHero" Height="350" SizeChanged="HeroSizeChanged" Background="#111111">
                                         <Grid>
-                                            <Image x:Name="FeaturedArtwork" Stretch="UniformToFill" Opacity="0.96" />
+                                            <Image x:Name="FeaturedArtwork" HorizontalAlignment="Right" Stretch="UniformToFill" Opacity="0.96" />
                                             <Rectangle>
                                                 <Rectangle.Fill>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#FA100C19" Offset="0" />
-                                                        <GradientStop Color="#E8150F21" Offset="0.32" />
-                                                        <GradientStop Color="#73150F21" Offset="0.66" />
-                                                        <GradientStop Color="#10150F21" Offset="1" />
+                                                        <GradientStop Color="#FF111111" Offset="0" />
+                                                        <GradientStop Color="#F5111111" Offset="0.27" />
+                                                        <GradientStop Color="#99111111" Offset="0.46" />
+                                                        <GradientStop Color="#00111111" Offset="0.72" />
                                                     </LinearGradientBrush>
                                                 </Rectangle.Fill>
                                             </Rectangle>
@@ -315,44 +328,59 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                             <Rectangle IsHitTestVisible="False">
                                                 <Rectangle.Fill>
                                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                                        <GradientStop Color="#00100919" Offset="0.46" />
-                                                        <GradientStop Color="#D8100919" Offset="1" />
+                                                        <GradientStop Color="#00111111" Offset="0.46" />
+                                                        <GradientStop Color="#FF111111" Offset="1" />
                                                     </LinearGradientBrush>
                                                 </Rectangle.Fill>
                                             </Rectangle>
                                             <StackPanel x:Name="HeroActions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Spacing="10" Margin="16">
-                                                <Button Content="Search" Click="ShowDiscover" CornerRadius="24" Padding="18,8" Foreground="White" Background="#CA191423" />
-                                                <Button Content="Profile" Click="ShowAccount" CornerRadius="24" Padding="18,8" Foreground="White" Background="#CA191423" />
+                                                <Button Click="ShowAccount" Style="{StaticResource HeroButton}" Padding="0" MinHeight="44"
+                                                        Width="44" Height="44" AutomationProperties.Name="Profile">
+                                                    <Grid>
+                                                        <FontIcon Glyph="&#xE77B;" FontSize="22" x:Name="GuestIcon" />
+                                                        <TextBlock x:Name="HeroInitials" FontSize="16" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Button>
+                                                <TextBlock x:Name="HomeClock" FontSize="21" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+                                                <FontIcon Glyph="&#xE7FC;" Foreground="White" FontSize="25" />
                                             </StackPanel>
-                                            <Grid x:Name="SpotlightContent" Margin="24,16,16,16" VerticalAlignment="Center" RowSpacing="14">
+                                            <Grid x:Name="SpotlightContent" Margin="24,12,16,12" VerticalAlignment="Center" RowSpacing="8">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="Auto" />
                                                     <RowDefinition Height="Auto" />
                                                 </Grid.RowDefinitions>
-                                                <StackPanel x:Name="SpotlightCopy" HorizontalAlignment="Left" MaxWidth="610" Spacing="6">
-                                                    <TextBlock x:Name="FeaturedLabel" Text="SPOTLIGHT" FontSize="14" CharacterSpacing="120" Foreground="#D7C5FF" FontWeight="SemiBold" />
+                                                <StackPanel x:Name="SpotlightCopy" HorizontalAlignment="Left" MaxWidth="610" Spacing="2">
+                                                    <TextBlock x:Name="FeaturedLabel" Text="OPEN STREAM" FontSize="17" CharacterSpacing="80" Foreground="#FFFFFF" FontWeight="SemiBold" />
                                                     <TextBlock x:Name="FeaturedTitleText" Text="{x:Bind ViewModel.Home.Title, Mode=OneWay}"
                                                                FontFamily="{StaticResource HeadingFont}" FontSize="38" FontWeight="Bold" Foreground="#F5F8FC"
-                                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
+                                                               LineStackingStrategy="BlockLineHeight" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" />
                                                     <TextBlock x:Name="FeaturedMetadataText" Text="{x:Bind ViewModel.Home.Metadata, Mode=OneWay}"
-                                                               FontSize="16" Foreground="#E4DBF4" TextTrimming="CharacterEllipsis" MaxLines="1" />
+                                                               FontSize="18" Foreground="#D2D2D2" TextTrimming="CharacterEllipsis" MaxLines="1" />
                                                     <TextBlock x:Name="FeaturedDescriptionText" Text="{x:Bind ViewModel.Home.Description, Mode=OneWay}"
-                                                               FontSize="17" Foreground="#E4DBF4" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxLines="2" />
+                                                               FontSize="19" Foreground="#CCCCCC" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxLines="2" />
                                                 </StackPanel>
                                                 <Grid Grid.Row="1" ColumnSpacing="12">
                                                     <Grid.ColumnDefinitions>
                                                         <ColumnDefinition Width="*" />
                                                         <ColumnDefinition Width="Auto" />
                                                     </Grid.ColumnDefinitions>
-                                                    <Grid HorizontalAlignment="Left" MaxWidth="362" ColumnSpacing="12">
+                                                    <Grid x:Name="HeroButtons" HorizontalAlignment="Left" Width="540" ColumnSpacing="20">
                                                         <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="1.19*" />
                                                             <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="1.2*" />
+                                                            <ColumnDefinition Width="1.35*" />
                                                         </Grid.ColumnDefinitions>
-                                                        <Button x:Name="FeaturedPlayButton" Content="Play" Style="{StaticResource FeaturedPlayButtonStyle}"
+                                                        <Button x:Name="FeaturedPlayButton" Style="{StaticResource HeroButton}" Background="White" Foreground="#111111"
+                                                                HorizontalAlignment="Stretch" Click="OpenFeaturedItem">
+                                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                                <FontIcon x:Name="FeaturedPlayIcon" Glyph="&#xE768;" FontSize="23" />
+                                                                <TextBlock x:Name="FeaturedPlayLabel" Text="Play" Foreground="#111111" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button x:Name="FeaturedLibraryButton" Grid.Column="1" Content="+ My List" Style="{StaticResource HeroButton}"
+                                                                HorizontalAlignment="Stretch" Click="ToggleFeaturedLibrary" />
+                                                        <Button x:Name="FeaturedDetailsButton" Grid.Column="2" Content="Streams" Style="{StaticResource HeroButton}"
                                                                 HorizontalAlignment="Stretch" Click="OpenFeaturedItem" />
-                                                        <Button x:Name="FeaturedDetailsButton" Grid.Column="1" Content="More info" Style="{StaticResource HeaderButtonStyle}"
-                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="OpenFeaturedItem" />
                                                     </Grid>
                                                     <StackPanel x:Name="FeaturedNavigation" Grid.Column="1" Orientation="Horizontal" Spacing="10" Visibility="Collapsed">
                                                         <Button x:Name="PreviousFeaturedButton" Style="{StaticResource HeaderButtonStyle}" Width="48" Padding="0"
@@ -371,17 +399,17 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                             </Grid>
                                         </Grid>
                                     </Border>
-                                    <StackPanel x:Name="ContinueWatchingShelf" Visibility="Collapsed" Margin="0,0,0,10">
+                                    <StackPanel x:Name="ContinueWatchingShelf" Visibility="Collapsed">
                                         <Button x:Name="ContinueWatchingHeader" Content="Continue Watching" Style="{StaticResource HomeSectionHeaderButtonStyle}" Click="ShowLibrary" HorizontalAlignment="Left" />
-                                        <GridView x:Name="ContinueWatchingGrid" Height="290" XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
+                                        <GridView x:Name="ContinueWatchingGrid" Height="220" XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
                                               IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
-                                              ItemsPanel="{StaticResource ContinueItemsPanel}" ItemTemplate="{StaticResource PosterTemplate}"
+                                              ItemsPanel="{StaticResource ContinueItemsPanel}" ItemTemplate="{StaticResource LandscapeTemplate}"
                                               ItemContainerStyle="{StaticResource ContinueWatchingItemStyle}"
                                               ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollMode="Enabled"
                                               ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollMode="Disabled" />
                                     </StackPanel>
                                     <!-- Installed add-on catalogues are added in their configured order. -->
-                                    <StackPanel x:Name="InstalledHomeShelves" Spacing="14" />
+                                    <StackPanel x:Name="InstalledHomeShelves" Spacing="10" />
                                 </StackPanel>
                             </ScrollViewer>
                             <ScrollViewer x:Name="HomeLoadingPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

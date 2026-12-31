@@ -18,6 +18,24 @@ internal static class AccountLibrarySync
     // Serialize library sync operations so concurrent requests cannot overwrite one another's acknowledged revisions.
     private static readonly SemaphoreSlim SyncGate = new(1);
 
+    public static async Task SyncChangeAsync(StremioAccountClient client)
+    {
+        var accountId = PrototypeSettings.ActiveAccountId;
+        if (accountId is null) return;
+        try
+        {
+            var session = client.TryGetSession();
+            if (session is null) return;
+            var user = await client.GetUserAsync(session.AuthKey);
+            if (string.Equals(user.Id, accountId, StringComparison.Ordinal))
+                await SyncAsync(client, accountId, session.AuthKey);
+        }
+        catch (Exception exception)
+        {
+            DiagnosticsService.Current.Warn("library", "Library change will retry on the next account sync: " + exception.Message);
+        }
+    }
+
     /// <summary>
     /// Synchronize the account collection with the remote service.
     /// </summary>

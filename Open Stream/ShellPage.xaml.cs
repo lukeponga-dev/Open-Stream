@@ -34,6 +34,7 @@ namespace Open_Stream
         private string _section = "Home";
         private readonly SolidColorBrush _inactive = new(Colors.Transparent);
         private bool _pointerInRail;
+        private const double CollapsedRailWidth = 80;
 
         /// <summary>
         /// Initialize the application navigation shell.
@@ -115,9 +116,11 @@ namespace Open_Stream
             foreach (var button in Destinations.Children.OfType<Button>())
             {
                 var selected = Equals(button.Tag, section);
-                button.Background = selected ? Services.ThemePalette.Brush("AccentSoftBrush", ActualTheme) : _inactive;
-                button.BorderBrush = selected ? Services.ThemePalette.Brush("AccentBrush", ActualTheme) : _inactive;
-                button.Foreground = Services.ThemePalette.Brush(selected ? "AccentTextBrush" : "MutedTextBrush", ActualTheme);
+                button.Background = _inactive;
+                button.BorderBrush = selected ? Services.ThemePalette.Brush("HomeAccentBrush", ActualTheme) : _inactive;
+                button.BorderThickness = new Thickness(4, 0, 0, 0);
+                button.Padding = new Thickness(8, 6, 12, 6);
+                button.Foreground = Services.ThemePalette.Brush(selected ? "HomeActiveBrush" : "MutedTextBrush", ActualTheme);
             }
         }
 
@@ -180,7 +183,7 @@ namespace Open_Stream
             Rail.Visibility = player ? Visibility.Collapsed : Visibility.Visible;
             if (player) _pointerInRail = false;
             UpdateInterfaceViewport();
-            ContentFrame.Margin = new Thickness(player ? 0 : 76, 0, 0, 0);
+            ContentFrame.Margin = new Thickness(player ? 0 : CollapsedRailWidth, 0, 0, 0);
             UpdateRailExpansion();
         }
 
@@ -215,7 +218,7 @@ namespace Open_Stream
         // Hide the label at compact width instead of allowing the brand text to overflow.
         private void SetRailExpanded(bool expanded)
         {
-            Rail.Width = expanded ? 240 : 76;
+            Rail.Width = expanded ? 240 : CollapsedRailWidth;
             RailBrandLabel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
             foreach (var button in Destinations.Children.OfType<Button>())
                 if (button.Content is StackPanel panel)
@@ -275,7 +278,7 @@ namespace Open_Stream
                 ContentFrame.GoBack();
                 e.Handled = true;
             }
-            else if (Rail.Width == 76)
+            else if (Rail.Width == CollapsedRailWidth)
             {
                 FocusLeftRail();
                 e.Handled = true;

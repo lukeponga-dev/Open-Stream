@@ -108,7 +108,7 @@ namespace Open_Stream
 
         private void UpdateFeaturedNavigation()
         {
-            FeaturedNavigation.Visibility = FeaturedHero.ActualWidth >= 840 && _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            FeaturedNavigation.Visibility = FeaturedHero.ActualWidth >= (App.IsXbox ? 610 : 840) && _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             FeaturedIndicators.Children.Clear();
             for (int i = 0; i < _featuredItems.Count; i++)
                 FeaturedIndicators.Children.Add(new Border {
@@ -466,6 +466,9 @@ namespace Open_Stream
                     _homeCatalogRequest = null;
                     _pulse?.Stop();
                     HomeLoadingPanel.Visibility = Visibility.Collapsed;
+                    if (App.IsXbox && HomePanel.Visibility == Visibility.Visible &&
+                        (FocusManager.GetFocusedElement() is null || HomeLoadingPanel.FocusState != FocusState.Unfocused))
+                        Shell?.FocusContent();
                 }
                 request.Dispose();
             }
@@ -490,7 +493,7 @@ namespace Open_Stream
                 IsItemClickEnabled = true, SelectionMode = ListViewSelectionMode.None
             };
             ScrollViewer.SetHorizontalScrollMode(grid, ScrollMode.Enabled);
-            ScrollViewer.SetHorizontalScrollBarVisibility(grid, ScrollBarVisibility.Auto);
+            ScrollViewer.SetHorizontalScrollBarVisibility(grid, App.IsXbox ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Auto);
             ScrollViewer.SetVerticalScrollMode(grid, ScrollMode.Disabled);
             grid.SizeChanged += ShelfSizeChanged;
             grid.ItemClick += OpenItem;
@@ -500,13 +503,7 @@ namespace Open_Stream
             shelf.Children.Add(grid);
             InstalledHomeShelves.Children.Add(shelf);
             if (InstalledHomeShelves.Children.Count == 1 && ContinueWatchingGrid.Items.Count == 0)
-            {
-                FeaturedPlayButton.XYFocusDown = header;
-                FeaturedLibraryButton.XYFocusDown = header;
-                FeaturedDetailsButton.XYFocusDown = header;
-                PreviousFeaturedButton.XYFocusDown = header;
-                NextFeaturedButton.XYFocusDown = header;
-            }
+                SetFeaturedDown(header);
         }
 
         private async void OpenHomeCatalog(object sender, RoutedEventArgs e)
@@ -871,18 +868,19 @@ namespace Open_Stream
             // Let the wrap panel handle movement between poster rows. Only the
             // first row returns to its section heading and the last row advances to
             // the next section, so D-pad navigation never skips an entire row.
-            if (sender.Tag is DiscoverCatalogOption or "personal")
+            if (sender.Tag is DiscoverCatalogOption or "personal" || ReferenceEquals(sender, ContinueWatchingGrid))
             {
-                if (args.ItemIndex == 0 && GetSectionHeader(sender) is Button header)
+                if (GetSectionHeader(sender) is Button header)
                 {
                     container.XYFocusUp = header;
-                    header.XYFocusDown = container;
+                    if (args.ItemIndex == 0) header.XYFocusDown = container;
                 }
                 container.XYFocusDown = GetNextSectionHeader(sender);
+                if (args.ItemIndex == 0 && ReferenceEquals(sender, ContinueWatchingGrid))
+                    SetFeaturedDown(ContinueWatchingHeader);
                 return;
             }
-            if (!ReferenceEquals(sender, ContinueWatchingGrid) &&
-                GetSectionHeader(sender) is Button sectionHeader)
+            if (GetSectionHeader(sender) is Button sectionHeader)
             {
                 var columns = TvLayout.GetHomeGridColumnCount(sender.ActualWidth);
                 var row = args.ItemIndex / columns;
@@ -891,29 +889,17 @@ namespace Open_Stream
                 if (row == lastRow) container.XYFocusDown = GetNextSectionHeader(sender);
                 if (args.ItemIndex == 0) sectionHeader.XYFocusDown = container;
             }
-            else if (ReferenceEquals(sender, ContinueWatchingGrid))
-            {
-                if (args.ItemIndex > 0 && sender.ContainerFromIndex(args.ItemIndex - 1) is Control previous)
-                    container.XYFocusLeft = previous;
-                if (args.ItemIndex + 1 < sender.Items.Count &&
-                    sender.ContainerFromIndex(args.ItemIndex + 1) is Control next)
-                    container.XYFocusRight = next;
-            }
-
-            if (args.ItemIndex == 0 &&
-                (ReferenceEquals(sender, ContinueWatchingGrid) || ContinueWatchingGrid.Items.Count == 0))
-            {
-                var firstSection = ContinueWatchingGrid.Items.Count > 0
-                    ? ContinueWatchingHeader : FirstHomeHeader();
-                FeaturedPlayButton.XYFocusDown = firstSection;
-                FeaturedLibraryButton.XYFocusDown = firstSection;
-                FeaturedDetailsButton.XYFocusDown = firstSection;
-                PreviousFeaturedButton.XYFocusDown = firstSection;
-                NextFeaturedButton.XYFocusDown = firstSection;
-            }
-
             if (args.Phase > 0)
                 FindPosterCard(container)?.SetFocused(container.FocusState != FocusState.Unfocused);
+        }
+
+        private void SetFeaturedDown(Button? header)
+        {
+            FeaturedPlayButton.XYFocusDown = header;
+            FeaturedLibraryButton.XYFocusDown = header;
+            FeaturedDetailsButton.XYFocusDown = header;
+            PreviousFeaturedButton.XYFocusDown = header;
+            NextFeaturedButton.XYFocusDown = header;
         }
 
         /// <summary>
@@ -1013,7 +999,7 @@ namespace Open_Stream
             var resultsSpace = Math.Min(260, Math.Max(110, available * 0.48));
             UpdatePreview();
             DiscoverHeaderScroll.MaxHeight = Math.Max(60, available - resultsSpace - 94);
-            DiscoverChips.Visibility = available < 335 ? Visibility.Collapsed : Visibility.Visible;
+            DiscoverChips.Visibility = available < (App.IsXbox ? 450 : 335) ? Visibility.Collapsed : Visibility.Visible;
         }
 
         /// <summary>
@@ -1036,12 +1022,20 @@ namespace Open_Stream
             var width = Math.Max(1, e.NewSize.Width);
             var height = Math.Max(1, e.NewSize.Height);
             var layout = TvLayout.GetViewportLayout(width, height);
-            var horizontalInset = layout.HorizontalInset;
+            var horizontalInset = App.IsXbox && Shell is { } shell ? shell.TvInsets.Right : layout.HorizontalInset;
 
             // Recalculate all safe areas from the effective viewport rather than
             // assuming a fixed desktop/1080p window. This also protects TV overscan.
             ContentSurface.Padding = new Thickness(horizontalInset, Math.Max(8, layout.VerticalInset * 0.45),
                 horizontalInset, Math.Max(8, layout.VerticalInset * 0.45));
+            if (App.IsXbox && Shell is { } tv)
+            {
+                ContentSurface.Padding = new Thickness(16, tv.TvInsets.Top, horizontalInset, tv.TvInsets.Bottom);
+                ScrollViewer.SetHorizontalScrollBarVisibility(ContinueWatchingGrid, ScrollBarVisibility.Hidden);
+                MainHeader.Margin = new Thickness(0, 0, 0, height < 620 ? 8 : 16);
+                BottomControllerBar.Margin = new Thickness(0, 4, 0, 0);
+                BottomControllerBar.Padding = new Thickness(2, 6, 2, 0);
+            }
 
             HeaderActionsColumn.Width = layout.StackHeader ? new GridLength(0) : GridLength.Auto;
             Grid.SetColumn(HeaderActions, layout.StackHeader ? 0 : 1);
@@ -1049,7 +1043,7 @@ namespace Open_Stream
             HeaderActions.Margin = layout.StackHeader ? new Thickness(0, 8, 0, 0) : new Thickness(0, 4, 0, 0);
             HeaderText.Margin = layout.StackHeader ? new Thickness(0) : new Thickness(0, 0, 16, 0);
 
-            PageSubtitle.Visibility = height < 560 ? Visibility.Collapsed : Visibility.Visible;
+            PageSubtitle.Visibility = height < (App.IsXbox ? 620 : 560) ? Visibility.Collapsed : Visibility.Visible;
 
             // Avoid leaving controller focus on a navigation target that just hid.
             var focusedControl = FocusManager.GetFocusedElement() as Control;
@@ -1059,8 +1053,13 @@ namespace Open_Stream
             PageTitle.FontSize = Math.Clamp(width * 0.028, 25, height < 620 ? 32 : 44);
             PageTitle.LineHeight = PageTitle.FontSize * 1.3;
             PageSubtitle.FontSize = width < 1100 ? 14 : width < 1500 ? 16 : 19;
-            var contentWidth = Math.Max(1, width - horizontalInset * 2);
+            var contentWidth = Math.Max(1, width - ContentSurface.Padding.Left - ContentSurface.Padding.Right);
             // Reflow toolbar actions when space is limited.
+            if (App.IsXbox && height < 620)
+            {
+                PageTitle.FontSize = 26;
+                PageTitle.LineHeight = 34;
+            }
             var inlineActions = contentWidth >= 720;
             Grid.SetColumn(DiscoverFilterActions, inlineActions ? 1 : 0);
             Grid.SetRow(DiscoverFilterActions, inlineActions ? 0 : 1);
@@ -1237,6 +1236,7 @@ namespace Open_Stream
             ReplaceItems(ContinueWatchingGrid, items);
             LoadResumeArtwork(items);
             ContinueWatchingShelf.Visibility = items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            SetFeaturedDown(items.Count > 0 ? ContinueWatchingHeader : FirstHomeHeader());
             // Local history remains available even when the public catalog is offline.
             if (items.Count > 0 && HomeLoadingPanel.Visibility != Visibility.Visible)
             {
@@ -2765,6 +2765,7 @@ namespace Open_Stream
             // This makes D-pad Up/Down predictable even when responsive layouts move
             // controls into a different row or column.
             var firstControl = FocusManager.FindFirstFocusableElement(panel) as Control;
+            if (focusWasInContent && App.IsXbox && FocusHomeContent()) return;
             if (focusWasInContent && firstControl is not null)
                 firstControl.Focus(FocusState.Programmatic);
         }

@@ -35,6 +35,10 @@ namespace Open_Stream
         private readonly SolidColorBrush _inactive = new(Colors.Transparent);
         private bool _pointerInRail;
         private const double CollapsedRailWidth = 80;
+        private double _railWidth = CollapsedRailWidth;
+        private bool _railExpanded;
+        private WeakReference<Control>? _contentFocus;
+        internal Thickness TvInsets { get; private set; }
 
         /// <summary>
         /// Initialize the application navigation shell.
@@ -90,6 +94,23 @@ namespace Open_Stream
                 ZoomViewport.ActualWidth, ZoomViewport.ActualHeight, zoom);
             ShellSurface.Width = width;
             ShellSurface.Height = height;
+            if (App.IsXbox)
+            {
+                var (horizontal, vertical) = Services.TvLayout.XboxInsets(width, height);
+                TvInsets = new Thickness(horizontal, vertical, horizontal, vertical);
+                _railWidth = horizontal + 68;
+                Rail.Padding = new Thickness(horizontal, vertical, 8, vertical);
+                RailBrand.Margin = new Thickness(12, 0, 0, 14);
+                RailScroll.Margin = new Thickness(0);
+                RailScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
+                var safeHeight = height - 2 * vertical;
+                var (buttonHeight, spacing) = Services.TvLayout.XboxRailLayout(safeHeight, Destinations.Children.Count);
+                Destinations.Spacing = spacing;
+                foreach (var button in Destinations.Children.OfType<Button>())
+                    button.Height = buttonHeight;
+                SetRailExpanded(_railExpanded);
+            }
+            ContentFrame.Margin = new Thickness(ContentFrame.Content is PlayerPage ? 0 : _railWidth, 0, 0, 0);
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -127,15 +148,20 @@ namespace Open_Stream
         /// <summary>
         /// Focus left rail.
         /// </summary>
-        internal void FocusLeftRail() =>
+        internal void FocusLeftRail()
+        {
+            if (FocusManager.GetFocusedElement() is Control focused && !Destinations.Children.Contains(focused))
+                _contentFocus = new WeakReference<Control>(focused);
             Destinations.Children.OfType<Button>().First(b => Equals(b.Tag, _section)).Focus(FocusState.Keyboard);
+        }
 
         /// <summary>
         /// Focus content.
         /// </summary>
         internal void FocusContent()
         {
-            if (ContentFrame.Content is MainPage main && main.FocusDiscoverContent()) return;
+            if (ContentFrame.Content is MainPage main &&
+                ((App.IsXbox && main.FocusHomeContent()) || main.FocusDiscoverContent())) return;
             if (ContentFrame.Content is DependencyObject page &&
                 FocusManager.FindFirstFocusableElement(page) is Control first)
                 first.Focus(FocusState.Keyboard);
@@ -147,6 +173,7 @@ namespace Open_Stream
         private void OpenSection(object sender, RoutedEventArgs e)
         {
             if (sender is not Button { Tag: string section }) return;
+            _contentFocus = null;
             // Downloads can be opened from a details card or from the rail.
             if (section == "Downloads")
             {
@@ -183,7 +210,7 @@ namespace Open_Stream
             Rail.Visibility = player ? Visibility.Collapsed : Visibility.Visible;
             if (player) _pointerInRail = false;
             UpdateInterfaceViewport();
-            ContentFrame.Margin = new Thickness(player ? 0 : CollapsedRailWidth, 0, 0, 0);
+            _contentFocus = null;
             UpdateRailExpansion();
         }
 
@@ -218,7 +245,8 @@ namespace Open_Stream
         // Hide the label at compact width instead of allowing the brand text to overflow.
         private void SetRailExpanded(bool expanded)
         {
-            Rail.Width = expanded ? 240 : CollapsedRailWidth;
+            _railExpanded = expanded;
+            Rail.Width = expanded ? _railWidth + 160 : _railWidth;
             RailBrandLabel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
             foreach (var button in Destinations.Children.OfType<Button>())
                 if (button.Content is StackPanel panel)
@@ -248,7 +276,8 @@ namespace Open_Stream
             }
             if (e.Key is VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Right)
             {
-                FocusContent();
+                if (_contentFocus is null || !_contentFocus.TryGetTarget(out var previous) || !previous.Focus(FocusState.Keyboard))
+                    FocusContent();
                 e.Handled = true;
             }
         }
@@ -278,7 +307,7 @@ namespace Open_Stream
                 ContentFrame.GoBack();
                 e.Handled = true;
             }
-            else if (Rail.Width == CollapsedRailWidth)
+            else if (!_railExpanded)
             {
                 FocusLeftRail();
                 e.Handled = true;

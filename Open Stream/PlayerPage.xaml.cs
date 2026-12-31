@@ -59,6 +59,8 @@ public sealed partial class PlayerPage : Page
         _viewModel.MuteCommand = new Open_Stream.Commands.RelayCommand(() => MuteClicked(MuteButton, new RoutedEventArgs()));
         // Initialize compiled scalar bindings after the view model and managed commands are ready.
         InitializeComponent();
+        PlaybackProgressSlider.IsEnabledChanged += (_, _) => UpdateTransportFocus();
+        UpdateTransportFocus();
         // Compiled bindings access ViewModel directly; no managed object is assigned to native DataContext.
         _progressTimer.Tick += (_, _) =>
         {
@@ -79,11 +81,19 @@ public sealed partial class PlayerPage : Page
     /// <summary>
     /// Viewport size changed.
     /// </summary>
+    private void UpdateTransportFocus() =>
+        BackSourcesButton.XYFocusDown = PlaybackProgressSlider.IsEnabled ? PlaybackProgressSlider : PlayPauseButton;
+
     private void ViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var layout = TvLayout.GetViewportLayout(e.NewSize.Width, e.NewSize.Height);
         var insets = new Thickness(layout.HorizontalInset, layout.VerticalInset,
             layout.HorizontalInset, layout.VerticalInset);
+        if (App.IsXbox)
+        {
+            var (horizontal, vertical) = TvLayout.XboxInsets(e.NewSize.Width, e.NewSize.Height);
+            insets = new Thickness(horizontal, vertical, horizontal, vertical);
+        }
         // Use effective viewport dimensions so compact windows and TV scaling have the same readable hierarchy.
         var compact = e.NewSize.Width < 760 || e.NewSize.Height < 540;
         // Header and transport bar stay inside the TV-safe area; scrims remain full bleed.
@@ -92,13 +102,24 @@ public sealed partial class PlayerPage : Page
         TitleText.FontSize = compact ? 22 : 30;
         StatusOverlay.MaxWidth = Math.Max(1, Math.Min(900, e.NewSize.Width - insets.Left - insets.Right - 180));
         // The hint competes with the centred transport buttons on narrow windows.
-        ControllerHintText.Visibility = e.NewSize.Width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+        var transportWidth = e.NewSize.Width - insets.Left - insets.Right;
+        ControllerHintText.Text = transportWidth < 1000 ? "Y  Options    B  Back" : "LB/RB  10 s    Y  Audio & subtitles    B  Back";
+        ControllerHintText.Visibility = transportWidth < 690 ? Visibility.Collapsed : Visibility.Visible;
         // Keep all six playback controls reachable when the window is too narrow for one row.
-        var stackTransport = e.NewSize.Width < 560;
+        var stackTransport = transportWidth < 540;
         Grid.SetRow(SecondaryTransport, stackTransport ? 1 : 0);
         Grid.SetColumn(SecondaryTransport, stackTransport ? 1 : 2);
         SecondaryTransport.HorizontalAlignment = stackTransport ? HorizontalAlignment.Center : HorizontalAlignment.Right;
         SecondaryTransport.Margin = new Thickness(0, stackTransport ? 8 : 0, 0, 0);
+        ForwardButton.XYFocusRight = stackTransport ? null : SubtitlesButton;
+        SubtitlesButton.XYFocusLeft = stackTransport ? null : ForwardButton;
+        RewindButton.XYFocusDown = stackTransport ? SubtitlesButton : null;
+        PlayPauseButton.XYFocusDown = stackTransport ? OptionsButton : null;
+        ForwardButton.XYFocusDown = stackTransport ? MuteButton : null;
+        SubtitlesButton.XYFocusUp = stackTransport ? RewindButton : PlaybackProgressSlider;
+        OptionsButton.XYFocusUp = stackTransport ? PlayPauseButton : PlaybackProgressSlider;
+        MuteButton.XYFocusUp = stackTransport ? ForwardButton : PlaybackProgressSlider;
+
         PrimaryTransport.Spacing = compact ? 10 : 20;
         SecondaryTransport.Spacing = compact ? 8 : 14;
         foreach (var button in new[] { RewindButton, PlayPauseButton, ForwardButton, SubtitlesButton, OptionsButton, MuteButton })

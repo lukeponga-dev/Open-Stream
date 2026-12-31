@@ -186,6 +186,19 @@ foreach (var (width, expectedColumns) in new[] { (280d, 1), (320d, 2), (480d, 3)
     Check(cardWidth > 0 && columns * cardWidth + (columns - 1) * 28 <= width + 0.01,
         $"Poster grid overflow at {width}px");
 }
+// Check Xbox effective pixels, including the 200% scale of a 1080p display.
+foreach (var (width, height) in new[] { (960d, 540d), (1280d, 720d), (1920d, 1080d) })
+{
+    var (horizontal, vertical) = Open_Stream.Services.TvLayout.XboxInsets(width, height);
+    Check(horizontal >= width * 0.05 && vertical >= height * 0.05, "Xbox overscan");
+    var (button, gap) = Open_Stream.Services.TvLayout.XboxRailLayout(height - 2 * vertical, 8);
+    Check(button >= 44 && gap >= 6 && 44 + 8 * button + 7 * gap <= height - 2 * vertical + 0.01,
+        $"All eight navigation targets should fit at {width}px");
+    var shelf = width - 2 * horizontal - 68 - 16;
+    var card = Open_Stream.Services.TvLayout.XboxShelfWidth(shelf);
+    Check(card >= 180 && Math.Abs(shelf / card - Math.Round(shelf / card)) < 0.01,
+        $"Home should show complete cards at {width}px");
+}
 // Interface zoom must reflow the viewport instead of resizing content outside the screen.
 foreach (var zoom in new[] { 75, 100, 125, 150, 175 })
 {

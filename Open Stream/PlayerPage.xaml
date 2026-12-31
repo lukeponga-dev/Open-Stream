@@ -36,6 +36,10 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualPrimaryBrush" Value="White" />
+            <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource AccentBrush}" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="3" />
+            <Setter Property="FocusVisualSecondaryThickness" Value="2" />
         </Style>
     </Page.Resources>
 

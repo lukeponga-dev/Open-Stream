@@ -10,6 +10,27 @@ namespace Open_Stream.Services;
 /// <remarks>Values are based on XAML effective pixels, not the physical resolution of the connected display.</remarks>
 public static class TvLayout
 {
+    // Apply overscan to the full, zoom-adjusted viewport before reserving the rail.
+    public static (double Horizontal, double Vertical) XboxInsets(double width, double height) =>
+        (Math.Ceiling(width * 0.05), Math.Ceiling(height * 0.05));
+
+    public static (double ButtonHeight, double Spacing) XboxRailLayout(double safeHeight, int count)
+    {
+        // At high zoom the rail scrolls, keeping each target at least 44 pixels tall.
+        var available = safeHeight - 44;
+        var height = Math.Clamp(Math.Floor((available - (count - 1) * 6) / count), 44, 56);
+        var spacing = Math.Clamp((available - count * height) / (count - 1), 6, 14);
+        return (height, spacing);
+    }
+
+    // Keep an integral number of landscape cards visible, including their focus borders.
+    public static double XboxShelfWidth(double width)
+    {
+        if (!double.IsFinite(width) || width <= 0) return 180;
+        var columns = Math.Clamp((int)(width / 180), 1, 5);
+        return Math.Min(350, width / columns);
+    }
+
     // Reserve enough space for the results grid alongside the 306px preview.
     public static bool FitsDiscoverPreview(double width, double height) =>
         double.IsFinite(width) && double.IsFinite(height) && width >= 1020 && height >= 490;

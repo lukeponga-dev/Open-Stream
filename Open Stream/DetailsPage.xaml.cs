@@ -37,15 +37,18 @@ public sealed partial class DetailsPage : Page
     private void DetailsViewportSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var layout = TvLayout.GetViewportLayout(e.NewSize.Width, e.NewSize.Height);
-        var width = Math.Max(1, e.NewSize.Width - layout.HorizontalInset * 2);
-        _sideBySide = width >= 960 && e.NewSize.Height >= 480;
+        var tv = App.IsXbox ? Frame?.Tag as ShellPage : null;
         var inset = Math.Min(layout.HorizontalInset, 48);
         var vertical = Math.Min(layout.VerticalInset, 27);
-        DetailsContent.Margin = new Thickness(inset, vertical, inset, vertical);
+        DetailsContent.Margin = tv is null ? new Thickness(inset, vertical, inset, vertical)
+            : new Thickness(16, tv.TvInsets.Top, tv.TvInsets.Right, tv.TvInsets.Bottom);
+        var width = Math.Max(1, e.NewSize.Width - DetailsContent.Margin.Left - DetailsContent.Margin.Right);
+        _sideBySide = width >= (tv is null ? 960 : 720) && e.NewSize.Height >= 480;
         DetailsFooter.Visibility = width >= 510 && e.NewSize.Height >= 390 ? Visibility.Visible : Visibility.Collapsed;
         StreamsColumn.Width = _sideBySide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         MediaRow.Height = _sideBySide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        DetailsSections.ColumnSpacing = _sideBySide ? 32 : 0;
+        DetailsSections.ColumnSpacing = _sideBySide ? (width < 960 ? 20 : 32) : 0;
+        DetailsContent.RowSpacing = e.NewSize.Height < 620 ? 8 : 14;
         DetailsSections.RowSpacing = _sideBySide ? 0 : 20;
         Grid.SetColumn(StreamsPanel, _sideBySide ? 1 : 0);
         Grid.SetRow(StreamsPanel, _sideBySide ? 0 : 1);
@@ -70,12 +73,18 @@ public sealed partial class DetailsPage : Page
     private void MediaSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var width = e.NewSize.Width;
-        ArtworkFrame.Height = width * 9 / 16;
+        ArtworkFrame.Height = _sideBySide && App.IsXbox
+            ? Math.Min(width * 9 / 16, DetailsScroll.ActualHeight * 0.40)
+            : width * 9 / 16;
         TitleText.FontSize = Math.Clamp(width * 0.064, 26, 40);
-        DetailsActions.Orientation = width < 540 ? Orientation.Vertical : Orientation.Horizontal;
+        var compact = width < 540;
+        DetailsActions.Orientation = compact ? Orientation.Vertical : Orientation.Horizontal;
+        foreach (var button in new[] { LoadStreamsButton, LibraryButton, ViewStreamsButton })
+            button.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
         LoadStreamsButton.MinWidth = Math.Min(170, width);
         LibraryButton.MinWidth = Math.Min(168, width);
         ViewStreamsButton.MinWidth = Math.Min(140, width);
+        ConfigureControllerFocus();
     }
 
     private void StreamsSizeChanged(object sender, SizeChangedEventArgs e)
@@ -186,7 +195,7 @@ public sealed partial class DetailsPage : Page
         }
 
         // First visit defaults focus to the primary play action.
-        LoadStreamsButton.Focus(FocusState.Programmatic);
+        LoadStreamsButton.Focus(App.IsXbox ? FocusState.Keyboard : FocusState.Programmatic);
     }
 
     /// <summary>
@@ -562,10 +571,11 @@ public sealed partial class DetailsPage : Page
     private void ConfigureControllerFocus()
     {
         // Explicit focus paths make directional TV navigation predictable.
-        LoadStreamsButton.XYFocusRight = LibraryButton;
-        LibraryButton.XYFocusLeft = LoadStreamsButton;
-        LibraryButton.XYFocusRight = ViewStreamsButton;
-        ViewStreamsButton.XYFocusLeft = LibraryButton;
+        var stacked = DetailsActions.Orientation == Orientation.Vertical;
+        LoadStreamsButton.XYFocusRight = stacked ? null : LibraryButton;
+        LibraryButton.XYFocusLeft = stacked ? null : LoadStreamsButton;
+        LibraryButton.XYFocusRight = stacked ? null : ViewStreamsButton;
+        ViewStreamsButton.XYFocusLeft = stacked ? null : LibraryButton;
         ViewStreamsButton.XYFocusRight = _sideBySide ? StreamList : null;
         StreamList.XYFocusLeft = _sideBySide ? ViewStreamsButton : null;
 
@@ -574,11 +584,13 @@ public sealed partial class DetailsPage : Page
         SeasonHint.Visibility = hasSeries ? Visibility.Visible : Visibility.Collapsed;
         Control? firstContent = hasSeries ? SeasonRail : _sideBySide ? null : StreamList;
         ViewStreamsButton.XYFocusDown = firstContent;
-        LoadStreamsButton.XYFocusDown = firstContent;
-        LibraryButton.XYFocusDown = firstContent;
+        LoadStreamsButton.XYFocusDown = stacked ? LibraryButton : firstContent;
+        LibraryButton.XYFocusDown = stacked ? ViewStreamsButton : firstContent;
+        LibraryButton.XYFocusUp = stacked ? LoadStreamsButton : null;
+        ViewStreamsButton.XYFocusUp = stacked ? LibraryButton : null;
 
         SeasonRail.XYFocusDown = hasEpisodes ? EpisodeRail : StreamList;
-        SeasonRail.XYFocusUp = LoadStreamsButton;
+        SeasonRail.XYFocusUp = stacked ? ViewStreamsButton : LoadStreamsButton;
         EpisodeRail.XYFocusUp = SeasonRail;
         EpisodeRail.XYFocusDown = StreamList;
         StreamList.XYFocusUp = _sideBySide ? BackButton : hasEpisodes ? EpisodeRail : hasSeries ? SeasonRail : LoadStreamsButton;

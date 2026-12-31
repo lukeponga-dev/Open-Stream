@@ -24,7 +24,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource PrimaryTextBrush}" />
             <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource AccentBrush}" />
-            <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+            <Setter Property="FocusVisualPrimaryThickness" Value="3" />
+            <Setter Property="FocusVisualSecondaryThickness" Value="2" />
+            <Setter Property="FontSize" Value="18" />
             <Setter Property="Padding" Value="12,6" />
             <Setter Property="Height" Value="54" />
             <Setter Property="CornerRadius" Value="8" />
@@ -34,7 +36,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
     <!-- Zoom changes the available layout dimensions, not merely the render transform. -->
     <Grid x:Name="ZoomViewport" Background="{ThemeResource AppBackgroundBrush}" SizeChanged="ZoomViewportSizeChanged">
         <Viewbox Stretch="Uniform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-            <Grid x:Name="ShellSurface" Background="{ThemeResource AppBackgroundBrush}">
+            <Grid x:Name="ShellSurface" Background="{ThemeResource AppBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
         <Frame x:Name="ContentFrame" Margin="80,0,0,0" Navigated="ContentNavigated"
                NoFocusCandidateFound="ContentFocusBoundary" />
         <Border x:Name="Rail" Width="80" HorizontalAlignment="Left" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,0,1,0"
@@ -44,12 +46,12 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" Spacing="18" Margin="12,0,0,26">
+                <StackPanel x:Name="RailBrand" Orientation="Horizontal" Spacing="18" Margin="12,0,0,26">
                     <Image Source="ms-appx:///Assets/Brand/OpenStreamMark.png" Width="30" Height="30" Stretch="Uniform" />
                     <TextBlock x:Name="RailBrandLabel" Text="Open Stream" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="20" FontWeight="Bold" Visibility="Collapsed" />
                 </StackPanel>
-                <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto"
-                              VerticalAlignment="Center" Margin="0,0,0,56">
+                <ScrollViewer x:Name="RailScroll" Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto"
+                              VerticalAlignment="Center" Margin="0,0,0,56" IsTabStop="False">
                     <StackPanel x:Name="Destinations" Spacing="12">
                         <Button Tag="Search" AutomationProperties.Name="Search" ToolTipService.ToolTip="Search" Click="OpenSection" Style="{StaticResource RailButton}">
                             <StackPanel Orientation="Horizontal" Spacing="18">

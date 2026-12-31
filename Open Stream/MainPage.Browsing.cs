@@ -21,7 +21,18 @@ public sealed partial class MainPage
     private double _maxShelfWidth = 350;
 
     private double ShelfWidth(double width) =>
+        App.IsXbox ? TvLayout.XboxShelfWidth(width) :
         Math.Clamp(width / 5, Math.Min(180, Math.Max(1, width)), _maxShelfWidth);
+
+    internal bool FocusHomeContent()
+    {
+        if (HomePanel.Visibility != Visibility.Visible || HomeShelves.Visibility != Visibility.Visible)
+            return false;
+        if (FeaturedHero.Visibility == Visibility.Visible && FeaturedPlayButton.Focus(FocusState.Keyboard))
+            return true;
+        var header = ContinueWatchingShelf.Visibility == Visibility.Visible ? ContinueWatchingHeader : FirstHomeHeader();
+        return header?.Focus(FocusState.Keyboard) == true;
+    }
 
     private void HomeShelvesSizeChanged(object sender, SizeChangedEventArgs e)
     {
@@ -34,7 +45,17 @@ public sealed partial class MainPage
         var heroHeight = Math.Clamp(viewport.Height * 0.35, 230, 470);
         _maxShelfWidth = Math.Clamp(PosterCard.WidthForLandscapeHeight((available - heroHeight) / 2), 180, 350);
         var rowHeight = PosterCard.LandscapeHeight(ShelfWidth(viewport.Width));
-        FeaturedHero.Height = Math.Max(230, Math.Min(heroHeight, available - 2 * rowHeight));
+        if (App.IsXbox)
+        {
+            // Keep a complete first shelf on screen. Use the second row only when
+            // both rows, their headings and the spotlight fit at the current zoom.
+            var shelfHeight = rowHeight + ContinueWatchingHeader.MinHeight + HomeRows.Spacing;
+            var twoRows = viewport.Height - 2 * shelfHeight - InstalledHomeShelves.Spacing;
+            var remaining = twoRows >= 230 ? twoRows : viewport.Height - shelfHeight;
+            FeaturedHero.Height = Math.Clamp(remaining, 190, 470);
+        }
+        else
+            FeaturedHero.Height = Math.Max(230, Math.Min(heroHeight, available - 2 * rowHeight));
 
         var compact = FeaturedHero.Height < 270 || viewport.Width < 520;
         FeaturedTitleText.FontSize = Math.Clamp(viewport.Width * 0.033, 25, compact ? 34 : FeaturedHero.Height * 0.13);
@@ -43,6 +64,12 @@ public sealed partial class MainPage
         FeaturedDescriptionText.FontSize = viewport.Width < 1000 ? 16 : 18;
         FeaturedDescriptionText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         FeaturedIndicators.Visibility = viewport.Width < 1100 ? Visibility.Collapsed : Visibility.Visible;
+        if (App.IsXbox)
+        {
+            FeaturedLabel.Visibility = Visibility.Collapsed;
+            FeaturedDescriptionText.Visibility = FeaturedHero.Height >= 268 ? Visibility.Visible : Visibility.Collapsed;
+            FeaturedMetadataText.FontSize = compact ? 16 : 18;
+        }
 
         ResizeShelf(ContinueWatchingGrid);
         foreach (var shelf in InstalledHomeShelves.Children.OfType<StackPanel>())

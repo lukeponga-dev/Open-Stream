@@ -61,14 +61,15 @@ public sealed partial class MainPage
     private void HeroSizeChanged(object sender, SizeChangedEventArgs e)
     {
         var width = e.NewSize.Width;
-        HeroActions.Visibility = width >= 860 ? Visibility.Visible : Visibility.Collapsed;
+        HeroActions.Visibility = width >= 860 && e.NewSize.Height >= 230 ? Visibility.Visible : Visibility.Collapsed;
         FeaturedArtwork.Width = width * 0.78;
         var compact = width < 500;
         var large = width >= 840 && e.NewSize.Height >= 270;
         var buttonHeight = large ? Math.Clamp(e.NewSize.Height * 0.22, 60, 72) : 54;
         var fontSize = compact ? 15 : large ? 23 : 19;
         var available = width - SpotlightContent.Margin.Left - SpotlightContent.Margin.Right;
-        if (width >= 840) available -= 240;
+        var showNavigation = width >= (App.IsXbox ? 610 : 840);
+        if (showNavigation) available -= width < 1100 ? 118 : 240;
         HeroButtons.Width = Math.Max(1, Math.Min(available, Math.Clamp(width * 0.35, 490, 600)));
         HeroButtons.ColumnSpacing = compact ? 4 : large ? 20 : 12;
         FeaturedPlayLabel.FontSize = fontSize;
@@ -82,7 +83,7 @@ public sealed partial class MainPage
         }
         FeaturedLibraryButton.Visibility = width < 350 ? Visibility.Collapsed : Visibility.Visible;
         HeroButtons.ColumnDefinitions[1].Width = width < 350 ? new GridLength(0) : new GridLength(1.2, GridUnitType.Star);
-        FeaturedNavigation.Visibility = width >= 840 && _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        FeaturedNavigation.Visibility = showNavigation && _featuredItems.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateFeaturedLibrary()

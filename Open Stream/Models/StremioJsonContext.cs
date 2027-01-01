@@ -32,6 +32,7 @@ namespace  Open_Stream.Models;
 [JsonSerializable(typeof(StremioTorrentCreateRequest))]
 [JsonSerializable(typeof(List<MetaItem>))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(Open_Stream.Services.WatchHistoryDocument))]
 [JsonSerializable(typeof(WatchProgress))]
 [JsonSerializable(typeof(List<WatchProgress>))]
 [JsonSerializable(typeof(AccountLibrary))]

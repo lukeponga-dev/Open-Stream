@@ -166,6 +166,49 @@ public sealed partial class MainPage
         _ => items
     };
 
+    private void ContinueWatchingRightTapped(object sender, Windows.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+    {
+        DependencyObject? node = e.OriginalSource as DependencyObject;
+        while (node is not null && node is not GridViewItem)
+            node = VisualTreeHelper.GetParent(node);
+        if (node is GridViewItem { Content: MetaItem item })
+        {
+            ShowContinueWatchingMenu((FrameworkElement)node, item);
+            e.Handled = true;
+        }
+    }
+
+    private void ShowContinueWatchingMenu(FrameworkElement anchor, MetaItem item)
+    {
+        if (item.WatchProgress is not { } progress) return;
+        var menu = new MenuFlyout();
+        void Open(bool play)
+        {
+            _returnGrid = ContinueWatchingGrid;
+            _returnTitle = item;
+            _lastFocusedItem = anchor as Control;
+            Frame.Navigate(typeof(DetailsPage), new DetailsPage.FeaturedRequest(item, play, progress.VideoId));
+        }
+        var resume = new MenuFlyoutItem { Text = "Resume" };
+        resume.Click += (_, _) => Open(true);
+        menu.Items.Add(resume);
+        var restart = new MenuFlyoutItem { Text = "Start over" };
+        restart.Click += (_, _) => { PrototypeSettings.RemoveWatchProgress(progress); Open(true); };
+        menu.Items.Add(restart);
+        var remove = new MenuFlyoutItem { Text = "Remove from Continue Watching" };
+        remove.Click += (_, _) =>
+        {
+            PrototypeSettings.RemoveWatchProgress(progress);
+            RefreshContinueWatching();
+            ContinueWatchingHeader.Focus(FocusState.Keyboard);
+        };
+        menu.Items.Add(remove);
+        var details = new MenuFlyoutItem { Text = "View details" };
+        details.Click += (_, _) => Open(false);
+        menu.Items.Add(details);
+        menu.ShowAt(anchor);
+    }
+
     private void HandleDashboardKeys(object sender, KeyRoutedEventArgs e)
     {
         if (e.Handled || FocusManager.GetFocusedElement() is not Control focus || focus is TextBox or PasswordBox or ComboBox { IsDropDownOpen:true }) return;
@@ -177,6 +220,12 @@ public sealed partial class MainPage
         }
         if (e.Key is VirtualKey.GamepadX or VirtualKey.GamepadMenu && focus is GridViewItem { Content: MetaItem item })
         {
+            if (ContinueWatchingGrid.Items.Contains(item) && item.WatchProgress is not null)
+            {
+                ShowContinueWatchingMenu(focus, item);
+                e.Handled = true;
+                return;
+            }
             var menu = new MenuFlyout();
             var details = new MenuFlyoutItem { Text = "View details" };
             details.Click += (_,_) => { _lastFocusedItem=focus; Frame.Navigate(typeof(DetailsPage),item); };

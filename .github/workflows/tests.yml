@@ -24,6 +24,8 @@ jobs:
             os: ubuntu-latest
           - harness: AddonSync
             os: ubuntu-latest
+          - harness: ContinueWatching
+            os: ubuntu-latest
           - harness: LibraryState
             os: ubuntu-latest
           - harness: PlayerLoading

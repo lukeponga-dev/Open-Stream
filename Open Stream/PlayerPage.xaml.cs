@@ -39,6 +39,10 @@ public sealed partial class PlayerPage : Page
     // Compiled XAML binding accesses this property directly, including in native AOT builds.
     private PlayerViewModel ViewModel => _viewModel;
     private readonly DispatcherTimer _progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly Stopwatch _watchClock = Stopwatch.StartNew();
+    private PlaybackProgressTracker _watchTracker = new();
+    private double _lastWatchSave;
+    private long _watchSession;
     private bool _updatingProgress;
     private bool _adjustingSeek;
     private MediaPlaybackItem? _playbackItem;
@@ -64,10 +68,14 @@ public sealed partial class PlayerPage : Page
         // Compiled bindings access ViewModel directly; no managed object is assigned to native DataContext.
         _progressTimer.Tick += (_, _) =>
         {
-            SaveProgress();
             // A queued tick can run after the platform closes a playback session.
             if (!_viewModel.Active || !_viewModel.MediaReady) return;
-            try { UpdatePlaybackProgress(); }
+            try
+            {
+                SampleWatchTime();
+                if (_watchClock.Elapsed.TotalSeconds - _lastWatchSave >= ContinueWatchingPolicy.Current.SaveIntervalSeconds) SaveProgress();
+                UpdatePlaybackProgress();
+            }
             catch (Exception ex) when (ex is ObjectDisposedException or System.Runtime.InteropServices.COMException)
             {
                 _progressTimer.Stop();
@@ -149,6 +157,7 @@ public sealed partial class PlayerPage : Page
     protected override async void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
+        App.SavingPlayback += SaveProgress;
         _queue = e.Parameter as PlayerQueue;
         var sourceRequest = _queue?.Request ?? e.Parameter;
         _request = sourceRequest as PlaybackRequest;
@@ -240,6 +249,7 @@ public sealed partial class PlayerPage : Page
     /// </summary>
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
+        App.SavingPlayback -= SaveProgress;
         // Capture the final position before clearing the media source resets it.
         CancelNextEpisode();
         SaveProgress();
@@ -324,6 +334,13 @@ public sealed partial class PlayerPage : Page
                 BuildPlaybackOptionButtons();
                 HideLoadingScreen();
                 _viewModel.Buffering = false;
+                var savedWatch = _request?.Item is MetaItem watchItem
+                    ? PrototypeSettings.GetWatchProgress(watchItem.Type, watchItem.Id, _request.VideoId ?? watchItem.Id)
+                    : null;
+                _watchSession = _request?.Item is MetaItem sessionItem
+                    ? PrototypeSettings.BeginWatchSession(sessionItem, _request.VideoId ?? sessionItem.Id) : 0;
+                _watchTracker = new PlaybackProgressTracker(savedWatch?.WatchedRanges);
+                _lastWatchSave = _watchClock.Elapsed.TotalSeconds;
                 // Resume only after the new source exposes its seek range. Match
                 // the episode as well as the title, and reject out-of-range offsets.
                 if (_audioRetryPosition is TimeSpan retryPosition)
@@ -432,9 +449,15 @@ public sealed partial class PlayerPage : Page
         catch (OperationCanceledException) { }
     }
 
-    /// <summary>
-    /// Persist the current playback position for later resume.
-    /// </summary>
+    private void SampleWatchTime()
+    {
+        if (!_viewModel.MediaReady) return;
+        var session = Player.MediaPlayer.PlaybackSession;
+        _watchTracker.Sample(session.Position.TotalSeconds, _watchClock.Elapsed.TotalSeconds,
+            session.PlaybackState == MediaPlaybackState.Playing && !_viewModel.Completed, session.PlaybackRate);
+    }
+
+    /// <summary>Persist the current playback position for later resume.</summary>
     private void SaveProgress()
     {
         // Manual playback-lab URLs have no catalog item and stay out of history.
@@ -444,8 +467,10 @@ public sealed partial class PlayerPage : Page
         try
         {
             var session = Player.MediaPlayer.PlaybackSession;
+            SampleWatchTime();
             PrototypeSettings.SaveWatchProgress(item, _request.VideoId ?? item.Id,
-                session.Position.TotalSeconds, session.NaturalDuration.TotalSeconds, _viewModel.Completed);
+                session.Position.TotalSeconds, session.NaturalDuration.TotalSeconds, _viewModel.Completed, _watchTracker.WatchedSeconds, _watchSession, _watchTracker.Ranges);
+            _lastWatchSave = _watchClock.Elapsed.TotalSeconds;
         }
         catch (Exception ex)
         {
@@ -497,6 +522,11 @@ public sealed partial class PlayerPage : Page
                 (sender.PlaybackState == MediaPlaybackState.Playing || sender.PlaybackState == MediaPlaybackState.Paused))
                 EndBuffering();
             if (!_viewModel.MediaReady) return;
+            if (sender.PlaybackState != MediaPlaybackState.Playing)
+            {
+                _watchTracker.ResetSample();
+                if (sender.PlaybackState == MediaPlaybackState.Paused) SaveProgress();
+            }
             if (sender.PlaybackState == MediaPlaybackState.Playing)
                 _viewModel.Status = "Playing";
             else if (sender.PlaybackState == MediaPlaybackState.Paused)
@@ -568,7 +598,9 @@ public sealed partial class PlayerPage : Page
             return;
 
         var target = TimeSpan.FromSeconds(Math.Max(0, e.NewValue));
+        _watchTracker.ResetSample();
         Player.MediaPlayer.PlaybackSession.Position = target;
+        SaveProgress();
         _viewModel.CurrentTime = FormatPlaybackTime(target);
         ShowPlaybackChrome(hideAutomatically: true);
     }
@@ -1020,6 +1052,8 @@ public sealed partial class PlayerPage : Page
         {
             if (session.CanSeek) session.Position = TimeSpan.Zero;
             _viewModel.Completed = false;
+            _watchTracker = new PlaybackProgressTracker();
+            _lastWatchSave = _watchClock.Elapsed.TotalSeconds;
             _progressTimer.Start();
             Player.MediaPlayer.Play();
             UpdatePlayPauseButton();
@@ -1065,7 +1099,9 @@ public sealed partial class PlayerPage : Page
         if (target < TimeSpan.Zero) target = TimeSpan.Zero;
         if (session.NaturalDuration > TimeSpan.Zero && target > session.NaturalDuration)
             target = session.NaturalDuration;
+        _watchTracker.ResetSample();
         session.Position = target;
+        SaveProgress();
         UpdatePlaybackProgress();
         ShowPlayerMessage($"{(offset < TimeSpan.Zero ? "Rewound" : "Skipped forward")} {Math.Abs(offset.TotalSeconds):0} seconds", hideAutomatically: true);
         DiagnosticsService.Current.Info("player", $"Seeked to {target.TotalSeconds:0} seconds");

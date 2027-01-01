@@ -1275,7 +1275,10 @@ namespace Open_Stream
             _returnGrid = sender as GridView;
             _returnTitle = item;
             _lastFocusedItem = FocusManager.GetFocusedElement() as Control;
-            Frame.Navigate(typeof(DetailsPage), item);
+            if (ReferenceEquals(sender, ContinueWatchingGrid) && item.WatchProgress is { } progress)
+                Frame.Navigate(typeof(DetailsPage), new DetailsPage.FeaturedRequest(item, true, progress.VideoId));
+            else
+                Frame.Navigate(typeof(DetailsPage), item);
         }
 
         /// <summary>

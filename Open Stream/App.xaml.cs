@@ -24,6 +24,7 @@ namespace Open_Stream
     {
         // Application-owned composition root; individual player scopes remain isolated.
         internal static Services.PlaybackServices PlaybackDependencies { get; } = new();
+        internal static event Action? SavingPlayback;
         /// <summary>
         /// Initialize application XAML and register application-level error handling.
         /// </summary>
@@ -47,7 +48,17 @@ namespace Open_Stream
                 }
             }
 
-            Suspending += (_, _) => Services.DiagnosticsService.Current.Info("lifecycle", "Application suspended");
+            Suspending += async (_, args) =>
+            {
+                var deferral = args.SuspendingOperation.GetDeferral();
+                try
+                {
+                    SavingPlayback?.Invoke();
+                    await Services.WatchHistoryStore.FlushAsync();
+                    Services.DiagnosticsService.Current.Info("lifecycle", "Application suspended");
+                }
+                finally { deferral.Complete(); }
+            };
             Resuming += (_, _) => Services.DiagnosticsService.Current.Info("lifecycle", "Application resumed");
 
             UnhandledException += (_, args) =>

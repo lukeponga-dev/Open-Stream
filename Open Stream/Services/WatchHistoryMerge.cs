@@ -41,18 +41,26 @@ internal static class WatchHistoryMerge
             videoId, state.TimeOffset / 1000d, state.Duration / 1000d, updated);
     }
 
-    public static bool IsResumable(WatchProgress progress) =>
+    public static bool HasPlaybackPosition(WatchProgress progress) =>
         progress.Item is not null && !string.IsNullOrWhiteSpace(progress.Item.Id) &&
-        !string.IsNullOrWhiteSpace(progress.VideoId) && double.IsFinite(progress.PositionSeconds) &&
-        double.IsFinite(progress.DurationSeconds) && progress.PositionSeconds >= 10 &&
-        progress.DurationSeconds > progress.PositionSeconds && progress.Percent < 95;
+        !string.IsNullOrWhiteSpace(progress.VideoId) && !progress.IsCompleted &&
+        double.IsFinite(progress.PositionSeconds) && double.IsFinite(progress.DurationSeconds) &&
+        progress.DurationSeconds > progress.PositionSeconds &&
+        (progress.PositionSeconds > 0 || (progress.PositionSeconds == 0 && progress.WatchedSeconds > 0)) &&
+        (progress.WatchedSeconds.HasValue || progress.Percent < 100 *
+            (progress.Item.Type == "series" ? ContinueWatchingPolicy.Current.EpisodeCompletion : ContinueWatchingPolicy.Current.MovieCompletion));
 
-    // One title per card. Newest state wins, including a zero-position completion marker.
+    public static bool IsResumable(WatchProgress progress) =>
+        HasPlaybackPosition(progress) &&
+        (progress.WatchedSeconds ?? progress.PositionSeconds) >= ContinueWatchingPolicy.Current.MinimumWatchedSeconds &&
+        progress.PositionSeconds > 0;
+
+    // One video per entry. Newest state wins, including a zero-position completion marker.
     // Prefer the device's state on ties; filtering unfinished items happens after merging.
     public static IReadOnlyList<WatchProgress> Merge(IEnumerable<WatchProgress> local, IEnumerable<WatchProgress> remote) =>
         local.Concat(remote).Where(progress => progress is not null && progress.Item is not null &&
             !string.IsNullOrWhiteSpace(progress.Item.Id) && !string.IsNullOrWhiteSpace(progress.VideoId))
-            .GroupBy(progress => (progress.Item.Type, progress.Item.Id))
+            .GroupBy(progress => (progress.Item.Type, progress.Item.Id, progress.VideoId))
             .Select(group => group.OrderByDescending(progress => progress.UpdatedAt).First())
             .OrderByDescending(progress => progress.UpdatedAt).ToList();
 }

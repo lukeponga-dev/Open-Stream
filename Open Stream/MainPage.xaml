@@ -401,7 +401,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                                     </Border>
                                     <StackPanel x:Name="ContinueWatchingShelf" Visibility="Collapsed">
                                         <Button x:Name="ContinueWatchingHeader" Content="Continue Watching" Style="{StaticResource HomeSectionHeaderButtonStyle}" Click="ShowLibrary" HorizontalAlignment="Left" />
-                                        <GridView x:Name="ContinueWatchingGrid" Height="220" XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
+                                        <GridView x:Name="ContinueWatchingGrid" RightTapped="ContinueWatchingRightTapped" Height="220" XYFocusKeyboardNavigation="Enabled" SizeChanged="ShelfSizeChanged" ContainerContentChanging="PosterContainerChanging"
                                               IsItemClickEnabled="True" ItemClick="OpenItem" SelectionMode="None"
                                               ItemsPanel="{StaticResource ContinueItemsPanel}" ItemTemplate="{StaticResource LandscapeTemplate}"
                                               ItemContainerStyle="{StaticResource ContinueWatchingItemStyle}"

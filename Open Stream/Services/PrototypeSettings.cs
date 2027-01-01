@@ -494,9 +494,14 @@ public static class PrototypeSettings
         }
     }
 
+    private static string LocalHistoryPath() => LibraryFilePath(AccountPrefix(ActiveAccountId) + "continue_watching.json");
+
+    private static List<WatchProgress> ReadLegacyHistory() =>
+        ReadLocalWatchHistory().Select(entry => entry.Progress).ToList();
+
     private static IReadOnlyList<WatchProgress> GetMergedWatchHistory()
     {
-        var local = ReadLocalWatchHistory().Select(entry => entry.Progress);
+        var local = WatchHistoryStore.Read(LocalHistoryPath(), ReadLegacyHistory);
         var remote = new List<WatchProgress>();
         if (ActiveAccountId is { } accountId)
         {
@@ -527,34 +532,34 @@ public static class PrototypeSettings
 
     /// <summary>Resolve resume position even when the title is outside the visible Home shelf.</summary>
     public static WatchProgress? GetWatchProgress(string type, string id, string videoId) =>
-        GetMergedWatchHistory().FirstOrDefault(progress => WatchHistoryMerge.IsResumable(progress) &&
+        GetMergedWatchHistory().FirstOrDefault(progress => WatchHistoryMerge.HasPlaybackPosition(progress) &&
             progress.Item.Type == type && progress.Item.Id == id && progress.VideoId == videoId);
 
-    /// <summary>Save a profile-local resume position or completion marker.</summary>
-    public static void SaveWatchProgress(MetaItem item, string videoId, double position, double duration, bool completed = false)
+    internal static long BeginWatchSession(MetaItem item, string videoId) =>
+        WatchHistoryStore.BeginSession(LocalHistoryPath(), item.Type, item.Id, videoId);
+
+    /// <summary>Save a device-local position or completion marker.</summary>
+    public static void SaveWatchProgress(MetaItem item, string videoId, double position, double duration,
+        bool completed = false, double watchedSeconds = 0, long session = 0, IReadOnlyList<PlaybackRange>? ranges = null)
     {
-        // Store only title identity and artwork, never expiring or credential-bearing stream URLs.
-        try
-        {
-            var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-                System.Text.Encoding.UTF8.GetBytes($"{item.Type}/{item.Id}")));
-            if (!double.IsFinite(position) || !double.IsFinite(duration)) return;
-            var finished = completed || (duration > 0 && position / duration >= 0.95);
-            if (!finished && (position < 10 || duration <= position)) return;
+        if (string.IsNullOrWhiteSpace(item.Id) || string.IsNullOrWhiteSpace(videoId) ||
+            !double.IsFinite(position) || !double.IsFinite(duration) || !double.IsFinite(watchedSeconds) ||
+            duration <= 0 || position < 0 || position > duration) return;
+        var finished = PlaybackProgressTracker.IsComplete(item.Type, watchedSeconds, duration, completed);
+        if (!finished && (watchedSeconds <= 0 || position >= duration)) return;
+        var snapshot = new MetaItem { Id = item.Id, Type = item.Type, Name = item.Name,
+            Poster = item.Poster, ReleaseInfo = item.ReleaseInfo };
+        var progress = new WatchProgress(snapshot, videoId, finished ? 0 : position, duration, DateTimeOffset.UtcNow)
+            { WatchedSeconds = watchedSeconds, WatchedRanges = ranges?.ToList(), IsCompleted = finished };
+        WatchHistoryStore.Save(LocalHistoryPath(), ReadLegacyHistory, progress, session);
+    }
 
-            // A completion marker suppresses older imported progress instead of resurrecting it on the next sync.
-            var snapshot = new MetaItem { Id = item.Id, Type = item.Type, Name = item.Name,
-                Poster = item.Poster, ReleaseInfo = item.ReleaseInfo };
-            var progress = new WatchProgress(snapshot, videoId, finished ? 0 : position, Math.Max(0, duration), DateTimeOffset.UtcNow);
-            WatchHistory.Values[key] = JsonSerializer.Serialize(progress, StremioJsonContext.Default.WatchProgress);
-
-            // Bound device storage independently of the visible shelf, retaining recent completion markers.
-            var keep = ReadLocalWatchHistory().OrderByDescending(entry => entry.Progress.UpdatedAt)
-                .Take(100).Select(entry => entry.Key).ToHashSet();
-            foreach (var stale in WatchHistory.Values.Keys.Where(value => !keep.Contains(value)).ToList())
-                WatchHistory.Values.Remove(stale);
-        }
-        catch (Exception exception) { DiagnosticsService.Current.Warn("watch-history", "Could not save progress: " + exception.Message); }
+    public static void RemoveWatchProgress(WatchProgress progress)
+    {
+        // Keep a local marker so an older synchronized entry cannot reappear.
+        var marker = new WatchProgress(progress.Item, progress.VideoId, 0, progress.DurationSeconds, DateTimeOffset.UtcNow)
+            { WatchedSeconds = 0, IsCompleted = true };
+        WatchHistoryStore.Save(LocalHistoryPath(), ReadLegacyHistory, marker);
     }
 
     /// <summary>

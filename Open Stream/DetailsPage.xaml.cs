@@ -31,7 +31,7 @@ namespace Open_Stream;
 /// </summary>
 public sealed partial class DetailsPage : Page
 {
-    internal sealed record FeaturedRequest(MetaItem Item, bool Play);
+    internal sealed record FeaturedRequest(MetaItem Item, bool Play, string? VideoId = null);
 
     // Keep details controls within the available effective pixels, including snapped windows.
     private void DetailsViewportSizeChanged(object sender, SizeChangedEventArgs e)
@@ -141,6 +141,7 @@ public sealed partial class DetailsPage : Page
 
     // Saved watch progress for the current title.
     private WatchProgress? _resume;
+    private string? _requestedVideoId;
 
     // Flattened episode collection for season navigation.
     private List<VideoItem> _seriesVideos = new();
@@ -273,6 +274,7 @@ public sealed partial class DetailsPage : Page
         base.OnNavigatedTo(e);
         ResetStreamOpening();
         var featured = e.Parameter as FeaturedRequest;
+        _requestedVideoId = featured?.VideoId;
         var previous = featured?.Item ?? e.Parameter as MetaItem;
         if (e.NavigationMode == NavigationMode.Back && _returnSource is not null &&
             previous is not null && _item is not null && previous.Id == _item.Id && previous.Type == _item.Type)
@@ -434,7 +436,8 @@ public sealed partial class DetailsPage : Page
                 string.Equals(video.Id, _resume?.VideoId, StringComparison.Ordinal));
             var savedId = PrototypeSettings.GetSelectedEpisode(item.Id);
             // Fall back to the first regular episode when no saved selection exists.
-            var defaultVideo = _seriesVideos.FirstOrDefault(video => video.Id == savedId) ?? resumeVideo
+            var defaultVideo = _seriesVideos.FirstOrDefault(video => video.Id == _requestedVideoId)
+                ?? _seriesVideos.FirstOrDefault(video => video.Id == savedId) ?? resumeVideo
                 ?? _seriesVideos.FirstOrDefault(video => GetSeasonNumber(video) == 1 && GetEpisodeNumber(video) == 1)
                 ?? _seriesVideos.FirstOrDefault(video => GetSeasonNumber(video) > 0)
                 ?? _seriesVideos.FirstOrDefault();

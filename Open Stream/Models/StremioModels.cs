@@ -810,6 +810,9 @@ public sealed record AddonEndpoint(string Name, Uri ManifestUri);
 
 public sealed record WatchProgress(MetaItem Item, string VideoId, double PositionSeconds, double DurationSeconds, DateTimeOffset UpdatedAt)
 {
+    public double? WatchedSeconds { get; init; }
+    public bool IsCompleted { get; init; }
+    public List<Open_Stream.Services.PlaybackRange>? WatchedRanges { get; init; }
     [JsonIgnore]
     public double Percent => DurationSeconds > 0 ? Math.Clamp(PositionSeconds / DurationSeconds * 100, 0, 100) : 0;
     [JsonIgnore]

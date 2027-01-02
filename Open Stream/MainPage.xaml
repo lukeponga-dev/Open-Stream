@@ -579,19 +579,27 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     </Grid>
                     <Grid x:Name="LibraryPanel" Visibility="Collapsed" RowSpacing="12">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                        <ScrollViewer VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Auto">
-                            <StackPanel Orientation="Horizontal" Spacing="12" Padding="6">
-                                <ComboBox x:Name="LibraryType" Width="156" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Title type" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
-                                    <ComboBoxItem Content="All titles"/><ComboBoxItem Content="Movies"/><ComboBoxItem Content="Series"/>
-                                </ComboBox>
-                                <ComboBox x:Name="LibraryOrder" Width="202" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Library order" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
-                                    <ComboBoxItem Content="Last watched"/><ComboBoxItem Content="A to Z"/><ComboBoxItem Content="Z to A"/><ComboBoxItem Content="Saved order"/>
-                                </ComboBox>
-                                <ComboBox x:Name="LibraryStateFilter" Width="200" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Viewing history" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
-                                    <ComboBoxItem Content="All activity"/><ComboBoxItem Content="In progress"/><ComboBoxItem Content="Watched"/><ComboBoxItem Content="Not watched"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </ScrollViewer>
+                        <Grid x:Name="LibraryFilterBar" ColumnSpacing="12" RowSpacing="8" Padding="6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ComboBox x:Name="LibraryType" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Title type" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
+                                <ComboBoxItem Content="All titles"/><ComboBoxItem Content="Movies"/><ComboBoxItem Content="Series"/>
+                            </ComboBox>
+                            <ComboBox x:Name="LibraryOrder" Grid.Column="1" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Library order" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
+                                <ComboBoxItem Content="Last watched"/><ComboBoxItem Content="A to Z"/><ComboBoxItem Content="Z to A"/><ComboBoxItem Content="Saved order"/>
+                            </ComboBox>
+                            <ComboBox x:Name="LibraryStateFilter" Grid.Column="2" Style="{StaticResource DiscoverPickerStyle}" AutomationProperties.Name="Viewing history" SelectionChanged="LibraryFilterChanged" SelectedIndex="0">
+                                <ComboBoxItem Content="All activity"/><ComboBoxItem Content="In progress"/><ComboBoxItem Content="Watched"/><ComboBoxItem Content="Not watched"/>
+                            </ComboBox>
+                        </Grid>
                         <GridView Grid.Row="1" x:Name="LibraryGrid" SizeChanged="CatalogSizeChanged" ItemsPanel="{StaticResource HomeGridItemsPanel}" ContainerContentChanging="PosterContainerChanging" IsItemClickEnabled="True" ItemClick="OpenItem"
                               SelectionMode="None" ItemTemplate="{StaticResource PosterTemplate}" />
                         <TextBlock Grid.Row="1" x:Name="EmptyLibraryText" Text="Your library is empty. Open a title and choose Add to library." TextWrapping="Wrap" Visibility="{x:Bind ViewModel.Library.EmptyVisibility, Mode=OneWay}"
@@ -623,19 +631,23 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Grid Margin="0,0,0,18" ColumnSpacing="18">
+                        <Grid x:Name="AddonHeaderGrid" Margin="0,0,0,18" ColumnSpacing="18" RowSpacing="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Add-ons" FontFamily="{StaticResource HeadingFont}" FontSize="44"
-                                       FontWeight="Bold" />
+                                <TextBlock x:Name="AddonHeadingText" Text="Add-ons" FontFamily="{StaticResource HeadingFont}" FontSize="44"
+                                       FontWeight="Bold" TextWrapping="Wrap" />
                                 <TextBlock x:Name="AddonCountText" VerticalAlignment="Center"
                                        Foreground="{ThemeResource MutedTextBrush}" FontSize="21"
-                                       FontWeight="SemiBold" />
+                                       FontWeight="SemiBold" TextWrapping="Wrap" />
                             </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <StackPanel x:Name="AddonHeaderActions" Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                                 <Button x:Name="AddonSyncAccountButton" Content="⟳  Sync Add-ons"
                                     Style="{StaticResource HeaderButtonStyle}" Click="SyncAddonsFromPage"
                                     AutomationProperties.Name="Sync installed add-ons" />

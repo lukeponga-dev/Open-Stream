@@ -586,6 +586,26 @@ public sealed class StreamItem
     [JsonIgnore]
     public string CardProvider => string.IsNullOrWhiteSpace(Provider) ? "Unknown provider" : Provider.Trim();
 
+    // Set after checking the configured streaming server for a fully downloaded file.
+    [JsonIgnore]
+    public bool ServerCached { get; set; }
+
+    // Torrentio and similar add-ons mark Real-Debrid cached files with RD+ in name/title.
+    // ServerCached covers torrents already downloaded on the configured playback server.
+    [JsonIgnore]
+    public bool IsRdCached
+    {
+        get
+        {
+            if (ServerCached) return true;
+            var text = string.Join('\n', Name, Title, Description, BehaviorHints?.Filename);
+            return text.Contains("RD+", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [JsonIgnore]
+    public string CacheBadge => IsRdCached ? "RD+" : "";
+
     [JsonIgnore]
     public string ProviderGlyph
     {
@@ -616,16 +636,30 @@ public sealed class StreamItem
     }
 
     [JsonIgnore]
-    public string QualityBadge => CardQuality.Split("  ·  ")[0] switch
+    public string QualityBadge
     {
-        "4K" => "4K",
-        "1080p" => "1080p",
-        "720p" => "720p",
-        _ => "Video"
-    };
+        get
+        {
+            var quality = CardQuality.Split("  ·  ")[0] switch
+            {
+                "4K" => "4K",
+                "1080p" => "1080p",
+                "720p" => "720p",
+                _ => "Video"
+            };
+            return IsRdCached ? "RD+  " + quality : quality;
+        }
+    }
 
     [JsonIgnore]
-    public string StreamDetails => CardQuality == "Quality not specified" ? CardMetrics : $"{CardQuality}  ·  {CardMetrics}";
+    public string StreamDetails
+    {
+        get
+        {
+            var details = CardQuality == "Quality not specified" ? CardMetrics : $"{CardQuality}  ·  {CardMetrics}";
+            return IsRdCached ? "RD+  ·  " + details : details;
+        }
+    }
 
     [JsonIgnore]
     public string CardMetrics

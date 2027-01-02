@@ -23,6 +23,26 @@ public static class TvLayout
         return (height, spacing);
     }
 
+    // Keep desktop rail targets reachable on short windows before the rail scrolls.
+    public static (double ButtonHeight, double Spacing) DesktopRailLayout(double safeHeight, int count)
+    {
+        if (count <= 0) return (54, 12);
+        if (!double.IsFinite(safeHeight) || safeHeight <= 0) safeHeight = 540;
+        const double preferredHeight = 54;
+        const double preferredSpacing = 12;
+        var preferred = count * preferredHeight + (count - 1) * preferredSpacing;
+        if (preferred <= safeHeight) return (preferredHeight, preferredSpacing);
+        // Prefer 6px gaps, then tighten to 4px so eight 44px targets still fit
+        // before the rail has to scroll on a short window.
+        foreach (var compactSpacing in new[] { 6d, 4d })
+        {
+            var height = Math.Clamp(Math.Floor((safeHeight - (count - 1) * compactSpacing) / count), 44, preferredHeight);
+            if (count * height + (count - 1) * compactSpacing <= safeHeight || compactSpacing == 4)
+                return (height, compactSpacing);
+        }
+        return (44, 4);
+    }
+
     // Keep an integral number of landscape cards visible, including their focus borders.
     public static double XboxShelfWidth(double width)
     {
@@ -55,6 +75,23 @@ public static class TvLayout
         var contentWidth = Math.Max(1, width - horizontalInset * 2 - gap);
         return new TvViewportLayout(horizontalInset, verticalInset, gap, sidebarWidth,
             contentWidth < 1180, width >= 1180);
+    }
+
+    // Title details stay cinematic: poster on wide screens, stacked actions when narrow.
+    // Series keep a shorter hero so the title, seasons and episode shelf remain on the first TV screen.
+    public static DetailsHeroLayout GetDetailsHeroLayout(double width, double height, bool series = false)
+    {
+        if (!double.IsFinite(width) || width <= 0) width = 960;
+        if (!double.IsFinite(height) || height <= 0) height = 540;
+        var showPoster = width >= 980 && height >= 520;
+        var titleSize = Math.Clamp(width * 0.034, 28, 46);
+        var stackActions = width < 620;
+        var compact = series || height < 640;
+        var posterWidth = compact ? 156 : 188;
+        var posterHeight = compact ? 234 : 282;
+        var synopsisLines = compact ? 2 : 3;
+        var copyWidth = Math.Clamp(width * (showPoster ? 0.58 : 0.72), 280, 780);
+        return new DetailsHeroLayout(showPoster, titleSize, stackActions, posterWidth, posterHeight, synopsisLines, copyWidth);
     }
 
     public static int DiscoverColumns(double contentWidth) =>
@@ -125,6 +162,9 @@ public static class TvLayout
 
 public readonly record struct TvViewportLayout(double HorizontalInset, double VerticalInset,
     double ContentGap, double SidebarWidth, bool StackHeader, bool ShowDetailsPoster);
+
+public readonly record struct DetailsHeroLayout(bool ShowPoster, double TitleSize, bool StackActions,
+    double PosterWidth, double PosterHeight, int SynopsisLines, double CopyWidth);
 
 public readonly record struct AddonGridLayout(double GridWidth, int Columns, double TileWidth,
     bool StackTopActions, bool StackImportActions);

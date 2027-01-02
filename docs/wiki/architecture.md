@@ -68,11 +68,11 @@ Package.appxmanifest references scale-qualified PNG resources in the app Assets 
 
 ## Service layer and persistence
 
-- `StremioAddonClient`: manifests, catalogues, metadata fallback and stream resources.
+- `StremioAddonClient`: manifests, catalogues, metadata fallback and stream resources. Successful catalogue, metadata and stream responses are cached briefly and shared across pages; explicit Home refresh bypasses that cache.
 - `StremioAccountClient`: authentication, user retrieval, session restoration and remote account operations.
 - `AccountAddonSync`: merges configured providers and pending removals; isolates individual manifest errors and honours cancellation.
 - `AccountLibrarySync`: serialises sync operations, merges remote records and local pending revisions, acknowledges edits after upload.
-- `StremioStreamingServiceClient`: server identification, configuration and torrent endpoint resolution.
+- `StremioStreamingServiceClient`: server identification, configuration, torrent endpoint resolution, and a read-only stats check for files already downloaded on the server.
 - `StreamResolver`: source classification and playback support checks.
 - `PrototypeSettings`: saved configuration, profile-scoped library/provider state, imported Stremio resume snapshots and local watch history; legacy device history remains separate.
 - `DiagnosticsService`: bounded in-app diagnostics; startup failures are also recorded to `startup_crash.log`.

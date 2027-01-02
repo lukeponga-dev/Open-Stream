@@ -108,9 +108,36 @@ namespace Open_Stream
                 Destinations.Spacing = spacing;
                 foreach (var button in Destinations.Children.OfType<Button>())
                     button.Height = buttonHeight;
-                SetRailExpanded(_railExpanded);
+                RailScroll.MaxHeight = Math.Max(1, safeHeight - 44);
             }
-            ContentFrame.Margin = new Thickness(ContentFrame.Content is PlayerPage ? 0 : _railWidth, 0, 0, 0);
+            else
+            {
+                // Short desktop windows keep every destination reachable by shrinking
+                // the rail first, then scrolling if the compact targets still overflow.
+                var compact = height < 640;
+                Rail.Padding = compact ? new Thickness(8, 8, 8, 8) : new Thickness(10, 27, 10, 27);
+                RailBrand.Margin = compact ? new Thickness(12, 0, 0, 8) : new Thickness(12, 0, 0, 26);
+                var brand = compact ? 38 : 56;
+                var safeHeight = height - Rail.Padding.Top - Rail.Padding.Bottom - brand;
+                var (buttonHeight, spacing) = Services.TvLayout.DesktopRailLayout(safeHeight, Destinations.Children.Count);
+                Destinations.Spacing = spacing;
+                foreach (var button in Destinations.Children.OfType<Button>())
+                    button.Height = buttonHeight;
+                // Viewbox measurement can leave the scroller unbounded, so cap it
+                // to the remaining rail height and let overflow scroll into view.
+                RailScroll.MaxHeight = Math.Max(1, safeHeight);
+            }
+            SetRailExpanded(_railExpanded);
+            UpdateContentInset();
+        }
+
+        // Keep page content beside the rail so expansion reflows instead of covering titles.
+        private void UpdateContentInset()
+        {
+            if (ContentFrame is null || Rail is null) return;
+            var player = ContentFrame.Content is PlayerPage || Rail.Visibility != Visibility.Visible;
+            var inset = player ? 0 : Math.Max(_railWidth, Rail.Width);
+            ContentFrame.Margin = new Thickness(inset, 0, 0, 0);
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -190,6 +217,7 @@ namespace Open_Stream
             {
                 FocusContent();
                 main.OpenSection(section);
+                UpdateRailExpansion();
             }
         }
 
@@ -252,6 +280,7 @@ namespace Open_Stream
                 if (button.Content is StackPanel panel)
                     foreach (var label in panel.Children.OfType<TextBlock>())
                         label.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            UpdateContentInset();
         }
 
         /// <summary>

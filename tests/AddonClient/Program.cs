@@ -12,6 +12,29 @@ static void Check(bool condition, string message) { if (!condition) throw new Ex
 var method = typeof(StremioAddonClient).GetMethod("BuildResourceUri", BindingFlags.NonPublic | BindingFlags.Static)!;
 var plain = (Uri)method.Invoke(null, [new Uri("https://example.test/config/manifest.json"), "stream/series/tt123.json"])!;
 Check(plain.AbsoluteUri == "https://example.test/config/stream/series/tt123.json", "Plain resource URI changed");
+var cachedStream = new StreamItem { Name = "Torrentio\nRD+", Title = "Movie.2026.1080p.WEB" };
+Check(cachedStream.IsRdCached && cachedStream.CacheBadge == "RD+" && cachedStream.QualityBadge.Contains("RD+")
+    && cachedStream.StreamDetails.StartsWith("RD+"), "Cached Real-Debrid streams must be labelled RD+");
+var uncachedStream = new StreamItem { Name = "Torrentio\nRD", Title = "Movie.2026.1080p.WEB" };
+Check(!uncachedStream.IsRdCached && uncachedStream.CacheBadge == "" && !uncachedStream.QualityBadge.Contains("RD+"),
+    "Uncached Real-Debrid streams must not be labelled RD+");
+const string completeHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const string partialHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+var serverCache = StreamingServerCache.Parse(
+    $$"""
+    {
+      "{{completeHash}}": { "downloaded": 2000, "files": [ { "length": 2000 } ] },
+      "{{partialHash}}": { "downloaded": 524288, "files": [ { "length": 8000000 } ] }
+    }
+    """);
+var downloadedStream = new StreamItem { Name = "Torrentio\n1080p", Title = "Movie.2026.1080p.WEB", InfoHash = completeHash, FileIndex = 0 };
+serverCache.Mark(downloadedStream);
+Check(downloadedStream.ServerCached && downloadedStream.IsRdCached && downloadedStream.QualityBadge.StartsWith("RD+")
+    && downloadedStream.StreamDetails.StartsWith("RD+"), "Fully downloaded server files must be labelled RD+");
+var partialStream = new StreamItem { Name = "Torrentio\n1080p", Title = "Movie.2026.1080p.WEB", InfoHash = partialHash, FileIndex = 0 };
+serverCache.Mark(partialStream);
+Check(!partialStream.ServerCached && !partialStream.IsRdCached && !partialStream.QualityBadge.Contains("RD+"),
+    "Partial server probes must not be labelled RD+");
 var escaped = (Uri)method.Invoke(null, [new Uri("https://example.test/config/manifest.json?token=a%2Fb&scope=x%26y"), "meta/series/custom%3A123.json"])!;
 Check(escaped.AbsoluteUri == "https://example.test/config/meta/series/custom%3A123.json?token=a%2Fb&scope=x%26y", "Escaped path or query changed");
 // Browse requests must use the selected provider, genre and paging extras.
@@ -31,6 +54,23 @@ var catalogItems = await catalogClient.GetProviderCatalogAsync(catalogOption, "S
 Check(catalogItems.Single().Id == "tt456", "Provider catalogue response was not parsed");
 Check(catalogHandler.Requests.Any(u => u.AbsolutePath.Contains("catalog/movie/custom/genre=Science%20Fiction&skip=100.json")
     && u.Query == "?token=abc"), "Genre, paging or provider configuration was lost");
+var catalogGets = catalogHandler.Requests.Count(u => u.AbsolutePath.Contains("catalog/movie/custom"));
+var cachedCatalog = await catalogClient.GetProviderCatalogAsync(catalogOption, "Science Fiction", 100);
+Check(cachedCatalog.Single().Id == "tt456", "Cached catalogue response was not reused");
+Check(catalogHandler.Requests.Count(u => u.AbsolutePath.Contains("catalog/movie/custom")) == catalogGets,
+    "Repeated catalogue request contacted the provider again");
+using var cancelledCatalog = new CancellationTokenSource();
+cancelledCatalog.Cancel();
+try
+{
+    await catalogClient.GetProviderCatalogAsync(catalogOption, "Science Fiction", 100, cancelledCatalog.Token);
+    throw new Exception("Cached catalogue ignored cancellation");
+}
+catch (OperationCanceledException) { }
+var refreshedCatalog = await catalogClient.GetProviderCatalogAsync(catalogOption, "Science Fiction", 100, refresh: true);
+Check(refreshedCatalog.Single().Id == "tt456", "Refreshed catalogue response was not parsed");
+Check(catalogHandler.Requests.Count(u => u.AbsolutePath.Contains("catalog/movie/custom")) == catalogGets + 1,
+    "Explicit catalogue refresh did not contact the provider");
 try
 {
     await catalogClient.GetProviderCatalogAsync(catalogOption, "Unknown genre");

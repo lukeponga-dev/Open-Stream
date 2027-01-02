@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -27,12 +28,34 @@ public sealed class StremioAddonClient
 {
     public static readonly Uri CinemetaManifest = new("https://v3-cinemeta.strem.io/manifest.json");
     public static readonly Uri OpenSubtitlesManifest = new("https://opensubtitles-v3.strem.io/manifest.json");
-    private static readonly HttpClient DefaultHttp = new() { Timeout = TimeSpan.FromSeconds(12) };
+    private static readonly HttpClient DefaultHttp = CreateDefaultHttp();
     private readonly HttpClient _http;
 
     public StremioAddonClient() : this(DefaultHttp) { }
     internal StremioAddonClient(HttpClient http) => _http = http;
     private static readonly ConcurrentDictionary<string, (AddonManifest Manifest, DateTimeOffset Expires)> ManifestCache = new();
+    // Shared across page clients so Home, Discover and Details reuse the same provider responses.
+    private static readonly ConcurrentDictionary<string, (object Value, DateTimeOffset Expires)> ResourceCache = new();
+    private static readonly ConcurrentDictionary<string, Lazy<Task<object>>> Inflight = new();
+    private const int ResourceCacheLimit = 80;
+
+    private static HttpClient CreateDefaultHttp()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            AutomaticDecompression = DecompressionMethods.All,
+            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
+            EnableMultipleHttp2Connections = true,
+            MaxConnectionsPerServer = 16
+        };
+        return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(12) };
+    }
+
+    /// <summary>Drop cached catalogue, metadata and stream responses after an explicit refresh.</summary>
+    internal static void ClearResourceCache()
+    {
+        ResourceCache.Clear();
+    }
 
     /// <summary>
     /// Retrieve the provider manifest.
@@ -59,7 +82,8 @@ public sealed class StremioAddonClient
         string type,
         string catalogId = "top",
         string? search = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool refresh = false)
     {
         var manifest = await GetManifestAsync(CinemetaManifest, cancellationToken);
         if (!SupportsResource(manifest, "catalog", type, catalogId))
@@ -73,13 +97,14 @@ public sealed class StremioAddonClient
             ? ""
             : "/search=" + Uri.EscapeDataString(search.Trim());
         var uri = BuildResourceUri(CinemetaManifest, $"catalog/{type}/{catalogId}{extra}.json");
-        var response = await GetAsync(uri, StremioJsonContext.Default.CatalogResponse, "catalog", cancellationToken);
+        var response = await GetAsync(uri, StremioJsonContext.Default.CatalogResponse, "catalog", cancellationToken, refresh);
         return response.Metas;
     }
 
     /// <summary>Load a declared catalogue from its installed provider, with optional genre and paging.</summary>
     public async Task<IReadOnlyList<MetaItem>> GetProviderCatalogAsync(
-        DiscoverCatalogOption option, string? genre = null, int skip = 0, CancellationToken cancellationToken = default)
+        DiscoverCatalogOption option, string? genre = null, int skip = 0, CancellationToken cancellationToken = default,
+        bool refresh = false)
     {
         var manifest = await GetManifestAsync(option.Addon.ManifestUri, cancellationToken);
         var catalog = manifest.Catalogs.FirstOrDefault(c => c.Type == option.Catalog.Type && c.Id == option.Catalog.Id);
@@ -105,7 +130,7 @@ public sealed class StremioAddonClient
         var path = "catalog/" + Uri.EscapeDataString(catalog.Type) + "/" + Uri.EscapeDataString(catalog.Id) +
             (extras.Count == 0 ? "" : "/" + string.Join("&", extras)) + ".json";
         var response = await GetAsync(BuildResourceUri(option.Addon.ManifestUri, path),
-            StremioJsonContext.Default.CatalogResponse, "catalog", cancellationToken);
+            StremioJsonContext.Default.CatalogResponse, "catalog", cancellationToken, refresh);
         return response.Metas ?? Array.Empty<MetaItem>().ToList();
     }
 
@@ -159,7 +184,8 @@ public sealed class StremioAddonClient
         AddonEndpoint addon,
         string type,
         string videoId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool refresh = false)
     {
         var manifest = await GetManifestAsync(addon.ManifestUri, cancellationToken);
         if (!SupportsResource(manifest, "stream", type, videoId))
@@ -170,7 +196,7 @@ public sealed class StremioAddonClient
 
         var uri = BuildResourceUri(addon.ManifestUri,
             $"stream/{type}/{Uri.EscapeDataString(videoId)}.json");
-        var response = await GetAsync(uri, StremioJsonContext.Default.StreamResponse, "streams", cancellationToken);
+        var response = await GetAsync(uri, StremioJsonContext.Default.StreamResponse, "streams", cancellationToken, refresh);
         foreach (var stream in response.Streams)
         {
             stream.Provider = manifest.Name;
@@ -327,24 +353,94 @@ public sealed class StremioAddonClient
         Uri uri,
         JsonTypeInfo<T> typeInfo,
         string area,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool refresh = false)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var cacheKey = area + "|" + uri.AbsoluteUri;
+        // Manifests keep their own validated cache; do not reuse an unchecked payload.
+        if (area != "manifest" && !refresh && TryGetCached(cacheKey, out T cached))
+        {
+            DiagnosticsService.Current.Info(area, $"Cache hit {uri.Host}");
+            return cached;
+        }
+
+        // An explicit refresh must not join a request that started before the cache was cleared.
+        if (refresh)
+            return (T)await FetchAsync(uri, typeInfo, area, cacheKey).WaitAsync(cancellationToken);
+
+        // Share one in-flight GET across pages. Each caller still honours its own cancellation.
+        var pending = Inflight.GetOrAdd(cacheKey, _ => new Lazy<Task<object>>(() => FetchAsync(uri, typeInfo, area, cacheKey)));
+        try
+        {
+            var value = await pending.Value.WaitAsync(cancellationToken);
+            return (T)value;
+        }
+        finally
+        {
+            if (pending.IsValueCreated && pending.Value.IsCompleted)
+                Inflight.TryRemove(new KeyValuePair<string, Lazy<Task<object>>>(cacheKey, pending));
+        }
+    }
+
+    private async Task<object> FetchAsync<T>(Uri uri, JsonTypeInfo<T> typeInfo, string area, string cacheKey)
     {
         var timer = Stopwatch.StartNew();
         // Configured add-ons can embed account tokens in their URL path.
         DiagnosticsService.Current.Info(area, $"GET {uri.Host}");
         try
         {
-            using var response = await _http.GetAsync(uri, cancellationToken);
+            // The shared request uses the HTTP timeout, not the first caller's token.
+            using var response = await _http.GetAsync(uri);
             response.EnsureSuccessStatusCode();
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var value = await JsonSerializer.DeserializeAsync(stream, typeInfo, cancellationToken);
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            var value = await JsonSerializer.DeserializeAsync(stream, typeInfo)
+                ?? throw new InvalidDataException("The add-on returned an empty response.");
             DiagnosticsService.Current.Info(area, $"{(int)response.StatusCode} in {timer.ElapsedMilliseconds} ms");
-            return value ?? throw new InvalidDataException("The add-on returned an empty response.");
+            if (area != "manifest") StoreCache(cacheKey, value, CacheLifetime(area));
+            return value;
         }
         catch (Exception exception)
         {
             DiagnosticsService.Current.Error(area, $"Failed after {timer.ElapsedMilliseconds} ms: {exception.Message}");
             throw;
+        }
+    }
+
+    private static TimeSpan CacheLifetime(string area) => area switch
+    {
+        "meta" => TimeSpan.FromMinutes(20),
+        "streams" => TimeSpan.FromMinutes(2),
+        "subtitles" => TimeSpan.FromMinutes(2),
+        _ => TimeSpan.FromMinutes(5)
+    };
+
+    private static bool TryGetCached<T>(string cacheKey, out T value)
+    {
+        if (ResourceCache.TryGetValue(cacheKey, out var entry) && entry.Expires > DateTimeOffset.UtcNow &&
+            entry.Value is T typed)
+        {
+            value = typed;
+            return true;
+        }
+        value = default!;
+        return false;
+    }
+
+    private static void StoreCache(string cacheKey, object value, TimeSpan lifetime)
+    {
+        ResourceCache[cacheKey] = (value, DateTimeOffset.UtcNow.Add(lifetime));
+        if (ResourceCache.Count <= ResourceCacheLimit) return;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var pair in ResourceCache)
+        {
+            if (pair.Value.Expires <= now) ResourceCache.TryRemove(pair.Key, out _);
+        }
+        while (ResourceCache.Count > ResourceCacheLimit)
+        {
+            var oldest = ResourceCache.OrderBy(pair => pair.Value.Expires).FirstOrDefault();
+            if (oldest.Key is null) break;
+            ResourceCache.TryRemove(oldest.Key, out _);
         }
     }
 }

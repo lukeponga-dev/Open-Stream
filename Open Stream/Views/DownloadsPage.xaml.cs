@@ -1,4 +1,8 @@
+// Open Stream - Native media discovery and playback for Windows and Xbox.
+// Copyright (C) 2026 Kiwi Cloud
 // SPDX-License-Identifier: GPL-3.0-only
+// See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty disclaimer.
+
 using Open_Stream.Models;
 using Open_Stream.Services;
 using Open_Stream.ViewModels;
@@ -24,6 +28,28 @@ public sealed partial class DownloadsPage : Page
     {
         InitializeComponent();
         timer.Tick += Refresh;
+    }
+
+    // Stack the server fields when the page is too narrow for one connection row.
+    private void DownloadsSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var width = Math.Max(1, e.NewSize.Width);
+        var compact = width < 720;
+        DownloadsRoot.Padding = new Thickness(compact ? 16 : 32);
+        DownloadsHeading.FontSize = compact ? 26 : 34;
+        ConnectBar.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(210);
+        ConnectBar.ColumnDefinitions[2].Width = compact ? new GridLength(0) : GridLength.Auto;
+        Grid.SetColumn(Address, 0);
+        Grid.SetRow(Address, 0);
+        Grid.SetColumnSpan(Address, compact ? 3 : 1);
+        Grid.SetColumn(Token, compact ? 0 : 1);
+        Grid.SetRow(Token, compact ? 1 : 0);
+        Grid.SetColumnSpan(Token, compact ? 3 : 1);
+        Grid.SetColumn(Save, compact ? 0 : 2);
+        Grid.SetRow(Save, compact ? 2 : 0);
+        Grid.SetColumnSpan(Save, compact ? 3 : 1);
+        Save.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        DownloadActions.Orientation = width < 420 ? Orientation.Vertical : Orientation.Horizontal;
     }
 
     protected override async void OnNavigatedTo(NavigationEventArgs e)

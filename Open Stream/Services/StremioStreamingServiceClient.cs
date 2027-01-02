@@ -75,6 +75,20 @@ public sealed class StremioStreamingServiceClient
     }
 
     /// <summary>
+    /// Reads which torrents the server already holds. This does not create or start a download.
+    /// </summary>
+    public async Task<StreamingServerCache> GetCacheAsync(Uri serviceUrl, CancellationToken cancellationToken = default)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(6));
+        using var response = await Http.GetAsync(new Uri(Normalize(serviceUrl), "stats.json"), timeout.Token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Stremio Service returned HTTP {(int)response.StatusCode}.");
+        var json = await response.Content.ReadAsStringAsync(timeout.Token);
+        return StreamingServerCache.Parse(json);
+    }
+
+    /// <summary>
     /// Resolve a torrent stream through the configured playback service.
     /// </summary>
     public async Task<Uri> ResolveTorrentAsync(Uri serviceUrl, StreamItem stream,

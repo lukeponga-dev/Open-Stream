@@ -38,52 +38,49 @@ public sealed partial class DetailsPage : Page
     {
         var layout = TvLayout.GetViewportLayout(e.NewSize.Width, e.NewSize.Height);
         var tv = App.IsXbox ? Frame?.Tag as ShellPage : null;
-        var inset = Math.Min(layout.HorizontalInset, 48);
-        var vertical = Math.Min(layout.VerticalInset, 27);
-        DetailsContent.Margin = tv is null ? new Thickness(inset, vertical, inset, vertical)
+        DetailsContent.Margin = tv is null
+            ? new Thickness(layout.HorizontalInset, layout.VerticalInset, layout.HorizontalInset, layout.VerticalInset)
             : new Thickness(16, tv.TvInsets.Top, tv.TvInsets.Right, tv.TvInsets.Bottom);
         var width = Math.Max(1, e.NewSize.Width - DetailsContent.Margin.Left - DetailsContent.Margin.Right);
-        _sideBySide = width >= (tv is null ? 960 : 720) && e.NewSize.Height >= 480;
         DetailsFooter.Visibility = width >= 510 && e.NewSize.Height >= 390 ? Visibility.Visible : Visibility.Collapsed;
-        StreamsColumn.Width = _sideBySide ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        MediaRow.Height = _sideBySide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
-        DetailsSections.ColumnSpacing = _sideBySide ? (width < 960 ? 20 : 32) : 0;
-        DetailsContent.RowSpacing = e.NewSize.Height < 620 ? 8 : 14;
-        DetailsSections.RowSpacing = _sideBySide ? 0 : 20;
-        Grid.SetColumn(StreamsPanel, _sideBySide ? 1 : 0);
-        Grid.SetRow(StreamsPanel, _sideBySide ? 0 : 1);
-        DetailsScroll.VerticalScrollMode = _sideBySide ? ScrollMode.Disabled : ScrollMode.Enabled;
-        DetailsScroll.VerticalScrollBarVisibility = _sideBySide ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
-        MediaScroll.VerticalScrollMode = _sideBySide ? ScrollMode.Enabled : ScrollMode.Disabled;
-        MediaScroll.VerticalScrollBarVisibility = _sideBySide ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        UpdateDetailsHeight(DetailsScroll.ActualHeight);
+        DetailsContent.RowSpacing = e.NewSize.Height < 620 ? 8 : 12;
+        DetailsSections.Spacing = e.NewSize.Height < 620 ? 12 : 18;
+        ApplyHeroLayout(width, e.NewSize.Height);
         ConfigureControllerFocus();
     }
 
-    private bool _sideBySide;
+    private bool IsSeriesItem =>
+        string.Equals(_item?.Type, "series", StringComparison.OrdinalIgnoreCase);
 
-    private void DetailsBodySizeChanged(object sender, SizeChangedEventArgs e) => UpdateDetailsHeight(e.NewSize.Height);
+    private bool _showPoster;
+    private bool _hasPoster;
 
-    private void UpdateDetailsHeight(double height)
+    private void DetailsBodySizeChanged(object sender, SizeChangedEventArgs e) =>
+        ApplyHeroLayout(Math.Max(1, e.NewSize.Width), ActualHeight);
+
+    private void MediaSizeChanged(object sender, SizeChangedEventArgs e) =>
+        ApplyHeroLayout(Math.Max(1, e.NewSize.Width), ActualHeight);
+
+    private void ApplyHeroLayout(double width, double height)
     {
-        DetailsSections.Height = _sideBySide ? height : double.NaN;
-        StreamsPanel.Height = _sideBySide ? double.NaN : Math.Max(340, height);
-    }
-
-    private void MediaSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var width = e.NewSize.Width;
-        ArtworkFrame.Height = _sideBySide && App.IsXbox
-            ? Math.Min(width * 9 / 16, DetailsScroll.ActualHeight * 0.40)
-            : width * 9 / 16;
-        TitleText.FontSize = Math.Clamp(width * 0.064, 26, 40);
-        var compact = width < 540;
-        DetailsActions.Orientation = compact ? Orientation.Vertical : Orientation.Horizontal;
+        var hero = TvLayout.GetDetailsHeroLayout(width, height, IsSeriesItem);
+        _showPoster = hero.ShowPoster;
+        ArtworkFrame.Visibility = _showPoster && _hasPoster ? Visibility.Visible : Visibility.Collapsed;
+        ArtworkFrame.Width = hero.PosterWidth;
+        ArtworkFrame.Height = hero.PosterHeight;
+        HeroPanel.MinHeight = 0;
+        HeroCopy.MaxWidth = hero.CopyWidth;
+        TitleText.FontSize = hero.TitleSize;
+        HeroSynopsisText.MaxLines = hero.SynopsisLines;
+        DetailsActions.Orientation = hero.StackActions ? Orientation.Vertical : Orientation.Horizontal;
         foreach (var button in new[] { LoadStreamsButton, LibraryButton, ViewStreamsButton })
-            button.HorizontalAlignment = compact ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-        LoadStreamsButton.MinWidth = Math.Min(170, width);
+            button.HorizontalAlignment = hero.StackActions ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+        LoadStreamsButton.MinWidth = Math.Min(180, width);
         LibraryButton.MinWidth = Math.Min(168, width);
-        ViewStreamsButton.MinWidth = Math.Min(140, width);
+        ViewStreamsButton.MinWidth = Math.Min(150, width);
+        var actionHeight = height < 620 ? 48 : 58;
+        foreach (var button in new[] { LoadStreamsButton, LibraryButton, ViewStreamsButton, BackButton })
+            button.MinHeight = actionHeight;
         ConfigureControllerFocus();
     }
 
@@ -113,6 +110,9 @@ public sealed partial class DetailsPage : Page
 
     // Stremio account and library synchronization client.
     private readonly StremioAccountClient _accountClient = new();
+
+    // Reads which torrents the configured playback server already holds.
+    private readonly StremioStreamingServiceClient _streamingServiceClient = new();
 
     // Currently displayed movie or series.
     private MetaItem? _item;
@@ -195,7 +195,8 @@ public sealed partial class DetailsPage : Page
             if (StreamList.Focus(FocusState.Keyboard)) return;
         }
 
-        // First visit defaults focus to the primary play action.
+        // First visit keeps the title on screen and defaults focus to Play.
+        DetailsScroll.ChangeView(null, 0, null, true);
         LoadStreamsButton.Focus(App.IsXbox ? FocusState.Keyboard : FocusState.Programmatic);
     }
 
@@ -300,7 +301,6 @@ public sealed partial class DetailsPage : Page
         _seriesVideos.Clear();
         _selectedVideo = null;
 
-        MediaScroll.ChangeView(null, 0, null, true);
         DetailsScroll.ChangeView(null, 0, null, true);
         _item = previous;
         if (_item is null)
@@ -317,14 +317,25 @@ public sealed partial class DetailsPage : Page
 
         try
         {
+            // Movies already have a playable ID, so stream discovery can start with metadata.
+            Task? earlyStreams = null;
+            var series = string.Equals(_item.Type, "series", StringComparison.OrdinalIgnoreCase);
+            if (!series && GetSelectedVideoId() is not null)
+            {
+                if (featured?.Play == true && e.NavigationMode == NavigationMode.New)
+                    earlyStreams = PlayFirstStreamAsync();
+                else
+                    earlyStreams = LoadStreamsAsync();
+            }
+
             try
             {
                 // Enrich partial catalog metadata asynchronously.
                 var complete = await _client.GetMetaAsync(_item.Type, _item.Id, metadataRequest.Token);
                 metadataRequest.Token.ThrowIfCancellationRequested();
-                // Do not replace title metadata or episodes after stream selection has started.
+                // Series episodes must stay stable after stream selection starts. Movies can still refresh artwork.
                 if (complete is not null && complete.Id == _item.Id && complete.Type == _item.Type &&
-                    _request is null && _resultsVideoId is null)
+                    (!series || (_request is null && _resultsVideoId is null)))
                 {
                     _item = complete;
                     ApplyItem(complete);
@@ -340,10 +351,15 @@ public sealed partial class DetailsPage : Page
             }
 
             metadataRequest.Token.ThrowIfCancellationRequested();
+            if (earlyStreams is not null)
+            {
+                await earlyStreams;
+                return;
+            }
             if (_request is not null || _resultsVideoId is not null || GetSelectedVideoId() is null) return;
             if (featured?.Play == true && e.NavigationMode == NavigationMode.New)
                 await PlayFirstStreamAsync();
-            else if (featured is not null || !string.Equals(_item.Type, "series", StringComparison.OrdinalIgnoreCase))
+            else if (featured is not null || !series)
                 await LoadStreamsAsync();
         }
         catch (OperationCanceledException) when (metadataRequest.IsCancellationRequested)
@@ -383,6 +399,7 @@ public sealed partial class DetailsPage : Page
             ? "No synopsis supplied by the metadata provider."
             : item.Description;
         AboutDescriptionText.Text = synopsis;
+        HeroSynopsisText.Text = synopsis;
 
         // Build a human-friendly About section.
         var genreText = item.Genres is { Count: > 0 } ? string.Join(", ", item.Genres) : "Not supplied";
@@ -398,13 +415,23 @@ public sealed partial class DetailsPage : Page
         });
 
         Backdrop.Source = null;
+        PosterImage.Source = null;
+        _hasPoster = false;
+        Backdrop.Visibility = Visibility.Collapsed;
         ArtworkFrame.Visibility = Visibility.Collapsed;
         if (Uri.TryCreate(item.Background ?? item.Poster, UriKind.Absolute, out var backdropUri) &&
             backdropUri.Scheme is "http" or "https")
         {
-            Backdrop.Source = new BitmapImage { DecodePixelWidth = 1000, UriSource = backdropUri };
+            Backdrop.Source = new BitmapImage { DecodePixelWidth = 1600, UriSource = backdropUri };
             Backdrop.Stretch = string.IsNullOrWhiteSpace(item.Background) ? Stretch.Uniform : Stretch.UniformToFill;
-            ArtworkFrame.Visibility = Visibility.Visible;
+            Backdrop.Visibility = Visibility.Visible;
+        }
+        if (Uri.TryCreate(item.Poster, UriKind.Absolute, out var posterUri) &&
+            posterUri.Scheme is "http" or "https")
+        {
+            PosterImage.Source = new BitmapImage { DecodePixelWidth = 440, UriSource = posterUri };
+            _hasPoster = true;
+            ArtworkFrame.Visibility = _showPoster ? Visibility.Visible : Visibility.Collapsed;
         }
 
         var isSeries = string.Equals(item.Type, "series", StringComparison.OrdinalIgnoreCase);
@@ -462,6 +489,7 @@ public sealed partial class DetailsPage : Page
 
         UpdateHeroPlayLabel();
         if (isSeries) ResetEpisodeSources();
+        ApplyHeroLayout(Math.Max(1, DetailsScroll.ActualWidth > 0 ? DetailsScroll.ActualWidth : ActualWidth), ActualHeight);
         ConfigureControllerFocus();
     }
 
@@ -579,13 +607,13 @@ public sealed partial class DetailsPage : Page
         LibraryButton.XYFocusLeft = stacked ? null : LoadStreamsButton;
         LibraryButton.XYFocusRight = stacked ? null : ViewStreamsButton;
         ViewStreamsButton.XYFocusLeft = stacked ? null : LibraryButton;
-        ViewStreamsButton.XYFocusRight = _sideBySide ? StreamList : null;
-        StreamList.XYFocusLeft = _sideBySide ? ViewStreamsButton : null;
+        ViewStreamsButton.XYFocusRight = null;
+        StreamList.XYFocusLeft = null;
 
         var hasSeries = SeriesSelectionPanel.Visibility == Visibility.Visible;
         var hasEpisodes = EpisodeRail.Items.Count > 0;
         SeasonHint.Visibility = hasSeries ? Visibility.Visible : Visibility.Collapsed;
-        Control? firstContent = hasSeries ? SeasonRail : _sideBySide ? null : StreamList;
+        Control firstContent = hasSeries ? SeasonRail : StreamList;
         ViewStreamsButton.XYFocusDown = firstContent;
         LoadStreamsButton.XYFocusDown = stacked ? LibraryButton : firstContent;
         LibraryButton.XYFocusDown = stacked ? ViewStreamsButton : firstContent;
@@ -596,8 +624,9 @@ public sealed partial class DetailsPage : Page
         SeasonRail.XYFocusUp = stacked ? ViewStreamsButton : LoadStreamsButton;
         EpisodeRail.XYFocusUp = SeasonRail;
         EpisodeRail.XYFocusDown = StreamList;
-        StreamList.XYFocusUp = _sideBySide ? BackButton : hasEpisodes ? EpisodeRail : hasSeries ? SeasonRail : LoadStreamsButton;
+        StreamList.XYFocusUp = hasEpisodes ? EpisodeRail : hasSeries ? SeasonRail : LoadStreamsButton;
         BackButton.XYFocusDown = LoadStreamsButton;
+        LoadStreamsButton.XYFocusUp = BackButton;
     }
 
     /// <summary>
@@ -805,9 +834,10 @@ public sealed partial class DetailsPage : Page
         var streams = new ObservableCollection<StreamItem>();
         var identities = new HashSet<string>(StringComparer.Ordinal);
 
-
         try
         {
+            // Stream cards bind once, so cache marks must be applied before a card is shown.
+            var serverCache = await ReadServerCacheAsync(cancellationToken);
             // Query providers concurrently with per-provider timeouts.
             await foreach (var result in StreamQueries.FetchAsync(addons, videoId,
                 (addon, id, token) => _client.GetStreamsAsync(addon, type, id, token),
@@ -822,6 +852,7 @@ public sealed partial class DetailsPage : Page
                 foreach (var stream in OrderAndDeduplicateStreams(result.Streams.Where(IsPlayable)))
                     if (identities.Add(StreamIdentity(stream)))
                     {
+                        serverCache.Mark(stream);
                         StreamList.Items.Add(stream);
                         streams.Add(stream);
                     }
@@ -865,6 +896,28 @@ public sealed partial class DetailsPage : Page
     /// </summary>
     private static bool IsPlayable(StreamItem stream) =>
         stream.Resolution.Kind is StreamResolutionKind.NativeDirect or StreamResolutionKind.RequiresStreamingService;
+
+    /// <summary>
+    /// Reads the playback server cache without delaying stream discovery for a failed check.
+    /// </summary>
+    private async Task<StreamingServerCache> ReadServerCacheAsync(CancellationToken cancellationToken)
+    {
+        var serviceUrl = PrototypeSettings.GetStreamingServiceUrl();
+        if (serviceUrl is null) return StreamingServerCache.Empty;
+        try
+        {
+            return await _streamingServiceClient.GetCacheAsync(serviceUrl, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            DiagnosticsService.Current.Warn("streams", "Streaming server cache check failed: " + exception.GetType().Name);
+            return StreamingServerCache.Empty;
+        }
+    }
 
     /// <summary>
     /// Generate a concise user-facing summary of the current stream set.
@@ -915,8 +968,14 @@ public sealed partial class DetailsPage : Page
     private void StreamContainerChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.InRecycleQueue) return;
-        args.ItemContainer.XYFocusLeft = _sideBySide ? ViewStreamsButton : null;
+        args.ItemContainer.XYFocusLeft = null;
         args.ItemContainer.XYFocusUp = args.ItemIndex == 0 ? StreamList.XYFocusUp : null;
+        if (args.Item is StreamItem stream)
+        {
+            var cache = stream.IsRdCached ? "RD+ " : "";
+            Windows.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
+                $"{cache}{stream.QualityBadge} {stream.CardProvider} {stream.CardTitle}");
+        }
     }
 
     /// <summary>

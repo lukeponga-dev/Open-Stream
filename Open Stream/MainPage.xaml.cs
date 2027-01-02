@@ -238,6 +238,9 @@ namespace Open_Stream
             _clockTimer.Start();
             UpdateFeaturedLibrary();
             RefreshContinueWatching();
+            // Home stays cached while Details is open; resume an interrupted catalogue load.
+            if (HomePanel.Visibility == Visibility.Visible && _homeCatalogKey is null && _homeCatalogRequest is null)
+                _ = LoadHomeAsync();
             // Details can add or remove saved titles while this page is cached.
             // Keep unchanged item containers intact so controller focus can be restored.
             if (LibraryPanel.Visibility == Visibility.Visible)
@@ -273,8 +276,7 @@ namespace Open_Stream
         protected override void OnNavigatedFrom(NavigationEventArgs e)
         {
             _request?.Cancel();
-            _homeCatalogRequest?.Cancel();
-            _filterRequest?.Cancel();
+            // Keep Home and Discover catalogue work alive on the cached page so returning is instant.
             _browseRequest?.Cancel();
             _serverRequest?.Cancel();
             _posterRequest?.Cancel();
@@ -349,7 +351,7 @@ namespace Open_Stream
             var addons = PrototypeSettings.GetStreamAddons().Concat(PrototypeSettings.GetMetadataAddons())
                 .Where(a => !removed.Contains(a.ManifestUri.AbsoluteUri.TrimEnd('/')))
                 .GroupBy(a => a.ManifestUri.AbsoluteUri, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
-            using var limit = new SemaphoreSlim(4);
+            using var limit = new SemaphoreSlim(6);
             var tasks = addons.Select(async addon =>
             {
                 await limit.WaitAsync(token);
@@ -383,71 +385,40 @@ namespace Open_Stream
             var request = new CancellationTokenSource();
             _homeCatalogRequest = request;
             _homeCatalogKey = null;
-            InstalledHomeShelves.Children.Clear();
-            _featuredItems.Clear();
-            SettingsArtwork.Visibility = Visibility.Collapsed;
-            _featuredItem = null;
-            _featuredIndex = 0;
-            UpdateFeaturedNavigation();
-            FeaturedHero.Visibility = Visibility.Collapsed;
-            HomeLoadingPanel.Visibility = ContinueWatchingGrid.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
-            HomeShelves.Visibility = ContinueWatchingGrid.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (force) StremioAddonClient.ClearResourceCache();
+            var keepShelves = InstalledHomeShelves.Children.Count > 0;
+            if (!keepShelves)
+            {
+                _featuredItems.Clear();
+                SettingsArtwork.Visibility = Visibility.Collapsed;
+                _featuredItem = null;
+                _featuredIndex = 0;
+                UpdateFeaturedNavigation();
+                FeaturedHero.Visibility = Visibility.Collapsed;
+            }
+            HomeLoadingPanel.Visibility = keepShelves || ContinueWatchingGrid.Items.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+            HomeShelves.Visibility = keepShelves || ContinueWatchingGrid.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             HomeUnavailablePanel.Visibility = Visibility.Collapsed;
             UpdateMotion();
             try
             {
                 var catalogs = await GetInstalledCatalogsAsync(request.Token);
-                using var limit = new SemaphoreSlim(4);
-                var tasks = catalogs.Select(async option =>
+                using var limit = new SemaphoreSlim(6);
+                var pending = catalogs.Select(option => FetchHomeCatalogAsync(option, force, limit, request.Token)).ToList();
+                var rows = new List<(DiscoverCatalogOption Option, IReadOnlyList<MetaItem> Items)>();
+                while (pending.Count > 0)
                 {
-                    await limit.WaitAsync(request.Token);
-                    try
-                    {
-                        var genre = option.Catalog.Extra.FirstOrDefault(e => e.Name == "genre" && e.IsRequired)?.Options.FirstOrDefault();
-                        var items = await _client.GetProviderCatalogAsync(option, genre, cancellationToken: request.Token);
-                        return (Option: option, Items: (IReadOnlyList<MetaItem>)items.Take(12).ToList());
-                    }
-                    catch (OperationCanceledException) when (request.IsCancellationRequested) { throw; }
-                    catch (Exception ex)
-                    {
-                        DiagnosticsService.Current.Warn("catalog", "Home catalogue unavailable: " + ex.GetType().Name);
-                        return (Option: option, Items: (IReadOnlyList<MetaItem>)Array.Empty<MetaItem>());
-                    }
-                    finally { limit.Release(); }
-                });
-                var rows = await Task.WhenAll(tasks);
+                    var finished = await Task.WhenAny(pending);
+                    pending.Remove(finished);
+                    rows.Add(await finished);
+                    request.Token.ThrowIfCancellationRequested();
+                    if (key != CatalogConfigurationKey()) return;
+                    // Show each finished catalogue immediately instead of waiting for the slowest provider.
+                    PublishHomeRows(rows, catalogs.Count, complete: false);
+                }
                 request.Token.ThrowIfCancellationRequested();
                 if (key != CatalogConfigurationKey()) return;
-                // Spotlight preferences filter featured artwork, not the regular Home catalogues.
-                var spotlightCatalogs = PrototypeSettings.GetSpotlightCatalogs();
-                var spotlightEnabled = PrototypeSettings.GetSpotlightEnabled();
-                var order = ShelfKeys("Order").ToList();
-                var hidden = ShelfKeys("Hidden").ToHashSet();
-                var visible = rows.Where(r => r.Items.Count > 0 && !hidden.Contains(r.Option.SelectionKey))
-                    .OrderBy(r => ShelfRank(order,r.Option.SelectionKey)).ToList();
-                var trending = visible.Where(row => TrendingPriority(row.Option) > 0)
-                    .OrderByDescending(row => TrendingPriority(row.Option))
-                    .FirstOrDefault();
-                if (trending.Option is not null)
-                    AddHomeCatalogShelf(trending.Option, trending.Items, Caption("Trending Now"));
-                AddRecommendations(visible.SelectMany(r => r.Items));
-                foreach (var row in rows.Where(r => r.Items.Count > 0))
-                {
-                    // Spotlight is independent of hidden Home shelves.
-                    if (spotlightEnabled && InterfacePreferences.IncludesCatalog(spotlightCatalogs, row.Option.SelectionKey))
-                        AddFeaturedItems(row.Items);
-                }
-                foreach (var row in visible)
-                    if (row.Option != trending.Option) AddHomeCatalogShelf(row.Option, row.Items);
-                var hasRows = InstalledHomeShelves.Children.Count > 0 || _featuredItems.Count > 0;
-                var hasHistory = ContinueWatchingGrid.Items.Count > 0;
-                FeaturedHero.Visibility = _featuredItems.Count > 0 && spotlightEnabled ? Visibility.Visible : Visibility.Collapsed;
-                HomeShelves.Visibility = hasRows || hasHistory ? Visibility.Visible : Visibility.Collapsed;
-                HomeUnavailablePanel.Visibility = hasRows || hasHistory ? Visibility.Collapsed : Visibility.Visible;
-                HomeStateTitle.Text = hidden.Count > 0 && visible.Count == 0 ? "No visible shelves. Check Settings > Content." : catalogs.Count == 0 ? "No browseable catalogues" : "No titles available";
-                HomeStateText.Text = catalogs.Count == 0
-                    ? "Install an add-on with a catalogue to populate Home."
-                    : "Try refreshing or check your installed add-ons and connection.";
+                PublishHomeRows(rows, catalogs.Count, complete: true);
                 NetworkStatusText.Text = $"Loaded {rows.Count(r => r.Items.Count > 0)} catalogues";
                 if (rows.All(r => r.Items.Count > 0) || catalogs.Count == 0) _homeCatalogKey = key;
             }
@@ -472,6 +443,93 @@ namespace Open_Stream
                 }
                 request.Dispose();
             }
+        }
+
+        private async Task<(DiscoverCatalogOption Option, IReadOnlyList<MetaItem> Items)> FetchHomeCatalogAsync(
+            DiscoverCatalogOption option, bool refresh, SemaphoreSlim limit, CancellationToken token)
+        {
+            await limit.WaitAsync(token);
+            try
+            {
+                var genre = option.Catalog.Extra.FirstOrDefault(e => e.Name == "genre" && e.IsRequired)?.Options.FirstOrDefault();
+                var items = await _client.GetProviderCatalogAsync(option, genre, cancellationToken: token, refresh: refresh);
+                return (option, items.Take(12).ToList());
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex)
+            {
+                DiagnosticsService.Current.Warn("catalog", "Home catalogue unavailable: " + ex.GetType().Name);
+                return (option, Array.Empty<MetaItem>());
+            }
+            finally { limit.Release(); }
+        }
+
+        private void PublishHomeRows(
+            IReadOnlyList<(DiscoverCatalogOption Option, IReadOnlyList<MetaItem> Items)> rows,
+            int catalogCount, bool complete)
+        {
+            // Spotlight preferences filter featured artwork, not the regular Home catalogues.
+            var spotlightCatalogs = PrototypeSettings.GetSpotlightCatalogs();
+            var spotlightEnabled = PrototypeSettings.GetSpotlightEnabled();
+            var order = ShelfKeys("Order").ToList();
+            var hidden = ShelfKeys("Hidden").ToHashSet();
+            var visible = rows.Where(r => r.Items.Count > 0 && !hidden.Contains(r.Option.SelectionKey))
+                .OrderBy(r => ShelfRank(order, r.Option.SelectionKey)).ToList();
+            var trending = visible.Where(row => TrendingPriority(row.Option) > 0)
+                .OrderByDescending(row => TrendingPriority(row.Option))
+                .FirstOrDefault();
+            var focusedShelf = FocusManager.GetFocusedElement() is DependencyObject focused &&
+                InstalledHomeShelves.Children.OfType<StackPanel>().Any(shelf => IsDescendant(focused, shelf));
+            if (!focusedShelf)
+            {
+                InstalledHomeShelves.Children.Clear();
+                _featuredItems.Clear();
+                _featuredItem = null;
+                _featuredIndex = 0;
+                if (trending.Option is not null)
+                    AddHomeCatalogShelf(trending.Option, trending.Items, Caption("Trending Now"));
+                if (complete)
+                    AddRecommendations(visible.SelectMany(r => r.Items));
+                foreach (var row in rows.Where(r => r.Items.Count > 0))
+                {
+                    // Spotlight is independent of hidden Home shelves.
+                    if (spotlightEnabled && InterfacePreferences.IncludesCatalog(spotlightCatalogs, row.Option.SelectionKey))
+                        AddFeaturedItems(row.Items);
+                }
+                foreach (var row in visible)
+                    if (row.Option != trending.Option) AddHomeCatalogShelf(row.Option, row.Items);
+                UpdateFeaturedNavigation();
+            }
+            else
+            {
+                var shown = InstalledHomeShelves.Children.OfType<StackPanel>()
+                    .Select(shelf => shelf.Children.OfType<Button>().FirstOrDefault()?.Tag as DiscoverCatalogOption)
+                    .Where(option => option is not null)
+                    .Select(option => option!.SelectionKey)
+                    .ToHashSet();
+                foreach (var row in visible.Where(row => !shown.Contains(row.Option.SelectionKey)))
+                    AddHomeCatalogShelf(row.Option, row.Items, row.Option == trending.Option ? Caption("Trending Now") : null);
+            }
+            var hasRows = InstalledHomeShelves.Children.Count > 0 || _featuredItems.Count > 0;
+            var hasHistory = ContinueWatchingGrid.Items.Count > 0;
+            FeaturedHero.Visibility = _featuredItems.Count > 0 && spotlightEnabled ? Visibility.Visible : Visibility.Collapsed;
+            HomeShelves.Visibility = hasRows || hasHistory ? Visibility.Visible : Visibility.Collapsed;
+            if (hasRows || hasHistory) HomeLoadingPanel.Visibility = Visibility.Collapsed;
+            if (complete)
+            {
+                HomeUnavailablePanel.Visibility = hasRows || hasHistory ? Visibility.Collapsed : Visibility.Visible;
+                HomeStateTitle.Text = hidden.Count > 0 && visible.Count == 0 ? "No visible shelves. Check Settings > Content." : catalogCount == 0 ? "No browseable catalogues" : "No titles available";
+                HomeStateText.Text = catalogCount == 0
+                    ? "Install an add-on with a catalogue to populate Home."
+                    : "Try refreshing or check your installed add-ons and connection.";
+            }
+        }
+
+        private static bool IsDescendant(DependencyObject node, DependencyObject ancestor)
+        {
+            for (DependencyObject? current = node; current is not null; current = VisualTreeHelper.GetParent(current))
+                if (ReferenceEquals(current, ancestor)) return true;
+            return false;
         }
 
         private void AddHomeCatalogShelf(DiscoverCatalogOption? option, IReadOnlyList<MetaItem> items, string? title = null)
@@ -640,17 +698,26 @@ namespace Open_Stream
             UpdatePreview();
             try
             {
-                // Load both media categories concurrently; the captured request identifies this search.
+                // Show each catalogue as soon as it returns; the captured request identifies this search.
                 var movies = _client.GetCatalogAsync("movie", search: query, cancellationToken: request.Token);
                 var series = _client.GetCatalogAsync("series", search: query, cancellationToken: request.Token);
-                await Task.WhenAll(movies, series);
-                request.Token.ThrowIfCancellationRequested();
-                ReplaceItems(DiscoverGrid, movies.Result.Concat(series.Result).ToList());
-                UpdatePreview();
+                var pending = new List<Task<IReadOnlyList<MetaItem>>> { movies, series };
+                var combined = new List<MetaItem>();
+                while (pending.Count > 0)
+                {
+                    var finished = await Task.WhenAny(pending);
+                    pending.Remove(finished);
+                    request.Token.ThrowIfCancellationRequested();
+                    combined.AddRange(await finished);
+                    ReplaceItems(DiscoverGrid, combined);
+                    UpdatePreview();
+                    DiscoverStatusText.Text = pending.Count == 0
+                        ? (DiscoverGrid.Items.Count == 0
+                            ? $"No matches for \"{query}\". Try another title or a shorter name."
+                            : $"Results for \"{query}\"")
+                        : $"Searching for \"{query}\"...";
+                }
                 NetworkStatusText.Text = $"{DiscoverGrid.Items.Count} search results";
-                DiscoverStatusText.Text = DiscoverGrid.Items.Count == 0
-                    ? $"No matches for \"{query}\". Try another title or a shorter name."
-                    : $"Results for \"{query}\"";
                 if (DiscoverGrid.Items.Count > 0) DiscoverGrid.Focus(FocusState.Programmatic);
             }
             catch (OperationCanceledException) { }
@@ -1116,9 +1183,43 @@ namespace Open_Stream
 
             // The hero remains prominent without consuming the entire short window.
             // Keep the poster art visible to the right and allow the action row to breathe.
-            SpotlightCopy.MaxWidth = Math.Clamp(contentWidth * 0.54, 315, 800);
+            SpotlightCopy.MaxWidth = Math.Min(contentWidth, Math.Clamp(contentWidth * 0.54, 315, 800));
             SpotlightContent.Margin = contentWidth < 650 ? new Thickness(16,12,16,12) : new Thickness(24,12,24,12);
+            UpdateAddonHeaderLayout(contentWidth);
+            UpdateLibraryFilterLayout(contentWidth);
             UpdateControllerStrip();
+        }
+
+        // Stack add-on actions under the heading before the title and buttons collide.
+        private void UpdateAddonHeaderLayout(double contentWidth)
+        {
+            if (AddonHeaderGrid is null || AddonHeaderActions is null) return;
+            var stack = contentWidth < 700;
+            AddonHeaderGrid.ColumnDefinitions[1].Width = stack ? new GridLength(0) : GridLength.Auto;
+            Grid.SetColumn(AddonHeaderActions, stack ? 0 : 1);
+            Grid.SetRow(AddonHeaderActions, stack ? 1 : 0);
+            Grid.SetColumnSpan(AddonHeaderActions, stack ? 2 : 1);
+            AddonHeaderActions.Orientation = contentWidth < 420 ? Orientation.Vertical : Orientation.Horizontal;
+            AddonHeaderActions.HorizontalAlignment = stack ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+            AddonHeadingText.FontSize = contentWidth < 520 ? 28 : contentWidth < 800 ? 34 : 44;
+            AddonsPanel.Margin = contentWidth < 520 ? new Thickness(8, 8, 8, 8) : new Thickness(18, 12, 18, 12);
+        }
+
+        // Keep library filters on one row when they fit, otherwise wrap onto extra rows.
+        private void UpdateLibraryFilterLayout(double contentWidth)
+        {
+            if (LibraryFilterBar is null) return;
+            var columns = contentWidth >= 720 ? 3 : contentWidth >= 420 ? 2 : 1;
+            for (int i = 0; i < LibraryFilterBar.ColumnDefinitions.Count; i++)
+                LibraryFilterBar.ColumnDefinitions[i].Width = i < columns
+                    ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            var filters = new FrameworkElement[] { LibraryType, LibraryOrder, LibraryStateFilter };
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Grid.SetColumn(filters[i], i % columns);
+                Grid.SetRow(filters[i], i / columns);
+                Grid.SetColumnSpan(filters[i], columns == 2 && i == 2 ? 2 : 1);
+            }
         }
 
         /// <summary>
@@ -2202,7 +2303,7 @@ namespace Open_Stream
                 var pageKey = (PrototypeSettings.ActiveAccountId, option.SelectionKey, genre, _browseOffset);
                 if (!automatic || !_pageCache.TryGetValue(pageKey, out var items))
                 {
-                    items = (await _client.GetProviderCatalogAsync(option, genre, _browseOffset, request.Token)).ToList();
+                    items = (await _client.GetProviderCatalogAsync(option, genre, _browseOffset, request.Token, refresh: !automatic)).ToList();
                     request.Token.ThrowIfCancellationRequested();
                     if (items.Count > 0) _pageCache.Set(pageKey,items);
                 }

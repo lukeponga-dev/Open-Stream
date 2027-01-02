@@ -4,8 +4,8 @@ The following matrix reflects the working tree reviewed on 27 December 2026, bas
 
 | Feature | Implemented behavior | Latest recorded evidence |
 | --- | --- | --- |
-| Discovery | Home catalogues, search, title details and episodes | Source reviewed; provider metadata fallback tested; full UI workflow pending |
-| Add-ons | Import compatible manifests, retrieve streams, filter duplicates, and fall back when metadata is incomplete | Resource URI and fallback regression suite passed |
+| Discovery | Home catalogues appear as each provider returns; search shows movie or series hits as they arrive; title details and episodes reuse cached metadata | Source reviewed; provider metadata fallback tested; full UI workflow pending |
+| Add-ons | Import compatible manifests, retrieve streams, filter duplicates, and fall back when metadata is incomplete. Stream cards show RD+ when the add-on marks a Real-Debrid file as cached, or when the playback server already holds the full torrent file | Resource URI and fallback regression suite passed |
 | Account | Stremio credentials, browser-based Facebook sign-in, stored session restoration, add-on and library sync | Add-on sync resilience tests passed; live sign-in, Facebook callback and full library sync pending |
 | My library | Save/remove titles, empty-state visibility, profile-scoped local progress, imported Stremio resume positions and Continue Watching | Empty/populated library and visibility regression suite passed; end-to-end resume pending |
 | Direct playback | Open supported HTTP(S) media with the native player | Implemented; authorised hosted HTTPS playback and seeking confirmed by owner; updated Playback Lab default requires in-app retest |

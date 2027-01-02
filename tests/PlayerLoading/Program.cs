@@ -177,6 +177,17 @@ Check(!Open_Stream.Services.TvLayout.FitsDiscoverPreview(1280, 489), "Hide previ
 Check(Open_Stream.Services.TvLayout.FitsDiscoverPreview(1020, 490), "Show preview when both dimensions fit");
 Check(!Open_Stream.Services.TvLayout.FitsDiscoverPreview(double.NaN, 720), "Ignore unmeasured viewports");
 
+var wideHero = Open_Stream.Services.TvLayout.GetDetailsHeroLayout(1280, 720);
+Check(wideHero.ShowPoster && !wideHero.StackActions && wideHero.TitleSize >= 36, "Wide details should show a poster and large title");
+Check(wideHero.PosterHeight >= 260 && wideHero.CopyWidth <= 780, "Wide details hero should stay cinematic and readable");
+var seriesHero = Open_Stream.Services.TvLayout.GetDetailsHeroLayout(1280, 720, true);
+Check(seriesHero.ShowPoster && seriesHero.PosterHeight < wideHero.PosterHeight && seriesHero.SynopsisLines == 2,
+    "Series details should keep a shorter hero so the title and episodes stay on screen");
+var narrowHero = Open_Stream.Services.TvLayout.GetDetailsHeroLayout(560, 480);
+Check(!narrowHero.ShowPoster && narrowHero.StackActions, "Narrow details should stack actions and hide the poster");
+Check(narrowHero.SynopsisLines == 2, "Short details windows should keep a compact synopsis");
+Check(Open_Stream.Services.TvLayout.GetDetailsHeroLayout(double.NaN, 720).TitleSize >= 28, "Unmeasured details still get a readable title");
+
 // Exercise window widths in effective pixels; wrapped posters must fit available space.
 foreach (var (width, expectedColumns) in new[] { (280d, 1), (320d, 2), (480d, 3), (720d, 4), (960d, 4), (1280d, 5) })
 {
@@ -198,6 +209,13 @@ foreach (var (width, height) in new[] { (960d, 540d), (1280d, 720d), (1920d, 108
     var card = Open_Stream.Services.TvLayout.XboxShelfWidth(shelf);
     Check(card >= 180 && Math.Abs(shelf / card - Math.Round(shelf / card)) < 0.01,
         $"Home should show complete cards at {width}px");
+}
+foreach (var height in new[] { 360d, 480d, 640d, 800d })
+{
+    var (button, gap) = Open_Stream.Services.TvLayout.DesktopRailLayout(height, 8);
+    Check(button >= 44 && gap >= 4, $"Desktop rail targets stay usable at {height}px");
+    if (height >= 400)
+        Check(8 * button + 7 * gap <= height + 0.01, $"Desktop rail should fit eight destinations at {height}px");
 }
 // Interface zoom must reflow the viewport instead of resizing content outside the screen.
 foreach (var zoom in new[] { 75, 100, 125, 150, 175 })

@@ -55,7 +55,7 @@ public sealed class EpisodeOption
         Progress = progress;
         var thumbnail = Uri.TryCreate(video.Thumbnail, UriKind.Absolute, out var uri)
             ? uri : fallbackThumbnail;
-        ThumbnailImage = thumbnail is null ? null : new BitmapImage(thumbnail);
+        ThumbnailImage = thumbnail is null ? null : new BitmapImage { DecodePixelWidth = 320, UriSource = thumbnail };
     }
 
     public double Progress { get; }

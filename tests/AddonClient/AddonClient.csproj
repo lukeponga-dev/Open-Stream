@@ -17,5 +17,6 @@
     <Compile Include="../../Open Stream/Services/WatchHistoryMerge.cs" Link="WatchHistoryMerge.cs" />
     <Compile Include="../../Open Stream/Services/PreparedTorrentCacheKey.cs" Link="PreparedTorrentCacheKey.cs" />
     <Compile Include="../../Open Stream/Services/RemoteHttpsPolicy.cs" Link="RemoteHttpsPolicy.cs" />
+    <Compile Include="../../Open Stream/Services/StreamingServerCache.cs" Link="StreamingServerCache.cs" />
   </ItemGroup>
 </Project>

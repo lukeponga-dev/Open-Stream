@@ -1,6 +1,6 @@
 # Contributing
 
-These guidelines describe the current engineering conventions; they are not a separate contribution or licensing agreement.
+These guidelines describe the current engineering conventions; they are not a separate contribution or licensing agreement. Grok Build loads the shorter project rules in [`AGENTS.md`](../../AGENTS.md).
 
 ## Code and UI
 

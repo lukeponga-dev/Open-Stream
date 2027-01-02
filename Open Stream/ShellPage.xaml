@@ -39,7 +39,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
             <Grid x:Name="ShellSurface" Background="{ThemeResource AppBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
         <Frame x:Name="ContentFrame" Margin="80,0,0,0" Navigated="ContentNavigated"
                NoFocusCandidateFound="ContentFocusBoundary" />
-        <Border x:Name="Rail" Width="80" HorizontalAlignment="Left" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,0,1,0"
+        <Border x:Name="Rail" Width="80" HorizontalAlignment="Left" VerticalAlignment="Stretch" Background="{ThemeResource SidebarBrush}" BorderBrush="{ThemeResource SubtleBorderBrush}" BorderThickness="0,0,1,0"
                 Padding="10,27" PointerEntered="RailPointerEntered" PointerExited="RailPointerExited" GotFocus="RailGotFocus" LostFocus="RailLostFocus" PreviewKeyDown="RailKeyDown">
             <Grid>
                 <Grid.RowDefinitions>
@@ -51,7 +51,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
                     <TextBlock x:Name="RailBrandLabel" Text="Open Stream" Foreground="{ThemeResource PrimaryTextBrush}" FontSize="20" FontWeight="Bold" Visibility="Collapsed" />
                 </StackPanel>
                 <ScrollViewer x:Name="RailScroll" Grid.Row="1" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto"
-                              VerticalAlignment="Center" Margin="0,0,0,56" IsTabStop="False">
+                              VerticalAlignment="Stretch" IsTabStop="False">
                     <StackPanel x:Name="Destinations" Spacing="12">
                         <Button Tag="Search" AutomationProperties.Name="Search" ToolTipService.ToolTip="Search" Click="OpenSection" Style="{StaticResource RailButton}">
                             <StackPanel Orientation="Horizontal" Spacing="18">

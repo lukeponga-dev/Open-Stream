@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../Open Stream/Models/WatchHistoryModels.cs" Link="WatchHistoryModels.cs" />
     <Compile Include="../../Open Stream/Services/PlaybackProgressTracker.cs" Link="PlaybackProgressTracker.cs" />
     <Compile Include="../../Open Stream/Services/WatchHistoryStore.cs" Link="WatchHistoryStore.cs" />
   </ItemGroup>

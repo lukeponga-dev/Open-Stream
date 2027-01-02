@@ -9,6 +9,7 @@ dotnet run --project tests/AddonClient/AddonClient.csproj
 dotnet run --project tests/AddonSync/AddonSync.csproj
 dotnet run --project tests/LibraryState/LibraryState.csproj
 dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
+dotnet run --project tests/ContinueWatching/ContinueWatching.csproj
 ```
 
 | Project | Coverage |
@@ -16,6 +17,7 @@ dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
 | AddonClient | Resource URI construction, metadata fallback and provider behaviour |
 | AddonSync | Pending provider removals, error resilience and cancellation |
 | LibraryState | Initial, empty and populated states; last-item removal and adding titles; XAML visibility binding |
+| ContinueWatching | Playback intervals, completion thresholds, ordered persistence and stale sessions |
 | PlayerLoading | Genuine and unknown progress, bounds, property notifications, compiled loading bindings, custom transport command routing, options structure |
 
 ## Torrent checks

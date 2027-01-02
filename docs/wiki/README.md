@@ -24,6 +24,7 @@ New here? Follow [Getting started](getting-started.md) after installation.
 | [Features](features.md) | What the app currently provides |
 | [Add-ons and accounts](add-ons.md) | Configure compatible providers and synchronise your library |
 | [Playback](playback.md) | Choose a playback mode, understand buffering and use controls |
+| [Continue Watching](continue-watching.md) | Resume titles, manage the row and understand saved progress |
 | [Troubleshooting](troubleshooting.md) | Resolve common playback, account and interface problems |
 | [FAQ](faq.md) | Answers to frequently asked questions |
 | [Known limitations](known-limitations.md) | Compatibility and testing boundaries |

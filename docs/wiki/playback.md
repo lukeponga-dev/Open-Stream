@@ -1,5 +1,7 @@
 # Playback guide
 
+For saved positions, completion rules and Home screen actions, see [Continue Watching](continue-watching.md).
+
 ## Choose a playback mode
 
 Open **Settings > Playback server**.

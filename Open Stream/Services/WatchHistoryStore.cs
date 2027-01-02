@@ -8,12 +8,6 @@ using Open_Stream.Models;
 
 namespace Open_Stream.Services;
 
-internal sealed class WatchHistoryDocument
-{
-    public int Version { get; set; } = 1;
-    public List<WatchProgress> Items { get; set; } = [];
-}
-
 // Keep an in-memory snapshot for immediate UI reads. Disk writes are ordered and atomic.
 internal static class WatchHistoryStore
 {

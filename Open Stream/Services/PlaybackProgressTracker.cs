@@ -4,14 +4,6 @@ using System.Linq;
 
 namespace Open_Stream.Services;
 
-public sealed record PlaybackRange(double Start, double End);
-
-internal sealed record ContinueWatchingPolicy(double MinimumWatchedSeconds = 30,
-    double MovieCompletion = 0.95, double EpisodeCompletion = 0.90, double SaveIntervalSeconds = 15)
-{
-    public static ContinueWatchingPolicy Current { get; set; } = new();
-}
-
 // Samples use a monotonic clock. Discontinuities and non-playing states earn no watch time.
 internal sealed class PlaybackProgressTracker
 {

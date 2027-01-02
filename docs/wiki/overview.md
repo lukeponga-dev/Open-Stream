@@ -13,13 +13,15 @@ Users can browse and search catalogues, inspect title details and episodes, save
 | My library | Saved titles; empty-state notice only when no titles are present |
 | Add-ons/profile | Provider configuration, account sign-in and sync |
 | Settings | Playback server and torrent profile selection, diagnostics access |
-| Details | Title metadata, seasons, episodes and stream candidates |
+| Details | Title metadata, seasons, episodes and stream candidates, including RD+ marks |
+| Downloads | Paired download-server queue for direct HTTPS sources |
 | Player | Native playback, loading status, errors, tracks and speed |
 
 ## Repository map
 
 - `Open Stream.slnx`: solution entry point.
 - `Open Stream/`: UWP project, including pages, assets and manifest.
+- `Open Stream/Views/DownloadsPage`: download-server pairing and queue.
 - `ViewModels/` and `Commands/`: incremental MVVM and command helpers.
 - `Services/` and `Services/Playback/`: integrations, persistence, diagnostics and playback engines.
 - `Controls/`, `Styles/` and `Models/`: reusable UI, themes and contracts.

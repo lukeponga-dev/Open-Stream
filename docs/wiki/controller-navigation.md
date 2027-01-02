@@ -7,7 +7,7 @@ Open Stream uses a shell rail, explicit focus paths and custom playback controls
 | D-pad / arrow keys | Move focus between rail and content controls |
 | A / select | Activate the focused control |
 | B / Escape | Close the current dismissible surface or return through navigation |
-| Y | Search in supported shell/main-page contexts; subtitle options in the player |
+| Y | Search on the main page; jump to the stream shelf on details; subtitle options in the player |
 | LB/RB | Seek backward/forward 10 seconds during playback; page-specific navigation elsewhere |
 | LT/RT | Seek backward/forward 60 seconds during playback |
 
@@ -19,7 +19,7 @@ Open Stream uses a shell rail, explicit focus paths and custom playback controls
 
 ## Details and player
 
-Details opens on a full-bleed title backdrop with Play focused first. The title stays on the first screen. Down moves through seasons, episodes and the stream shelf; Left/Right browse sources; Y jumps to streams; LB/RB change season. Stream cards show RD+ when the add-on marks that source as already cached on Real-Debrid, or when the playback server already holds the full file. Wide layouts also show the poster beside the title. Series use a shorter hero so seasons and episodes remain visible. Details restores the selected stream source after returning from the player, with a fallback to available stream controls.
+Details opens on a full-bleed title backdrop with Play focused first. The title stays on the first screen. Down moves through seasons, episodes and the stream shelf; Left/Right browse sources; Y jumps to streams; LB/RB change season. Stream cards show RD+ when the add-on name, title, description or filename contains RD+, or when the playback server reports that the whole torrent is downloaded. A bare RD mark and a partial server download stay unmarked. Wide layouts also show the poster beside the title. Series use a shorter hero so seasons and episodes remain visible. Details restores the selected stream source after returning from the player, with a fallback to available stream controls.
 
 During startup and rebuffering, the loading surface does not take controller focus. Back remains accessible, custom transport chrome is hidden during initial preparation, and controls are available for an active playable source. Rebuffering displays a non-interactive spinner without resetting focus or the existing chrome. Failure retains an accessible Back action.
 

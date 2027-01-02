@@ -12,6 +12,8 @@ Open **Settings > Playback server**.
 | Remote torrent | **Use remote server** | Resolve via the configured compatible service, then probe and open its media URL |
 | Embedded torrent | **Play on this device** | Retrieve authorised media directly using the session-scoped MonoTorrent engine |
 
+While a title is loading streams, Open Stream reads the configured server's `stats.json` and marks a card **RD+** only when that server reports the whole torrent as downloaded. A partial download stays unmarked, and a failed stats check does not block stream discovery. Add-on labels that contain `RD+` are marked the same way; a bare `RD` mark is not.
+
 Fresh settings use Kiwi Cloud's public HTTPS endpoint in `PrototypeSettings.DefaultStreamingServiceUrl`. It is a small self-hosted server (a Raspberry Pi exposed through Tailscale Funnel), provided free for Open Stream users on a best-effort basis: bandwidth is limited and availability is not guaranteed. The privacy policy discloses what the server receives. Users can substitute their own server or use on-device playback instead. On Xbox the saved remote address is not automatically tested at startup; use the connection action. Windows attempts the saved server check without blocking browsing. **Forget server** clears the saved address; selecting local playback preserves the address for later use. Use a trusted service.
 
 ## Loading and buffering

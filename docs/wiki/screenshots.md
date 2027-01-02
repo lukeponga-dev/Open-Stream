@@ -18,6 +18,6 @@ Search and browsing in the catalogue.
 
 ![Open Stream title details with a play action and source selection area](../screenshots/Detailspage.png)
 
-Title information, available sources and playback entry points. Actual source availability depends on configured providers.
+Title information, available sources and playback entry points. Actual source availability depends on configured providers. This capture predates the current details layout, which opens with Play focused and a horizontal stream shelf.
 
 For the current functional scope, see [Features](features.md). For tested versus pending functionality, see [Testing](testing.md). Updated screenshots should be captured on Windows and physical Xbox once those smoke tests are complete.

@@ -14,14 +14,16 @@ Alternatively, use **Add-ons** to import compatible providers manually. See [Add
 
 ## 3. Find a title
 
-- **Home** shows featured content and Continue Watching when available.
-- **Discover** lets you browse and search movies and series.
-- Open a title to view its details; select a season and episode for series.
-- Select **Add to Library** to save the title.
+- **Home** shows featured content and Continue Watching when available. Catalogue shelves appear as each provider returns.
+- **Discover** lets you browse and search movies and series. Search shows movie or series hits as soon as either catalogue returns.
+- Open a title to view its details; select a season and episode for series. Details opens with **Play** focused.
+- Select **+ My List** to save the title.
 
 ## 4. Play a source
 
-Open the stream list in the title's details and choose a compatible source. Direct media can play without a torrent service. For torrent sources, choose a reachable remote server or **Play on this device** under **Settings > Playback server**.
+On a title, **Play** starts the first available source. **Streams**, or Gamepad Y, moves to the stream shelf so you can choose another source. Cards marked **RD+** have an add-on label that contains RD+, or a torrent the playback server already holds in full. Direct media can play without a torrent service. For torrent sources, choose a reachable remote server or **Play on this device** under **Settings > Playback server**.
+
+A direct HTTPS stream card can also be sent to **Downloads** after you pair a download server. See the [downloads server notes](../../tools/downloads/README.md).
 
 The loading screen reports the current stage and elapsed time. If playback fails, choose **Back to sources** and try another authorised source. See [Playback](playback.md).
 
@@ -32,6 +34,6 @@ The loading screen reports the current stage and elapsed time. If playback fails
 | D-pad | Move focus |
 | A | Select |
 | B | Back or close the current panel |
-| Y | Search where available; playback options in the player |
+| Y | Search on the main page; jump to streams on details; subtitle options in the player |
 
 See [Controller navigation](controller-navigation.md) for more detail and [Troubleshooting](troubleshooting.md) if you get stuck.

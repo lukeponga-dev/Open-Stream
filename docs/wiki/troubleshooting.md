@@ -6,6 +6,7 @@
 | --- | --- |
 | No titles or streams | Check your internet connection and configured add-ons. Retry the title or account sync. |
 | Playback server is offline | Open **Settings > Playback server**; test a reachable server or select **Play on this device** when appropriate. |
+| Downloads will not connect | Use a Debug build for local testing, or a Release build with the Open Stream Premium add-on. Enter the HTTPS origin with no path and the server token, then Connect. |
 | Video buffers or fails | Read the loading stage and error, select **Back to sources**, then choose another authorised compatible source. |
 | Library looks incorrect | Retry **Sync account**, return to My library, and check you are signed into the intended account. |
 | App crashes or shows stale UI | Restart the app and check that your installed build is current. Report the device, app version and error. |

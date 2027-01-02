@@ -13,7 +13,7 @@
 2. Install only if the Store lists the app as compatible with your console.
 3. Developers testing on their own Xbox in Developer Mode should follow [Building from source](setup-build.md). Development deployment is not a retail Store installation.
 
-**Availability and validation (27 December 2026):** The Store and GitHub installer availability could not be independently confirmed for this documentation update. The Windows x64 Debug project built successfully, and physical Xbox playback plus signed Release Native AOT package testing were confirmed by the owner. The latest TorrentBuffer rerun found an open cleanup exception. Current Microsoft Store certification remains pending. See [Testing](testing.md).
+**Availability and validation (27 December 2026):** The Store and GitHub installer availability could not be independently confirmed for this documentation update. The Windows x64 Debug project built successfully, and physical Xbox playback plus signed Release Native AOT package testing were confirmed by the owner. The latest TorrentBuffer rerun found an open cleanup exception. Current Microsoft Store certification remains pending. Later application changes are outside that 27 December record. See [Testing](testing.md).
 
 ## After installation
 

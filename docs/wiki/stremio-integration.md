@@ -15,9 +15,11 @@ To use another profile, open **Profile → Switch Stremio profile**, select an a
 
 `StremioAddonClient` retrieves manifests and requests catalogue, metadata and stream resources. Configured URLs can contain path prefixes and query parameters: the client replaces only the manifest path, retains query parameters, and escapes identifiers. The manifest is checked for resource support before making calls.
 
+Successful responses are cached and shared across pages: manifests for 10 minutes, catalogues for 5 minutes, metadata for 20 minutes, and streams and subtitles for 2 minutes. The cache keeps at most 80 resource entries. An explicit Home refresh clears the catalogue, metadata and stream cache.
+
 For metadata, the built-in Cinemeta provider is tried first. If metadata is missing, or a series lacks episode metadata, configured metadata and stream providers are queried concurrently. A complete matching response is preferred in configured provider order; a partial response can be retained when completeness is unavailable. Pending removed providers are excluded. An individual provider failure does not imply that every provider failed; caller cancellation is propagated.
 
-The details view selects the appropriate movie or episode identifier, streams results progressively where available, deduplicates candidates and filters unsupported sources.
+The details view selects the appropriate movie or episode identifier, streams results progressively where available, deduplicates candidates and filters unsupported sources. Movie details start that stream request while metadata is still loading. Before cards are shown, `DetailsPage` reads the configured playback server's `stats.json` through `StremioStreamingServiceClient.GetCacheAsync`. `StreamingServerCache` marks a torrent only when the server's downloaded byte count covers every file in that torrent. A selected file inside an incomplete season pack stays unmarked. If the stats check fails, discovery continues without those server marks.
 
 ## Resilient collection sync
 

@@ -16,6 +16,10 @@ No separate Open Stream account is required. Stremio sign-in is used for account
 
 Not for supported direct HTTP(S) media. Torrent sources can use a reachable compatible remote server or the embedded on-device engine. Open Stream's default server is a small public server operated by Kiwi Cloud; it is best-effort and may be slow or unavailable, in which case on-device playback or your own server are the alternatives.
 
+## What does RD+ mean on a stream card?
+
+RD+ means the add-on labelled that source with RD+, or the configured playback server already holds the complete torrent. A partial server download is not marked. The mark does not start playback by itself.
+
 ## Why is my stream buffering?
 
 Source preparation, available peers, network throughput, media bitrate, server availability and decoder support all affect playback. The player shows a real buffer percentage when available and an indeterminate indicator otherwise. See [Playback](playback.md) and [Troubleshooting](troubleshooting.md).

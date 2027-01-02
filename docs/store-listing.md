@@ -40,8 +40,9 @@ Designed for the living room, Open Stream has controller-friendly navigation, ho
 - Search titles, read details, and select seasons and episodes.
 - Use compatible third-party add-ons that you configure.
 - Sign in with an existing Stremio account and synchronise configured add-ons and library titles.
-- Compare available streams, including quality information where supplied.
+- Compare available streams, including quality information where supplied. Cards marked RD+ have an add-on label that contains RD+, or a torrent the playback server already holds in full.
 - Continue watching from saved progress.
+- Queue a direct HTTPS source on a paired download server. Release builds require the Open Stream Premium add-on.
 - Navigate comfortably with a controller on Windows and Xbox.
 - Choose a compatible remote playback service or on-device playback for supported sources.
 - See loading status, available buffer progress and playback error details.

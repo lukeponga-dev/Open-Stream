@@ -10,15 +10,17 @@ dotnet run --project tests/AddonSync/AddonSync.csproj
 dotnet run --project tests/LibraryState/LibraryState.csproj
 dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
 dotnet run --project tests/ContinueWatching/ContinueWatching.csproj
+dotnet run --project tests/AccountStorage/AccountStorage.csproj
 ```
 
 | Project | Coverage |
 | --- | --- |
-| AddonClient | Resource URI construction, metadata fallback and provider behaviour |
+| AddonClient | Resource URI construction, metadata fallback, provider behaviour, catalogue cache reuse, RD+ labels, and complete versus partial playback-server downloads |
 | AddonSync | Pending provider removals, error resilience and cancellation |
 | LibraryState | Initial, empty and populated states; last-item removal and adding titles; XAML visibility binding |
 | ContinueWatching | Playback intervals, completion thresholds, ordered persistence and stale sessions |
-| PlayerLoading | Genuine and unknown progress, bounds, property notifications, compiled loading bindings, custom transport command routing, options structure |
+| AccountStorage | Large stored values, legacy migration, profile isolation, Discover filters and sign-out |
+| PlayerLoading | Genuine and unknown progress, bounds, property notifications, compiled loading bindings, custom transport command routing, options structure, details hero layout and desktop rail sizing |
 
 ## Torrent checks
 
@@ -67,6 +69,8 @@ Capture the device, OS, app version, configuration, source/container, actual res
 | Physical Xbox and live source playback | Passed (owner-reported; live audio and subtitles confirmed) |
 | Signed Release Native AOT package testing | Passed (owner-reported; exact package and device evidence not recorded here) |
 | Microsoft Store certification | Pending |
+
+Later Continue Watching, TV layout, catalogue-loading, RD+ and Downloads changes are outside the 27 December record above. Those dated results are left in place.
 
 ## Release gate
 

@@ -11,6 +11,8 @@ Add-ons provide catalogue, metadata, stream or subtitle information. Open Stream
 
 The app attempts to restore your saved session. Your library and providers are associated with the account, while local viewing progress is separate. The sync process retains pending local edits until acknowledged.
 
+Stream cards show **RD+** when the stream name, title, description or filename contains `RD+`, or when the playback server reports that the whole torrent is downloaded. A bare `RD` label and a partial server download stay unmarked.
+
 ## Configure a provider manually
 
 Open **Add-ons**, choose the import/provider configuration action, and enter a trusted compatible HTTPS manifest address. Select **Import providers** to save it. Use the provider's documented manifest address, including any required path or configuration parameters.

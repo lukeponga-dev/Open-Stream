@@ -8,7 +8,7 @@ Welcome to Open Stream, an independent media discovery and playback app by Kiwi 
 
 New here? Follow [Getting started](getting-started.md) after installation.
 
-**Current verification (27 December 2026):** The Windows x64 Debug project built successfully. AddonClient, AddonSync, LibraryState, PlayerLoading and TorrentDecoder passed; TorrentBuffer exposed an open cleanup-time `CancellationTokenSource` disposal exception after its bounded-writer checks. The project owner previously confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. A fresh in-app check of the updated Playback Lab URL remains due. Store certification is pending. [View the full testing record](testing.md).
+**Current verification (27 December 2026):** The Windows x64 Debug project built successfully. AddonClient, AddonSync, LibraryState, PlayerLoading and TorrentDecoder passed; TorrentBuffer exposed an open cleanup-time `CancellationTokenSource` disposal exception after its bounded-writer checks. The project owner previously confirmed physical Xbox playback, live audio/subtitle compatibility and signed Release Native AOT package testing. A fresh in-app check of the updated Playback Lab URL remains due. Store certification is pending. Later Continue Watching, TV layout, catalogue-loading, RD+ and Downloads changes are outside that 27 December record. [View the full testing record](testing.md).
 
 ![Open Stream home screen reference](../screenshots/homepage.png)
 
@@ -24,6 +24,7 @@ New here? Follow [Getting started](getting-started.md) after installation.
 | [Features](features.md) | What the app currently provides |
 | [Add-ons and accounts](add-ons.md) | Configure compatible providers and synchronise your library |
 | [Playback](playback.md) | Choose a playback mode, understand buffering and use controls |
+| [Downloads server](../../tools/downloads/README.md) | Pair a private download server and queue a direct HTTPS source |
 | [Continue Watching](continue-watching.md) | Resume titles, manage the row and understand saved progress |
 | [Troubleshooting](troubleshooting.md) | Resolve common playback, account and interface problems |
 | [FAQ](faq.md) | Answers to frequently asked questions |

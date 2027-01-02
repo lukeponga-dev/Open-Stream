@@ -7,6 +7,7 @@ flowchart TD
     App["App / PlaybackServices"] --> Shell["ShellPage / ContentFrame"]
     Shell --> Main["MainPage / MainViewModel"]
     Shell --> Details["DetailsPage"]
+    Shell --> Downloads["DownloadsPage"]
     Shell --> Player["PlayerPage / PlayerViewModel"]
     Main --> Integrations["Account, add-on and settings services"]
     Details --> Integrations
@@ -21,7 +22,7 @@ flowchart TD
 
 `App` initialises application resources, records fatal diagnostics and owns the playback composition root. `ShellPage` hosts the content frame, manages the navigation rail and handles back/focus transitions. The rail is collapsed during playback.
 
-`MainPage` coordinates discovery, search, account/provider settings and library workflows. `DetailsPage` enriches metadata, selects episodes, requests progressive provider results and passes a playback request to `PlayerPage`. The player owns native media events, cancellation, focus, custom transport controls and timers. MediaPlayerElement disables its built-in transport controls; the XAML chrome and PlayerViewModel expose seek/progress, replay, track options, speed and mute. PlayerPage.Audio and PlayerPage.Subtitles handle audio recovery and external subtitle discovery/rendering.
+`MainPage` coordinates discovery, search, account/provider settings and library workflows. Home publishes each catalogue shelf as it arrives, and search shows movie or series hits as soon as either catalogue returns. `DetailsPage` enriches metadata, selects episodes, requests progressive provider results and passes a playback request to `PlayerPage`. Movie details start stream discovery while metadata is still loading. `DownloadsPage` pairs a download server and manages its queue. The player owns native media events, cancellation, focus, custom transport controls and timers. MediaPlayerElement disables its built-in transport controls; the XAML chrome and PlayerViewModel expose seek/progress, replay, track options, speed and mute. PlayerPage.Audio and PlayerPage.Subtitles handle audio recovery and external subtitle discovery/rendering.
 
 ## MVVM migration
 
@@ -68,11 +69,13 @@ Package.appxmanifest references scale-qualified PNG resources in the app Assets 
 
 ## Service layer and persistence
 
-- `StremioAddonClient`: manifests, catalogues, metadata fallback and stream resources. Successful catalogue, metadata and stream responses are cached briefly and shared across pages; explicit Home refresh bypasses that cache.
+- `StremioAddonClient`: manifests, catalogues, metadata fallback and stream resources. Manifests are cached for 10 minutes. Catalogue, metadata, stream and subtitle responses share a separate cache: catalogues for 5 minutes, metadata for 20 minutes, and streams and subtitles for 2 minutes, with at most 80 resource entries. Explicit Home refresh clears that resource cache and leaves the manifest cache in place.
 - `StremioAccountClient`: authentication, user retrieval, session restoration and remote account operations.
 - `AccountAddonSync`: merges configured providers and pending removals; isolates individual manifest errors and honours cancellation.
 - `AccountLibrarySync`: serialises sync operations, merges remote records and local pending revisions, acknowledges edits after upload.
-- `StremioStreamingServiceClient`: server identification, configuration, torrent endpoint resolution, and a read-only stats check for files already downloaded on the server.
+- `StremioStreamingServiceClient`: server identification, configuration, torrent endpoint resolution, and a read-only `stats.json` check for torrents already downloaded on the server.
+- `StreamingServerCache`: marks a stream only when the server reports that the whole torrent is downloaded.
+- `DownloadServerClient` and `DownloadQueueService`: pair an HTTPS download server and manage its queue. Release builds require the `OpenStreamPremium` Store add-on; Debug builds skip that licence check.
 - `StreamResolver`: source classification and playback support checks.
 - `PrototypeSettings`: saved configuration, profile-scoped library/provider state, imported Stremio resume snapshots and local watch history; legacy device history remains separate.
 - `DiagnosticsService`: bounded in-app diagnostics; startup failures are also recorded to `startup_crash.log`.

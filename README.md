@@ -16,8 +16,9 @@ On 27 December 2026, the Windows x64 Debug project built successfully. Four port
 
 ## Features
 
-- Browse movie and television catalogues, search titles, explore details, and select seasons and episodes.
-- Discover streams from configured compatible add-ons, with progressive results, duplicate filtering and quality information where supplied.
+- Browse movie and television catalogues, search titles, explore details, and select seasons and episodes. Home shelves and search hits appear as each provider returns.
+- Discover streams from configured compatible add-ons, with progressive results, duplicate filtering and quality information where supplied. Stream cards show RD+ when an add-on label contains RD+, or when the playback server already holds the complete torrent.
+- Queue a direct HTTPS source from a title's stream card on Downloads after pairing a download server. Release builds require the Open Stream Premium Store add-on; Debug builds can exercise the page without that licence.
 - Sign in with an existing Stremio account, switch to an available profile using its PIN when required, and synchronise that profile's add-ons and library.
 - Save titles, resume unfinished media with Continue Watching, and import signed-in Stremio resume positions while retaining newer local playback progress.
 - Play directly accessible media, use a Stremio-compatible remote playback server, or select the embedded on-device torrent engine.
@@ -76,6 +77,7 @@ Open Stream/
   MainPage.xaml(.cs)      Home, discovery, library, account and settings
   DetailsPage.xaml(.cs)   Title and episode metadata, stream selection
   PlayerPage.xaml(.cs)    Native media integration and playback UI
+  Views/DownloadsPage.xaml(.cs)  Paired download-server queue and playback
   ViewModels/            Observable section and playback state
   Commands/              Managed command helpers
   Services/              Providers, accounts, persistence and diagnostics
@@ -95,7 +97,7 @@ The MVVM migration is incremental: core playback state and section presentation 
 
 ## Verification and project status
 
-On 27 December 2026, the Windows x64 Debug project built and AddonClient, AddonSync, LibraryState, PlayerLoading and TorrentDecoder completed successfully. The TorrentBuffer harness reached its bounded-writer checks but then threw a cleanup-time `ObjectDisposedException` in MonoTorrent `StoppingMode`, so its latest rerun is marked open. The Windows decoder harness opened, played, sought and finished a synthetic MP4 transferred over loopback P2P. These automated results do not establish all codec or device compatibility. The project owner separately confirmed physical Xbox playback, live audio and subtitles, and signed Release Native AOT package testing. The updated Playback Lab default URL still requires a fresh in-app test.
+On 27 December 2026, the Windows x64 Debug project built and AddonClient, AddonSync, LibraryState, PlayerLoading and TorrentDecoder completed successfully. The TorrentBuffer harness reached its bounded-writer checks but then threw a cleanup-time `ObjectDisposedException` in MonoTorrent `StoppingMode`, so its latest rerun is marked open. The Windows decoder harness opened, played, sought and finished a synthetic MP4 transferred over loopback P2P. These automated results do not establish all codec or device compatibility. The project owner separately confirmed physical Xbox playback, live audio and subtitles, and signed Release Native AOT package testing. The updated Playback Lab default URL still requires a fresh in-app test. Later Continue Watching, TV layout, catalogue-loading, RD+ and Downloads changes are outside that 27 December record.
 
 Run the portable checks from the repository root:
 
@@ -104,6 +106,8 @@ dotnet run --project tests/AddonClient/AddonClient.csproj
 dotnet run --project tests/AddonSync/AddonSync.csproj
 dotnet run --project tests/LibraryState/LibraryState.csproj
 dotnet run --project tests/PlayerLoading/PlayerLoading.csproj
+dotnet run --project tests/ContinueWatching/ContinueWatching.csproj
+dotnet run --project tests/AccountStorage/AccountStorage.csproj
 ```
 
 Offline torrent checks (TorrentDecoder uses Windows media APIs and a local loopback peer; no public swarm or external media is required):

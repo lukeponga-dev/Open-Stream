@@ -6,8 +6,9 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
 -->
 <Page x:Class="Open_Stream.Views.DownloadsPage"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="{ThemeResource AppBackgroundBrush}">
- <Grid x:Name="DownloadsRoot" Padding="32" RowSpacing="12" SizeChanged="DownloadsSizeChanged">
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="{ThemeResource AppBackgroundBrush}"
+ KeyDown="DownloadsPageKeyDown">
+ <Grid x:Name="DownloadsRoot" Padding="32" RowSpacing="12" SizeChanged="DownloadsSizeChanged" XYFocusKeyboardNavigation="Enabled">
   <Grid.RowDefinitions>
    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
    <RowDefinition Height="*"/><RowDefinition Height="Auto"/>
@@ -41,7 +42,7 @@ See NOTICE.md and LICENSE.txt in the repository root for the terms and warranty 
   <!-- Playback stays in this page so temporary URLs never enter watch history. -->
   <Grid x:Name="Overlay" Grid.RowSpan="5" Background="Black" Visibility="Collapsed">
    <MediaPlayerElement x:Name="Video" AreTransportControlsEnabled="True" AutoPlay="True"/>
-   <Button Content="Close" VerticalAlignment="Top" Click="CloseVideo"/>
+   <Button x:Name="CloseVideoButton" Content="Close" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12" Click="CloseVideo"/>
   </Grid>
  </Grid>
 </Page>

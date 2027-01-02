@@ -690,7 +690,7 @@ namespace Open_Stream
             ShowPanel(DiscoverPanel, "Discover", "Find your next movie or series");
             SearchKeyboardPanel.Visibility = Visibility.Collapsed;
             SetDiscoverResultsVisible(true);
-            InputPane.GetForCurrentView().TryHide();
+            HideInputPane();
             BeginRequest("Searching...");
             var request = _request!;
             DiscoverStatusText.Text = $"Searching for \"{query}\"...";
@@ -830,7 +830,7 @@ namespace Open_Stream
             DiscoverSuggestions.Visibility = opening || _discoverHasResults ? Visibility.Collapsed : Visibility.Visible;
             DiscoverGrid.Visibility = opening || !_discoverHasResults ? Visibility.Collapsed : Visibility.Visible;
             UpdatePreview();
-            InputPane.GetForCurrentView().TryHide();
+            HideInputPane();
             if (opening) _firstKeyboardKey?.Focus(FocusState.Programmatic);
             else KeyboardButton.Focus(FocusState.Programmatic);
         }
@@ -2849,7 +2849,7 @@ namespace Open_Stream
                 _voiceRequest?.Cancel();
                 SearchKeyboardPanel.Visibility = Visibility.Collapsed;
                 SetDiscoverResultsVisible(_discoverHasResults);
-                InputPane.GetForCurrentView().TryHide();
+                HideInputPane();
             }
             foreach (var candidate in new UIElement[]
                      { HomePanel, DiscoverPanel, LibraryPanel, PlaybackLabPanel, AddonsPanel, ServerPanel, AccountPanel, SettingsPanel, DiagnosticsPanel })
@@ -2872,6 +2872,13 @@ namespace Open_Stream
             if (focusWasInContent && App.IsXbox && FocusHomeContent()) return;
             if (focusWasInContent && firstControl is not null)
                 firstControl.Focus(FocusState.Programmatic);
+        }
+
+        // Xbox may not expose a desktop input pane; navigation must continue either way.
+        private static void HideInputPane()
+        {
+            try { InputPane.GetForCurrentView()?.TryHide(); }
+            catch (Exception) { }
         }
 
 

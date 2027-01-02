@@ -86,7 +86,7 @@ jobs:
           body: |
             ## Install (sideload)
 
-            1. Download the package for your device (`x64` for most PCs, `arm64` for ARM devices/Xbox) and `OpenStream.cer`.
+            1. Download the package for your device (`x64` for most PCs and Xbox, `arm64` for ARM Windows devices) and `OpenStream.cer`.
             2. Trust the certificate once: right-click `OpenStream.cer` > Install Certificate > Local Machine > Trusted People. (CI signs with a self-signed certificate; the Microsoft Store build is signed separately.)
             3. Install the `.msix`/`.appx` package.
 

@@ -6,8 +6,10 @@
 using Open_Stream.Models;
 using Open_Stream.Services;
 using Open_Stream.ViewModels;
+using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Navigation;
 using Windows.Media.Core;
 
@@ -35,7 +37,11 @@ public sealed partial class DownloadsPage : Page
     {
         var width = Math.Max(1, e.NewSize.Width);
         var compact = width < 720;
-        DownloadsRoot.Padding = new Thickness(compact ? 16 : 32);
+        // Keep Downloads controls inside the TV-safe area used by the other Xbox pages.
+        if (App.IsXbox && Frame?.Tag is ShellPage tv)
+            DownloadsRoot.Padding = new Thickness(16, tv.TvInsets.Top, tv.TvInsets.Right, tv.TvInsets.Bottom);
+        else
+            DownloadsRoot.Padding = new Thickness(compact ? 16 : 32);
         DownloadsHeading.FontSize = compact ? 26 : 34;
         ConnectBar.ColumnDefinitions[1].Width = compact ? new GridLength(0) : new GridLength(210);
         ConnectBar.ColumnDefinitions[2].Width = compact ? new GridLength(0) : GridLength.Auto;
@@ -104,6 +110,19 @@ public sealed partial class DownloadsPage : Page
     private async void Enqueue(object sender, RoutedEventArgs e) => await Update("add");
     private async void Execute(object sender, RoutedEventArgs e) => await Update(Run.Content as string);
     private async void Cancel(object sender, RoutedEventArgs e) => await Update("cancel");
+    internal bool CloseOverlay()
+    {
+        if (Overlay.Visibility != Visibility.Visible) return false;
+        CloseVideo(CloseVideoButton, new RoutedEventArgs());
+        return true;
+    }
+
+    private void DownloadsPageKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key is VirtualKey.GamepadB or VirtualKey.Escape && CloseOverlay())
+            e.Handled = true;
+    }
+
     private void CloseVideo(object sender, RoutedEventArgs e)
     {
         Video.Source = null;
@@ -135,6 +154,7 @@ public sealed partial class DownloadsPage : Page
                     var ticket = result.GetProperty("ticket").GetGuid();
                     Video.Source = MediaSource.CreateFromUri(new Uri(DownloadService.Server.Address + "/media/" + ticket));
                     Overlay.Visibility = Visibility.Visible;
+                    CloseVideoButton.Focus(FocusState.Keyboard);
                 }
             }
             var id = Current?.Id;

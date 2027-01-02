@@ -331,6 +331,7 @@ namespace Open_Stream
             if (e.Handled) return;
             if (ContentFrame.Content is MainPage main && main.TryGoBack()) e.Handled = true;
             else if (ContentFrame.Content is PlayerPage player && player.CloseOptions()) e.Handled = true;
+            else if (ContentFrame.Content is Views.DownloadsPage downloads && downloads.CloseOverlay()) e.Handled = true;
             else if (ContentFrame.CanGoBack)
             {
                 ContentFrame.GoBack();

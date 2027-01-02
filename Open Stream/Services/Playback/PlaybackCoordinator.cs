@@ -6,6 +6,8 @@
 using Open_Stream.Models;
 using Windows.Media.Core;
 using Windows.Media.Playback;
+using FFmpegMediaSource = FFmpegInteropX.FFmpegMediaSource;
+using MediaSourceConfig = FFmpegInteropX.MediaSourceConfig;
 
 namespace Open_Stream.Services;
 
@@ -49,5 +51,26 @@ internal sealed class PlaybackCoordinator
     /// <summary>Reuses the torrent decoder's media item; otherwise opens the resolved URI.</summary>
     public MediaPlaybackItem CreateItem(PlaybackRequest request, MediaPlaybackItem? localItem) =>
         localItem ?? _direct.CreateItem(request);
+
+    /// <summary>True when this HTTP(S) source should start with software audio instead of the native decoder.</summary>
+    public static bool PreferSoftwareAudio(PlaybackRequest request) =>
+        request.Uri.Scheme is "http" or "https" &&
+        StreamAudioSupport.PreferSoftwareAudio(
+            request.Uri.AbsoluteUri,
+            request.Stream?.BehaviorHints?.Filename,
+            request.Stream?.Title,
+            request.Stream?.Name,
+            request.Stream?.Description);
+
+    /// <summary>Opens an HTTP(S) source with FFmpeg software audio and stereo downmix. The caller owns the returned source.</summary>
+    public static async Task<FFmpegMediaSource> OpenSoftwareAudioAsync(Uri uri, CancellationToken token)
+    {
+        // Software audio supports additional codecs; stereo avoids unsupported channel layouts.
+        var config = new MediaSourceConfig();
+        config.Audio.SystemDecoderAAC = false;
+        config.Audio.SystemDecoderMP3 = false;
+        config.Audio.DownmixAudioStreamsToStereo = true;
+        return await FFmpegMediaSource.CreateFromUriAsync(uri.AbsoluteUri, config).AsTask(token);
+    }
 }
 

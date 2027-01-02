@@ -20,7 +20,7 @@ internal sealed class RemotePlaybackEngine
         var uri = await new StremioStreamingServiceClient().ResolveTorrentAsync(
             pending.ServiceUri!, pending.Stream, token);
         token.ThrowIfCancellationRequested();
-        return new PlaybackRequest(uri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId);
+        return new PlaybackRequest(uri, pending.Title, pending.Stream.Provider, pending.Item, pending.VideoId, pending.Stream);
     }
 
     /// <summary>Checks the prepared media URL with a small HTTP range request.</summary>

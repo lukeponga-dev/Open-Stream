@@ -154,6 +154,27 @@ Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(0, -1) is null, "Vi
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(1, -1) == 0, "Late audio track must be selected");
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(2, 9) == 0, "Removed audio track must recover");
 Check(Open_Stream.Services.AudioTrackSelection.FallbackIndex(3, 2) is null, "User-selected audio track must survive buffering");
+Check(!Open_Stream.Services.StreamAudioSupport.PreferSoftwareAudio(
+    "https://open-stream-certification.vercel.app/media/BigBuckBunny_320x180.mp4", null, null, null, null),
+    "Authorised AAC MP4 fixtures must stay on the native decoder");
+Check(!Open_Stream.Services.StreamAudioSupport.PreferSoftwareAudio(
+    "https://stremio.tail2b8f8b.ts.net/stream/file.mp4", "Episode.mp4", null, null, null),
+    "A ts.net host must not be treated as an MPEG-TS container");
+Check(Open_Stream.Services.StreamAudioSupport.PreferSoftwareAudio(
+    "https://example.test/stream", "Episode.DDP2.0.mp4", null, null, null),
+    "DDP labels must start with software audio even in MP4");
+Check(Open_Stream.Services.StreamAudioSupport.PreferSoftwareAudio(
+    "https://example.test/stream", "Night.Of.The.Living.Dead.1968.1080p.WEB-DL.DDP2.0.H.264.mkv", null, null, null),
+    "DDP MKV streams must start with software audio");
+Check(Open_Stream.Services.StreamAudioSupport.PreferSoftwareAudio(
+    "https://example.test/file.mkv", null, null, null, null),
+    "Matroska URLs must start with software audio");
+Check(!Open_Stream.Services.StreamAudioSupport.NativeSubtypeNeedsSoftware("AAC"),
+    "Native AAC must not force a software retry");
+Check(Open_Stream.Services.StreamAudioSupport.NativeSubtypeNeedsSoftware("EAC3"),
+    "Native EAC3 must request a software retry");
+Check(!Open_Stream.Services.StreamAudioSupport.NativeSubtypeNeedsSoftware(null),
+    "Unknown native subtypes must wait for a later audio notification");
 foreach (var (width, columns) in new[] { (320, 1), (479, 1), (480, 2), (759, 2), (760, 3), (1280, 3) })
     Check(Open_Stream.Services.TvLayout.DiscoverColumns(width) == columns, $"Discover filters at {width}px");
 

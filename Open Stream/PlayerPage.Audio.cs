@@ -44,10 +44,45 @@ public sealed partial class PlayerPage
     private bool CanRetryCompatibilityAudio() => _viewModel.Active && _viewModel.MediaReady &&
         _compatibilityAudio is null && _torrent is null && _request?.Uri.Scheme is "http" or "https";
 
+    /// <summary>Native playback can expose a selected track that still produces no sound.</summary>
+    private bool NativeAudioNeedsSoftwareDecoder(bool missingTracksAreSilent)
+    {
+        if (_playbackItem is null) return false;
+        try
+        {
+            var tracks = _playbackItem.AudioTracks;
+            // Tracks can arrive after MediaOpened; only treat an empty list as silence once notifications settle.
+            if (tracks.Count == 0) return missingTracksAreSilent;
+            var index = tracks.SelectedIndex;
+            if (index < 0 || index >= tracks.Count) return true;
+            return StreamAudioSupport.NativeSubtypeNeedsSoftware(tracks[(int)index].GetEncodingProperties()?.Subtype);
+        }
+        catch (Exception ex)
+        {
+            DiagnosticsService.Current.Warn("audio", $"Audio format check failed (0x{ex.HResult:X8})");
+            return false;
+        }
+    }
+
+    private bool RetrySoftwareAudioIfNeeded(bool missingTracksAreSilent = true)
+    {
+        if (!CanRetryCompatibilityAudio() || _audioRetry is not null ||
+            !NativeAudioNeedsSoftwareDecoder(missingTracksAreSilent)) return false;
+        DiagnosticsService.Current.Info("audio", "Native audio needs the compatibility decoder");
+        _ = RetryCompatibilityAudioAsync();
+        return true;
+    }
+
     /// <summary>Prepare an alternative decoder before replacing the working video source.</summary>
     private async Task RetryCompatibilityAudioAsync()
     {
-        if (!CanRetryCompatibilityAudio() || _audioRetry is not null || _playbackItem is null) return;
+        if (_audioRetry is not null) return;
+        if (!CanRetryCompatibilityAudio() || _playbackItem is null)
+        {
+            if (_viewModel.Active && _viewModel.MediaReady && LoadingArtwork.Visibility == Visibility.Visible)
+                RevealOpenedPlayback();
+            return;
+        }
         var original = _playbackItem;
         var uri = _request!.Uri;
         using var retry = new CancellationTokenSource(TimeSpan.FromSeconds(25));
@@ -56,12 +91,7 @@ public sealed partial class PlayerPage
         BuildPlaybackOptionButtons();
         try
         {
-            // Software audio supports additional codecs; stereo avoids unsupported channel layouts.
-            var config = new FFmpegInteropX.MediaSourceConfig();
-            config.Audio.SystemDecoderAAC = false;
-            config.Audio.SystemDecoderMP3 = false;
-            config.Audio.DownmixAudioStreamsToStereo = true;
-            decoded = await FFmpegInteropX.FFmpegMediaSource.CreateFromUriAsync(uri.AbsoluteUri, config).AsTask(retry.Token);
+            decoded = await PlaybackCoordinator.OpenSoftwareAudioAsync(uri, retry.Token);
             retry.Token.ThrowIfCancellationRequested();
             if (!_viewModel.Active || !ReferenceEquals(_playbackItem, original)) return;
             var replacement = decoded.CreateMediaPlaybackItem();
@@ -94,8 +124,10 @@ public sealed partial class PlayerPage
             if (ReferenceEquals(_playbackItem, original))
             {
                 PlaybackOptionsPanel.Visibility = Visibility.Collapsed;
-                ShowPlayerMessage("Compatible audio unavailable. Try another audio track or source.", hideAutomatically: true);
                 DiagnosticsService.Current.Warn("audio", $"Compatibility retry failed (0x{ex.HResult:X8})");
+                // MediaOpened leaves the loading surface up while a retry is pending.
+                if (LoadingArtwork.Visibility == Visibility.Visible) RevealOpenedPlayback();
+                else ShowPlayerMessage("Compatible audio unavailable. Try another audio track or source.", hideAutomatically: true);
             }
             else if (_viewModel.Active)
                 ShowFailure("Could not open compatible audio. Choose another source.");

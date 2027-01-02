@@ -73,6 +73,7 @@ public sealed partial class PlayerPage : Page
             try
             {
                 SampleWatchTime();
+                EnsureAudioTrackSelected();
                 if (_watchClock.Elapsed.TotalSeconds - _lastWatchSave >= ContinueWatchingPolicy.Current.SaveIntervalSeconds) SaveProgress();
                 UpdatePlaybackProgress();
             }
@@ -195,6 +196,7 @@ public sealed partial class PlayerPage : Page
             Player.MediaPlayer.PlaybackSession.PlaybackStateChanged += PlaybackStateChanged;
             Player.MediaPlayer.IsMuted = false;
             Player.MediaPlayer.Volume = 1;
+            Player.MediaPlayer.AudioCategory = MediaPlayerAudioCategory.Movie;
             // Back remains reachable while native transport controls are hidden during preparation.
             BackSourcesButton.Focus(FocusState.Programmatic);
             // Yield to the UI before preparing the source so the player can appear immediately.
@@ -217,7 +219,31 @@ public sealed partial class PlayerPage : Page
             deadline.Token.ThrowIfCancellationRequested();
             DiagnosticsService.Current.Info("player", $"Open media from {_request.Uri.Host}");
             
-            _playbackItem = _playback.CreateItem(_request, localSource);
+            if (localSource is null && PlaybackCoordinator.PreferSoftwareAudio(_request))
+            {
+                SetLoadingStage("Opening compatible audio", "Decoding stereo audio for this stream");
+                try
+                {
+                    var decoded = await PlaybackCoordinator.OpenSoftwareAudioAsync(_request.Uri, deadline.Token);
+                    if (!_viewModel.Active || !ReferenceEquals(_opening, opening))
+                    {
+                        decoded.Dispose();
+                        return;
+                    }
+                    _compatibilityAudio = decoded;
+                    _playbackItem = decoded.CreateMediaPlaybackItem();
+                    DiagnosticsService.Current.Info("audio", "Compatibility decoder selected");
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    DiagnosticsService.Current.Warn("audio", $"Software audio open failed (0x{ex.HResult:X8})");
+                    _playbackItem = _playback.CreateItem(_request, localSource);
+                }
+            }
+            else
+            {
+                _playbackItem = _playback.CreateItem(_request, localSource);
+            }
             _playbackItem.AudioTracksChanged += AudioTracksChanged;
             _playbackItem.TimedMetadataTracksChanged += TimedMetadataTracksChanged;
             SetLoadingStage("Opening video", "Waiting for the native media player");
@@ -332,8 +358,6 @@ public sealed partial class PlayerPage : Page
                 EnsureAudioTrackSelected();
                 UpdateMuteButton();
                 BuildPlaybackOptionButtons();
-                HideLoadingScreen();
-                _viewModel.Buffering = false;
                 var savedWatch = _request?.Item is MetaItem watchItem
                     ? PrototypeSettings.GetWatchProgress(watchItem.Type, watchItem.Id, _request.VideoId ?? watchItem.Id)
                     : null;
@@ -355,15 +379,8 @@ public sealed partial class PlayerPage : Page
                     if (progress is not null && progress.PositionSeconds < sender.PlaybackSession.NaturalDuration.TotalSeconds)
                         sender.PlaybackSession.Position = TimeSpan.FromSeconds(progress.PositionSeconds);
                 }
-                _progressTimer.Start();
-                // Preserve user-selected volume and mute state across decoder retries.
-                // The native media pipeline already buffers decoded samples.
-                // Do not pause it waiting for a second compressed-byte buffer.
-                Player.MediaPlayer.Play();
-                _viewModel.Status = $"Playing \u00B7 opened in {elapsed} ms \u00B7 {_request?.Source}";
-                // Some sources enter buffering immediately after MediaOpened.
-                if (sender.PlaybackSession.PlaybackState == MediaPlaybackState.Buffering) BeginBuffering();
-                else HideOverlaySoon();
+                if (RetrySoftwareAudioIfNeeded(missingTracksAreSilent: false)) return;
+                RevealOpenedPlayback(elapsed, sender.PlaybackSession.PlaybackState);
             });
         }
         catch (OperationCanceledException) { }
@@ -500,6 +517,7 @@ public sealed partial class PlayerPage : Page
         {
             EndBuffering();
             EnsureAudioTrackSelected();
+            RetrySoftwareAudioIfNeeded();
         });
     }
 
@@ -682,6 +700,7 @@ public sealed partial class PlayerPage : Page
             if (!_viewModel.Active || !ReferenceEquals(sender, _playbackItem)) return;
             EnsureAudioTrackSelected();
             BuildPlaybackOptionButtons();
+            RetrySoftwareAudioIfNeeded();
         });
     }
 
@@ -1253,6 +1272,23 @@ public sealed partial class PlayerPage : Page
         if (backHadFocus) PlayPauseButton.Focus(FocusState.Keyboard);
     }
 
+    /// <summary>Shows the opened video and starts progress tracking after native or fallback audio is ready.</summary>
+    private void RevealOpenedPlayback(long? elapsedMs = null, MediaPlaybackState? state = null)
+    {
+        HideLoadingScreen();
+        _viewModel.Buffering = false;
+        _progressTimer.Start();
+        // Preserve user-selected volume and mute state across decoder retries.
+        // The native media pipeline already buffers decoded samples.
+        // Do not pause it waiting for a second compressed-byte buffer.
+        Player.MediaPlayer.Play();
+        var elapsed = elapsedMs ?? _openTimer.ElapsedMilliseconds;
+        _viewModel.Status = $"Playing \u00B7 opened in {elapsed} ms \u00B7 {_request?.Source}";
+        // Some sources enter buffering immediately after MediaOpened.
+        if ((state ?? Player.MediaPlayer.PlaybackSession.PlaybackState) == MediaPlaybackState.Buffering) BeginBuffering();
+        else HideOverlaySoon();
+    }
+
     /// <summary>Begins one buffering interval without resetting its clock on duplicate events.</summary>
     private void BeginBuffering()
     {
@@ -1347,7 +1383,7 @@ public sealed partial class PlayerPage : Page
         }
         if (_nativeOpenTimer.IsRunning && _nativeOpenTimer.Elapsed >= (_torrent is null ? NativeOpenTimeout : TimeSpan.FromMinutes(2)))
         {
-            ShowFailure("The Xbox media player timed out opening this video");
+            ShowFailure("The media player timed out opening this video");
             return;
         }
     }

@@ -34,7 +34,7 @@ During normal playback, use the custom controller-first transport chrome: play/p
 
 ## Audio recovery
 
-Open the gear/options menu and choose an available audio track. The player restores a valid selection if the native media item exposes tracks but none is selected. On an eligible HTTP(S) source, **Fix silent audio (compatibility mode)** attempts to reopen with FFmpeg software audio decoding and stereo downmixing, restoring the saved playback position when possible. Local torrent sessions may already use FFmpeg for supported containers; the manual retry is not offered for those sessions. If compatibility reopening fails, choose another track or source. This is not a guarantee for every codec or Xbox device.
+Open the gear/options menu and choose an available audio track. The player restores a valid selection if the native media item exposes tracks but none is selected. HTTP(S) streams whose container or labelled codec is unlikely to decode on the native player, such as Matroska or Dolby Digital Plus, open with FFmpeg software audio and stereo downmixing. If a native HTTP(S) source still reports no usable audio, the player retries that software path automatically and restores the saved playback position when possible. **Fix silent audio (compatibility mode)** remains available as a manual retry. Local torrent sessions may already use FFmpeg for supported containers; the retry is not offered for those sessions. If compatibility reopening fails, choose another track or source. This is not a guarantee for every codec or Xbox device.
 
 ## Subtitles
 
